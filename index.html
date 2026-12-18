@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QUANT EXTREME AI</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="brand"><span class="mark">Q</span><div><b>QUANT EXTREME AI</b><small>QUANTITATIVE MARKET INTELLIGENCE</small></div></div><div class="topright"><span class="live-dot"></span><span id="connection">Connecting to market data…</span><button id="refresh">Refresh</button></div></header>
+<main>
+<section class="hero"><div><p class="eyebrow">MARKET OVERVIEW / SPOT</p><h1>Market intelligence terminal</h1><p class="sub">BTC and ETH analytics · signals · simulated execution</p></div><div class="stamp">PAPER MODE <b>●</b></div></section>
+<section class="cards">
+ <article class="metric"><label>BITCOIN / USDT</label><strong id="btcPrice">—</strong><span id="btcChange">Waiting for data</span></article>
+ <article class="metric"><label>ETHEREUM / USDT</label><strong id="ethPrice">—</strong><span id="ethChange">Waiting for data</span></article>
+ <article class="metric"><label>PORTFOLIO VALUE</label><strong id="portfolio">$10,000.00</strong><span class="muted">Virtual starting balance</span></article>
+ <article class="metric"><label>OPEN POSITIONS</label><strong id="positions">0</strong><span class="muted">Paper trades only</span></article>
+</section>
+<section class="layout">
+ <article class="panel chartpanel"><div class="panelhead"><div><h2>BTC / USDT</h2><p>1-hour candles · Binance public market data</p></div><span class="pill" id="btcSignal">ANALYZING</span></div><canvas id="chart" height="250"></canvas><div class="legend"><span>● Price</span><span id="lastUpdated">Last update —</span></div></article>
+ <article class="panel"><div class="panelhead"><div><h2>AI signal engine</h2><p>Rule-based indicator assessment</p></div><span class="pill neutral">BETA</span></div><div class="signalbox"><div class="signalbig" id="signal">—</div><p id="signalText">Waiting for candles…</p></div><div class="indicators"><div><span>RSI (14)</span><b id="rsi">—</b></div><div><span>EMA 20 / 50</span><b id="ema">—</b></div><div><span>MACD</span><b id="macd">—</b></div></div><p class="disclaimer">Signals are experimental indicators, not predictions or financial advice.</p></article>
+</section>
+<section class="layout lower">
+ <article class="panel"><div class="panelhead"><div><h2>Paper trading</h2><p>Simulated orders only — no real funds or exchange keys</p></div></div><div class="tradeform"><label>Asset<select id="asset"><option>BTCUSDT</option><option>ETHUSDT</option></select></label><label>Amount (USDT)<input id="amount" type="number" min="10" value="100"></label><button class="buy" id="buy">Simulate BUY</button><button class="sell" id="sell">Simulate SELL</button></div><div class="tablewrap"><table><thead><tr><th>TIME</th><th>ASSET</th><th>SIDE</th><th>USDT</th><th>PRICE</th></tr></thead><tbody id="trades"><tr><td colspan="5" class="empty">No simulated trades yet.</td></tr></tbody></table></div></article>
+ <article class="panel"><div class="panelhead"><div><h2>Market watch</h2><p>Live ticker snapshot</p></div></div><div id="watchlist" class="watchlist"><p class="muted">Loading market data…</p></div><div class="notice"><b>Safety lock enabled</b><p>Real-money execution is intentionally disabled in this starter build. It requires independent testing, risk limits and secure exchange integration.</p></div></article>
+</section>
+<footer>QUANT EXTREME AI · LOCAL WEB TERMINAL · DATA: BINANCE PUBLIC API · PAPER MODE ONLY</footer>
+</main><script src="app.js"></script>
+</body></html>
