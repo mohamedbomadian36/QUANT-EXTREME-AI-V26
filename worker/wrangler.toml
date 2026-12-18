@@ -18,3 +18,4 @@ id = "REPLACE_WITH_KV_NAMESPACE_ID"
 # Secrets are NOT stored here. Set them with:
 #   npx wrangler secret put RESEND_API_KEY
 #   npx wrangler secret put OTP_PEPPER
+#   npx wrangler secret put CMC_API_KEY

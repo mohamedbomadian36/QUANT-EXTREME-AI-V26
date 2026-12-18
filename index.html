@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#060b12">
-<meta name="description" content="QUANT EXTREME AI V31 — multi-coin market intelligence terminal with email OTP login, account dashboard, P/L statistics and automated paper-trading robot.">
-<title>QUANT EXTREME AI V31</title><link rel="stylesheet" href="style.css">
+<meta name="description" content="QUANT EXTREME AI V32 — multi-coin market intelligence terminal with email OTP login, account dashboard, P/L statistics and automated paper-trading robot.">
+<title>QUANT EXTREME AI V32</title><link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.json"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body>
@@ -14,17 +14,18 @@
    <span class="avatarwrap"><img id="topAvatar" class="avatarimg" alt="" hidden><span id="topAvatarFallback" class="avatarfallback">?</span></span>
    <span class="accounttext"><b id="topAccountName">Login</b><small id="topAccountSub">Email OTP</small></span>
   </button>
-  <div class="brand"><span class="mark">Q</span><div><b>QUANT EXTREME AI</b><small>V31 · QUANTITATIVE MARKET INTELLIGENCE</small></div></div>
+  <div class="brand"><span class="mark">Q</span><div><b>QUANT EXTREME AI</b><small>V32 · QUANTITATIVE MARKET INTELLIGENCE</small></div></div>
  </div>
  <div class="topright"><span class="live-dot" id="liveDot"></span><span id="connection">Connecting to market data…</span><span id="wsStatus" class="wspill connecting" role="status">WS connecting…</span><button id="themeToggle" type="button" title="Dark / light theme" aria-label="Toggle theme">🌙</button><button id="langToggle" type="button" title="Arabic / English" aria-label="Toggle language">عربي</button><button id="installApp" type="button" hidden data-i18n="installApp">📲 Install app</button><button id="refresh" data-i18n="refresh">Refresh</button><button id="menuBtn" class="menubtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menuDrawer"><span></span><span></span><span></span></button></div>
 </header>
 <div id="menuOverlay" class="menuoverlay" hidden></div>
 <nav id="menuDrawer" class="menudrawer" aria-label="Services menu" aria-hidden="true">
- <div class="menuhead"><div><b>Services</b><small>QUANT EXTREME AI V31</small></div><button id="menuClose" type="button" aria-label="Close menu">✕</button></div>
+ <div class="menuhead"><div><b>Services</b><small>QUANT EXTREME AI V32</small></div><button id="menuClose" type="button" aria-label="Close menu">✕</button></div>
  <a class="menulink" href="#dashboardPanel" data-i18n="menuDashboard">▦ Dashboard</a>
  <a class="menulink" href="#marketSection" data-i18n="menuMarket">◈ Market</a>
  <a class="menulink" href="#paperPanel" data-i18n="menuPaper">⇄ Paper Trading</a>
  <a class="menulink" href="#livePanel" data-i18n="menuLive">⚡ Live Data</a>
+ <a class="menulink" href="#cmcPanel" data-i18n="menuCmc">🌐 CoinMarketCap</a>
  <a class="menulink" href="#robotPanel">⬢ Robot · الروبوت</a>
  <a class="menulink" href="#statsPanel" data-i18n="menuStats">▤ P/L Statistics</a>
  <a class="menulink" href="#backtestPanel" data-i18n="menuBacktest">↺ Backtesting</a>
@@ -42,7 +43,7 @@
  <p class="menunote">PAPER MODE ONLY · virtual money, no real trading.</p>
 </nav>
 <main>
-<section class="hero"><div><p class="eyebrow">MARKET OVERVIEW / SPOT</p><h1 data-i18n="heroTitle">Market intelligence terminal</h1><p class="sub">V31 · BTC, ETH, SOL, BNB, XRP, ADA, DOGE &amp; SHIB analytics · live WebSocket data · signals · simulated execution</p></div><div class="stamp">PAPER MODE <b>●</b></div></section>
+<section class="hero"><div><p class="eyebrow">MARKET OVERVIEW / SPOT</p><h1 data-i18n="heroTitle">Market intelligence terminal</h1><p class="sub">V32 · BTC, ETH, SOL, BNB, XRP, ADA, DOGE &amp; SHIB analytics · live WebSocket data · CoinMarketCap market data · signals · simulated execution</p></div><div class="stamp">PAPER MODE <b>●</b></div></section>
 <section class="panel authpanel" id="authPanel">
  <div class="panelhead"><div><h2 data-i18n="emailLogin">Email login</h2><p>Login with a 6-digit code sent to your email (OTP). Paper trading unlocks after login.</p></div><span class="pill neutral" id="authState">LOGGED OUT</span></div>
  <div id="loginForm" class="authform">
@@ -84,7 +85,7 @@
  <p class="authmsg" id="dashMsg" role="status"></p>
 </section>
 <section class="panel statspanel" id="statsPanel">
- <div class="panelhead"><div><h2>P/L statistics · إحصائيات الربح والخسارة</h2><p>Paper performance versus the $10,000 starting balance.</p></div><span class="pill neutral">V31</span></div>
+ <div class="panelhead"><div><h2>P/L statistics · إحصائيات الربح والخسارة</h2><p>Paper performance versus the $10,000 starting balance.</p></div><span class="pill neutral">V32</span></div>
  <div class="dashgrid statsgrid">
   <div class="dashbox"><label>TOTAL P/L</label><b id="statTotalPnl">$0.00</b><small>Includes open positions at live prices</small></div>
   <div class="dashbox"><label>REALIZED P/L</label><b id="statRealized">$0.00</b><small>Closed trades only</small></div>
@@ -114,7 +115,7 @@
  <div class="robotlogwrap"><h3>Robot log</h3><ul id="robotLog" class="robotlog"><li class="muted">Robot has not acted yet.</li></ul></div>
 </section>
 <section class="panel" id="backtestPanel">
- <div class="panelhead"><div><h2 data-i18n="backtestTitle">Backtesting · اختبار الاستراتيجية</h2><p data-i18n="backtestSub">Run the robot strategy on 500 historical candles with your current robot settings. Does not touch your live paper portfolio.</p></div><span class="pill neutral">V31</span></div>
+ <div class="panelhead"><div><h2 data-i18n="backtestTitle">Backtesting · اختبار الاستراتيجية</h2><p data-i18n="backtestSub">Run the robot strategy on 500 historical candles with your current robot settings. Does not touch your live paper portfolio.</p></div><span class="pill neutral">V32</span></div>
  <form id="backtestForm" class="profileform">
   <label><span data-i18n="coin">Coin</span><select id="btSymbol"><option>BTCUSDT</option><option>ETHUSDT</option><option>SOLUSDT</option><option>BNBUSDT</option><option>XRPUSDT</option><option>ADAUSDT</option><option>DOGEUSDT</option><option>SHIBUSDT</option></select></label>
   <label><span data-i18n="timeframe">Timeframe</span><select id="btTimeframe"><option>15m</option><option selected>1h</option><option>4h</option><option>1d</option></select></label>
@@ -131,7 +132,7 @@
  <ul id="btTradesList" class="robotlog"><li class="muted" data-i18n="btEmpty">No backtest run yet.</li></ul>
 </section>
 <section class="panel" id="alertsPanel">
- <div class="panelhead"><div><h2 data-i18n="alertsTitle">Price alerts · تنبيهات الأسعار</h2><p data-i18n="alertsSub">Get a browser + email alert when a coin crosses your price. Checked on every refresh. One-time alerts, saved to your account.</p></div><span class="pill neutral">V31</span></div>
+ <div class="panelhead"><div><h2 data-i18n="alertsTitle">Price alerts · تنبيهات الأسعار</h2><p data-i18n="alertsSub">Get a browser + email alert when a coin crosses your price. Checked on every refresh. One-time alerts, saved to your account.</p></div><span class="pill neutral">V32</span></div>
  <form id="alertForm" class="profileform">
   <label><span data-i18n="coin">Coin</span><select id="alertSymbol"><option>BTCUSDT</option><option>ETHUSDT</option><option>SOLUSDT</option><option>BNBUSDT</option><option>XRPUSDT</option><option>ADAUSDT</option><option>DOGEUSDT</option><option>SHIBUSDT</option></select></label>
   <label><span data-i18n="condition">Condition</span><select id="alertCondition"><option value="above">Above ↑</option><option value="below">Below ↓</option></select></label>
@@ -147,7 +148,7 @@
 </section>
 <section class="layout v29layout">
  <article class="panel" id="aiPanel">
-  <div class="panelhead"><div><h2 data-i18n="aiTitle">🧠 AI market analysis</h2><p data-i18n="aiSub">Multi-indicator score for the selected coin: RSI, EMA trend, MACD, volume, volatility, momentum.</p></div><span class="pill neutral">V31</span></div>
+  <div class="panelhead"><div><h2 data-i18n="aiTitle">🧠 AI market analysis</h2><p data-i18n="aiSub">Multi-indicator score for the selected coin: RSI, EMA trend, MACD, volume, volatility, momentum.</p></div><span class="pill neutral">V32</span></div>
   <div class="aigauge"><div class="aigaugebar"><span id="aiGaugeMarker"></span></div><div class="aigaugelabels"><span>🐻 Bearish</span><span>Neutral</span><span>Bullish 🐂</span></div></div>
   <div class="aiscore"><b id="aiScore">—</b><span id="aiVerdict">Waiting for data…</span></div>
   <div id="aiComponents" class="aicomponents"></div>
@@ -168,7 +169,7 @@
  <p class="authmsg" id="newsMsg" role="status"></p>
 </section>
 <section class="panel" id="copyPanel">
- <div class="panelhead"><div><h2 data-i18n="copyTitle">👥 Copy trading · نسخ الصفقات</h2><p data-i18n="copySub">Follow a top leaderboard trader: your robot mirrors their public robot settings. Paper money only — their trades are simulated, yours stay simulated.</p></div><span class="pill neutral">V31 · PAPER</span></div>
+ <div class="panelhead"><div><h2 data-i18n="copyTitle">👥 Copy trading · نسخ الصفقات</h2><p data-i18n="copySub">Follow a top leaderboard trader: your robot mirrors their public robot settings. Paper money only — their trades are simulated, yours stay simulated.</p></div><span class="pill neutral">V32 · PAPER</span></div>
  <form id="copyForm" class="profileform">
   <label><span data-i18n="copyTrader">Trader to copy</span><select id="copyTarget"><option value="">— Choose from leaderboard —</option></select></label>
   <label class="checklabel"><input id="copyEnabled" type="checkbox"> <span data-i18n="copyEnable">Enable copy trading (auto-sync their robot settings)</span></label>
@@ -178,13 +179,13 @@
  <p class="authmsg" id="copyMsg" role="status"></p>
 </section>
 <section class="panel" id="journalPanel">
- <div class="panelhead"><div><h2 data-i18n="journalTitle">📓 Trading journal · دفتر الصفقات</h2><p data-i18n="journalSub">Add a note and tags to every paper trade. Saved to your account. Export everything as CSV.</p></div><span class="pill neutral">V31</span></div>
+ <div class="panelhead"><div><h2 data-i18n="journalTitle">📓 Trading journal · دفتر الصفقات</h2><p data-i18n="journalSub">Add a note and tags to every paper trade. Saved to your account. Export everything as CSV.</p></div><span class="pill neutral">V32</span></div>
  <div class="journaltools"><label>Filter<input id="journalFilter" type="search" placeholder="BTC, breakout, robot…"></label><button id="exportCsv" type="button" data-i18n="exportCsv">⬇ Export trades CSV</button></div>
  <p class="authmsg" id="journalMsg" role="status"></p>
  <ul id="journalList" class="journallist"><li class="muted">No trades in the journal yet.</li></ul>
 </section>
 <section class="panel" id="riskPanel">
- <div class="panelhead"><div><h2 data-i18n="riskTitle">🛡 Risk manager · إدارة المخاطر</h2><p data-i18n="riskSub">Position-size calculator plus a max-daily-loss guard that auto-stops the robot. Paper money only.</p></div><span class="pill neutral">V31</span></div>
+ <div class="panelhead"><div><h2 data-i18n="riskTitle">🛡 Risk manager · إدارة المخاطر</h2><p data-i18n="riskSub">Position-size calculator plus a max-daily-loss guard that auto-stops the robot. Paper money only.</p></div><span class="pill neutral">V32</span></div>
  <form id="riskForm" class="profileform">
   <label><span data-i18n="riskPct">Risk per trade (% of account)</span><input id="riskPct" type="number" min="0.1" max="10" step="0.1" value="1"></label>
   <label><span data-i18n="riskStop">Stop distance (%)</span><input id="riskStopDistance" type="number" min="0.1" max="50" step="0.1" value="2"></label>
@@ -213,12 +214,24 @@
   <p class="disclaimer">Experimental indicator consensus, not financial advice. Paper mode only.</p>
  </article>
  <article class="panel" id="allocPanel">
-  <div class="panelhead"><div><h2 data-i18n="allocTitle">🥧 Portfolio allocation</h2><p data-i18n="allocSub">Cash versus each coin at live prices, with per-coin realized + open P/L.</p></div><span class="pill neutral">V31</span></div>
+  <div class="panelhead"><div><h2 data-i18n="allocTitle">🥧 Portfolio allocation</h2><p data-i18n="allocSub">Cash versus each coin at live prices, with per-coin realized + open P/L.</p></div><span class="pill neutral">V32</span></div>
   <canvas id="allocChart" height="220"></canvas>
   <div id="allocLegend" class="alloclegend"></div>
   <h3 class="equitytitle">Per-coin P/L</h3>
   <div id="coinPnlList" class="alloclegend"></div>
  </article>
+</section>
+<section class="panel" id="cmcPanel">
+ <div class="panelhead"><div><h2 data-i18n="cmcTitle">🌐 Global market · CoinMarketCap</h2><p data-i18n="cmcSub">BTC dominance, total market cap and total 24h volume via CoinMarketCap (cached 10 minutes). Per-coin rank, market cap, volume and supply are in Market watch below.</p></div><button id="refreshCmc" type="button" data-i18n="refresh">Refresh</button></div>
+ <div class="dashgrid statsgrid">
+  <div class="dashbox"><label data-i18n="cmcBtcDom">BTC DOMINANCE</label><b id="cmcBtcDominance">—</b><small>Bitcoin share of total market cap</small></div>
+  <div class="dashbox"><label data-i18n="cmcEthDom">ETH DOMINANCE</label><b id="cmcEthDominance">—</b><small>Ethereum share of total market cap</small></div>
+  <div class="dashbox"><label data-i18n="cmcTotalCap">TOTAL MARKET CAP</label><b id="cmcTotalMarketCap">—</b><small>All cryptocurrencies (USD)</small></div>
+  <div class="dashbox"><label data-i18n="cmcTotalVol">TOTAL 24H VOLUME</label><b id="cmcTotalVolume">—</b><small>All cryptocurrencies (USD)</small></div>
+  <div class="dashbox"><label data-i18n="cmcActive">ACTIVE CRYPTOS</label><b id="cmcActiveCryptos">—</b><small>Tracked by CoinMarketCap</small></div>
+  <div class="dashbox"><label>SOURCE</label><b>CoinMarketCap</b><small id="cmcUpdated">Loading…</small></div>
+ </div>
+ <p class="authmsg" id="cmcMsg" role="status"></p>
 </section>
 <section class="cards" id="marketSection">
  <article class="metric"><label>BITCOIN / USDT</label><strong id="btcPrice">—</strong><span id="btcChange">Waiting for data</span></article>
@@ -246,8 +259,8 @@
 </section>
 <section class="layout lower">
  <article class="panel" id="paperPanel"><div class="panelhead"><div><h2 data-i18n="paperTrading">Paper trading</h2><p>Simulated orders only — no real funds or exchange keys</p></div></div><div class="tradeform"><label>Asset<select id="asset"><option>BTCUSDT</option><option>ETHUSDT</option><option>SOLUSDT</option><option>BNBUSDT</option><option>XRPUSDT</option><option>ADAUSDT</option><option>DOGEUSDT</option><option>SHIBUSDT</option></select></label><label>Amount (USDT)<input id="amount" type="number" min="10" value="100"></label><button class="buy" id="buy" data-i18n="buy">Simulate BUY</button><button class="sell" id="sell" data-i18n="sell">Simulate SELL</button></div><div class="tablewrap"><table><thead><tr><th>TIME</th><th>ASSET</th><th>SIDE</th><th>USDT</th><th>PRICE</th><th>P/L</th></tr></thead><tbody id="trades"><tr><td colspan="6" class="empty">No simulated trades yet.</td></tr></tbody></table></div></article>
- <article class="panel"><div class="panelhead"><div><h2 data-i18n="marketWatch">Market watch</h2><p>8 coins · live WebSocket prices · click a coin to chart &amp; trade it</p></div></div><div id="watchlist" class="watchlist"><p class="muted">Loading market data…</p></div><div class="notice"><b>Safety lock enabled</b><p>Real-money execution is intentionally disabled in this starter build. It requires independent testing, risk limits and secure exchange integration.</p></div></article>
+ <article class="panel"><div class="panelhead"><div><h2 data-i18n="marketWatch">Market watch</h2><p>8 coins · live WebSocket prices · CoinMarketCap rank / market cap / 24h volume / supply · click a coin to chart &amp; trade it</p></div></div><div id="watchlist" class="watchlist"><p class="muted">Loading market data…</p></div><div class="notice"><b>Safety lock enabled</b><p>Real-money execution is intentionally disabled in this starter build. It requires independent testing, risk limits and secure exchange integration.</p></div></article>
 </section>
-<footer>QUANT EXTREME AI V31 · WEB TERMINAL · DATA: BINANCE PUBLIC API · PAPER MODE ONLY</footer>
+<footer>QUANT EXTREME AI V32 · WEB TERMINAL · DATA: BINANCE PUBLIC API + COINMARKETCAP · PAPER MODE ONLY</footer>
 </main><script src="app.js"></script>
 </body></html>

@@ -11,8 +11,8 @@ const grab = (name) => {
   }
   throw new Error('unbalanced ' + name);
 };
-const code = ['ema','emaSeries','rsi','macd','signalForCandles','robotDecision','computeStats','runBacktest','priceAlertTriggered','clampScore','aiAnalysis','parseTags','csvCell','tradesToCsv','positionSize','tradeDayKey','dailyPnl','dailyLossGuardTriggered','mtfConsensus','allocationSlices','perCoinPnl','parseMiniTicker','parseKline','parseAggTrade','parseDepth','mergeKline','backoffDelay','priceDirection','liveStreamUrl'].map(grab).join('\n');
-const { signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis, parseTags, tradesToCsv, positionSize, dailyPnl, dailyLossGuardTriggered, mtfConsensus, allocationSlices, perCoinPnl, parseMiniTicker, parseKline, parseAggTrade, parseDepth, mergeKline, backoffDelay, priceDirection, liveStreamUrl } = new Function(code + '; return {signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis, parseTags, tradesToCsv, positionSize, dailyPnl, dailyLossGuardTriggered, mtfConsensus, allocationSlices, perCoinPnl, parseMiniTicker, parseKline, parseAggTrade, parseDepth, mergeKline, backoffDelay, priceDirection, liveStreamUrl};')();
+const code = ['ema','emaSeries','rsi','macd','signalForCandles','robotDecision','computeStats','runBacktest','priceAlertTriggered','clampScore','aiAnalysis','parseTags','csvCell','tradesToCsv','positionSize','tradeDayKey','dailyPnl','dailyLossGuardTriggered','mtfConsensus','allocationSlices','perCoinPnl','parseMiniTicker','parseKline','parseAggTrade','parseDepth','mergeKline','backoffDelay','priceDirection','liveStreamUrl','fmtCompactUsd','fmtSupply','cmcMetaLine'].map(grab).join('\n');
+const { signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis, parseTags, tradesToCsv, positionSize, dailyPnl, dailyLossGuardTriggered, mtfConsensus, allocationSlices, perCoinPnl, parseMiniTicker, parseKline, parseAggTrade, parseDepth, mergeKline, backoffDelay, priceDirection, liveStreamUrl, fmtCompactUsd, fmtSupply, cmcMetaLine } = new Function(code + '; return {signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis, parseTags, tradesToCsv, positionSize, dailyPnl, dailyLossGuardTriggered, mtfConsensus, allocationSlices, perCoinPnl, parseMiniTicker, parseKline, parseAggTrade, parseDepth, mergeKline, backoffDelay, priceDirection, liveStreamUrl, fmtCompactUsd, fmtSupply, cmcMetaLine};')();
 const assert = (c,m)=>{ if(!c){console.error('FAIL:',m);process.exit(1)} console.log('ok -',m); };
 const settings = { amount:100, stopLoss:2, takeProfit:4, maxPositions:2, assets:'BOTH' };
 
@@ -150,4 +150,13 @@ const wsUrl = liveStreamUrl(['BTCUSDT','ETHUSDT'],'ETHUSDT','15m');
 assert(wsUrl.startsWith('wss://stream.binance.com:9443/stream?streams=btcusdt@miniTicker/ethusdt@miniTicker/'), 'liveStreamUrl miniTicker for all coins');
 assert(wsUrl.includes('ethusdt@kline_15m') && wsUrl.includes('ethusdt@aggTrade') && wsUrl.includes('ethusdt@depth20@1000ms'), 'liveStreamUrl selected kline + aggTrade + depth streams');
 
-console.log('\nAll robot + V27 + V28 + V29 AI + V30 journal/risk/mtf/allocation + V31 live-stream tests passed.');
+
+// V32: CoinMarketCap display helpers
+assert(fmtCompactUsd(1980000000000) === '$1.98T' && fmtCompactUsd(45000000000) === '$45.00B' && fmtCompactUsd(11800000000) === '$11.80B', 'fmtCompactUsd trillions/billions');
+assert(fmtCompactUsd(0) === '—' && fmtCompactUsd(null) === '—' && fmtCompactUsd(500) === '$500.00', 'fmtCompactUsd junk/small safe');
+assert(fmtSupply(19800000) === '19.80M' && fmtSupply(589000000000000) === '589.00T' && fmtSupply(0) === '—', 'fmtSupply compact units');
+const meta = cmcMetaLine({ rank: 1, marketCap: 1980000000000, volume24h: 45000000000, circulatingSupply: 19800000 }, 'BTC');
+assert(meta === '#1 · MCap $1.98T · Vol 24h $45.00B · Supply 19.80M BTC', 'cmcMetaLine rank/mcap/volume/supply');
+assert(cmcMetaLine(null, 'BTC') === '' && cmcMetaLine({}, 'BTC') === '', 'cmcMetaLine empty without quote');
+
+console.log('\nAll robot + V27 + V28 + V29 AI + V30 journal/risk/mtf/allocation + V31 live-stream + V32 CoinMarketCap helper tests passed.');

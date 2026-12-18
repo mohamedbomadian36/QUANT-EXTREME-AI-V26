@@ -1,5 +1,5 @@
-// QUANT EXTREME AI V31 — email OTP auth, profile/portfolio, robot trade email alerts (Cloudflare Workers, free tier)
-// Secrets (never in code): RESEND_API_KEY, OTP_PEPPER  -> wrangler secret put
+// QUANT EXTREME AI V32 — email OTP auth, profile/portfolio, robot trade email alerts (Cloudflare Workers, free tier)
+// Secrets (never in code): RESEND_API_KEY, OTP_PEPPER, CMC_API_KEY  -> wrangler secret put
 // Vars: RESEND_FROM_EMAIL, ALLOWED_ORIGIN (optional override)
 // KV binding: OTP_KV
 
@@ -100,7 +100,7 @@ async function sendResendEmail(env, email, subject, text, html) {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: `QUANT EXTREME AI V31 <${from}>`, to: [email], subject, text, html }),
+    body: JSON.stringify({ from: `QUANT EXTREME AI V32 <${from}>`, to: [email], subject, text, html }),
   });
   return res.ok;
 }
@@ -418,7 +418,7 @@ async function handleTradeAlert(request, env) {
   ].filter(Boolean);
   const sent = await sendResendEmail(
     env, email,
-    `🤖 Robot ${side} ${symbol} — QUANT EXTREME AI V31 (paper)`,
+    `🤖 Robot ${side} ${symbol} — QUANT EXTREME AI V32 (paper)`,
     lines.join('\n'),
     '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>',
   );
@@ -446,10 +446,10 @@ async function handlePriceAlert(request, env) {
   const lines = [
     `Price alert triggered: ${symbol} is ${condition} your target.`,
     `Target: $${target} · Current price: $${current}`,
-    'QUANT EXTREME AI V31 · PAPER MODE · not financial advice.',
+    'QUANT EXTREME AI V32 · PAPER MODE · not financial advice.',
   ];
   const sent = await sendResendEmail(env, email,
-    `🔔 Price alert ${symbol} ${condition} $${target} — QUANT EXTREME AI V31`,
+    `🔔 Price alert ${symbol} ${condition} $${target} — QUANT EXTREME AI V32`,
     lines.join('\n'), '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>');
   if (!sent) return json(request, env, 502, { error: 'Could not send the alert email.' });
   return json(request, env, 200, { ok: true, message: 'Price alert email sent.' });
@@ -532,7 +532,7 @@ async function handleNews(request, env) {
   } catch { /* fall through to live fetch */ }
   for (const src of NEWS_SOURCES) {
     try {
-      const res = await fetch(src.url, { headers: { 'User-Agent': 'QUANT-EXTREME-AI-V31 news reader' } });
+      const res = await fetch(src.url, { headers: { 'User-Agent': 'QUANT-EXTREME-AI-V32 news reader' } });
       if (!res.ok) continue;
       const items = parseRss(await res.text(), src.name);
       if (!items.length) continue;
@@ -573,6 +573,116 @@ async function handleFearGreed(request, env) {
   }
 }
 
+// ---- V32: CoinMarketCap proxy (key only in Worker secret CMC_API_KEY, never in code) ----
+const CMC_SYMBOLS = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'DOGE', 'SHIB'];
+const CMC_QUOTES_CACHE_TTL = 5 * 60; // 5 minutes
+const CMC_GLOBAL_CACHE_TTL = 10 * 60; // 10 minutes
+const cmcNum = (v) => (Number.isFinite(+v) && v !== null && v !== undefined && v !== '' ? +v : null);
+export function parseCmcSymbols(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return [...CMC_SYMBOLS];
+  const out = [];
+  for (const part of raw.split(',')) {
+    const sym = part.trim().toUpperCase();
+    if (CMC_SYMBOLS.includes(sym) && !out.includes(sym)) out.push(sym);
+    if (out.length >= CMC_SYMBOLS.length) break;
+  }
+  return out;
+}
+export function parseCmcQuotes(data, symbols) {
+  const src = data && typeof data === 'object' ? data.data : null;
+  if (!src || typeof src !== 'object') return {};
+  const wanted = Array.isArray(symbols) && symbols.length ? symbols : CMC_SYMBOLS;
+  const quotes = {};
+  for (const sym of wanted) {
+    let row = src[sym];
+    if (Array.isArray(row)) row = row[0];
+    if (!row || typeof row !== 'object') continue;
+    const usd = row.quote && typeof row.quote === 'object' ? row.quote.USD : null;
+    if (!usd || typeof usd !== 'object') continue;
+    const rank = cmcNum(row.cmc_rank);
+    quotes[sym] = {
+      symbol: sym,
+      name: cleanText(row.name, 60),
+      rank: rank !== null && rank > 0 ? Math.round(rank) : null,
+      price: cmcNum(usd.price),
+      marketCap: cmcNum(usd.market_cap),
+      volume24h: cmcNum(usd.volume_24h),
+      percentChange24h: cmcNum(usd.percent_change_24h),
+      circulatingSupply: cmcNum(row.circulating_supply),
+      totalSupply: cmcNum(row.total_supply),
+      maxSupply: cmcNum(row.max_supply),
+      lastUpdated: cleanText(usd.last_updated || row.last_updated, 40) || null,
+    };
+  }
+  return quotes;
+}
+export function parseCmcGlobal(data) {
+  const src = data && typeof data === 'object' ? data.data : null;
+  if (!src || typeof src !== 'object') return null;
+  const usd = src.quote && typeof src.quote === 'object' ? src.quote.USD : null;
+  if (!usd || typeof usd !== 'object') return null;
+  const parsed = {
+    btcDominance: cmcNum(src.btc_dominance),
+    ethDominance: cmcNum(src.eth_dominance),
+    totalMarketCap: cmcNum(usd.total_market_cap),
+    totalVolume24h: cmcNum(usd.total_volume_24h),
+    activeCryptocurrencies: cmcNum(src.active_cryptocurrencies),
+    lastUpdated: cleanText(usd.last_updated || src.last_updated, 40) || null,
+  };
+  if (parsed.btcDominance === null && parsed.totalMarketCap === null && parsed.totalVolume24h === null) return null;
+  return parsed;
+}
+async function cmcFetch(env, path) {
+  const res = await fetch('https://pro-api.coinmarketcap.com' + path, {
+    headers: { 'X-CMC_PRO_API_KEY': env.CMC_API_KEY, Accept: 'application/json' },
+  });
+  if (!res.ok) throw new Error('cmc unavailable');
+  return res.json();
+}
+async function handleCmcQuotes(request, env, url) {
+  const symbols = parseCmcSymbols(url.searchParams.get('symbols'));
+  if (!symbols.length) {
+    return json(request, env, 200, { ok: false, quotes: {}, message: 'No supported symbols requested.' });
+  }
+  const cacheKey = 'cmc:quotes:v1:' + symbols.join(',');
+  try {
+    const cached = await env.OTP_KV.get(cacheKey);
+    if (cached) return json(request, env, 200, { ok: true, cached: true, source: 'CoinMarketCap', ...JSON.parse(cached) });
+  } catch { /* live fetch */ }
+  if (!env.CMC_API_KEY) {
+    return json(request, env, 200, { ok: false, quotes: {}, message: 'CoinMarketCap data unavailable (server key not configured).' });
+  }
+  try {
+    const data = await cmcFetch(env, '/v1/cryptocurrency/quotes/latest?symbol=' + encodeURIComponent(symbols.join(',')) + '&convert=USD');
+    const quotes = parseCmcQuotes(data, symbols);
+    if (!Object.keys(quotes).length) throw new Error('cmc parse failed');
+    const payload = { quotes, fetchedAt: new Date().toISOString() };
+    try { await env.OTP_KV.put(cacheKey, JSON.stringify(payload), { expirationTtl: CMC_QUOTES_CACHE_TTL }); } catch { /* best-effort */ }
+    return json(request, env, 200, { ok: true, cached: false, source: 'CoinMarketCap', ...payload });
+  } catch {
+    return json(request, env, 200, { ok: false, quotes: {}, message: 'CoinMarketCap quotes temporarily unavailable.' });
+  }
+}
+async function handleCmcGlobal(request, env) {
+  try {
+    const cached = await env.OTP_KV.get('cmc:global:v1');
+    if (cached) return json(request, env, 200, { ok: true, cached: true, source: 'CoinMarketCap', ...JSON.parse(cached) });
+  } catch { /* live fetch */ }
+  if (!env.CMC_API_KEY) {
+    return json(request, env, 200, { ok: false, global: null, message: 'CoinMarketCap data unavailable (server key not configured).' });
+  }
+  try {
+    const data = await cmcFetch(env, '/v1/global-metrics/quotes/latest?convert=USD');
+    const global = parseCmcGlobal(data);
+    if (!global) throw new Error('cmc parse failed');
+    const payload = { global, fetchedAt: new Date().toISOString() };
+    try { await env.OTP_KV.put('cmc:global:v1', JSON.stringify(payload), { expirationTtl: CMC_GLOBAL_CACHE_TTL }); } catch { /* best-effort */ }
+    return json(request, env, 200, { ok: true, cached: false, source: 'CoinMarketCap', ...payload });
+  } catch {
+    return json(request, env, 200, { ok: false, global: null, message: 'CoinMarketCap global metrics temporarily unavailable.' });
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -581,7 +691,7 @@ export default {
     }
     if (request.method === 'POST' && url.pathname === '/auth/request-otp') return requestOtp(request, env);
     if (request.method === 'POST' && url.pathname === '/auth/verify-otp') return verifyOtp(request, env);
-    if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true, version: 'V31' });
+    if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true, version: 'V32' });
     if (request.method === 'GET' && url.pathname === '/auth/me') return handleMe(request, env);
     if (request.method === 'GET' && url.pathname === '/profile') return handleGetProfile(request, env);
     if (request.method === 'PUT' && url.pathname === '/profile') return handlePutProfile(request, env);
@@ -592,6 +702,8 @@ export default {
     if (request.method === 'GET' && url.pathname === '/leaderboard') return handleLeaderboard(request, env);
     if (request.method === 'GET' && url.pathname === '/news') return handleNews(request, env);
     if (request.method === 'GET' && url.pathname === '/fear-greed') return handleFearGreed(request, env);
+    if (request.method === 'GET' && url.pathname === '/cmc/quotes') return handleCmcQuotes(request, env, url);
+    if (request.method === 'GET' && url.pathname === '/cmc/global') return handleCmcGlobal(request, env);
     return json(request, env, 404, { error: 'Not found' });
   },
 };

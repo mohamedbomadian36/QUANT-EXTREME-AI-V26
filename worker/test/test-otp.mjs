@@ -1,11 +1,12 @@
 // Local test: mocked KV + mocked Resend fetch. Run: node worker/test/test-otp.mjs
-import worker, { verifySessionToken, parseRss, parseFearGreed } from '../src/index.js';
+import worker, { verifySessionToken, parseRss, parseFearGreed, parseCmcSymbols, parseCmcQuotes, parseCmcGlobal } from '../src/index.js';
 
 const store = new Map();
 const env = {
   RESEND_API_KEY: 'test-key-not-real',
   RESEND_FROM_EMAIL: 'onboarding@resend.dev',
   OTP_PEPPER: 'test-pepper-not-real',
+  CMC_API_KEY: 'test-cmc-key-not-real',
   OTP_KV: {
     async get(k) { return store.has(k) ? store.get(k) : null; },
     async put(k, v) { store.set(k, v); },
@@ -17,7 +18,7 @@ const env = {
 };
 
 let sentEmail = null;
-let newsFetchCount = 0, fgFetchCount = 0;
+let newsFetchCount = 0, fgFetchCount = 0, cmcQuotesFetchCount = 0, cmcGlobalFetchCount = 0, cmcFail = false, lastCmcRequest = null;
 globalThis.fetch = async (url, opts) => {
   if (String(url).includes('cointelegraph.com/rss')) {
     newsFetchCount++;
@@ -30,6 +31,31 @@ globalThis.fetch = async (url, opts) => {
   if (String(url).includes('api.alternative.me/fng')) {
     fgFetchCount++;
     return { ok: true, status: 200, json: async () => ({ data: [{ value: '72', value_classification: 'Greed', timestamp: '1797624000' }] }) };
+  }
+  if (String(url).includes('pro-api.coinmarketcap.com/v1/cryptocurrency/quotes/latest')) {
+    cmcQuotesFetchCount++;
+    lastCmcRequest = { url: String(url), key: opts && opts.headers ? opts.headers['X-CMC_PRO_API_KEY'] : null };
+    if (cmcFail) return { ok: false, status: 500, json: async () => ({ status: { error_message: 'mock failure' } }) };
+    const cmcRow = (name, rank, price, mcap, vol, supply) => ({ name, cmc_rank: rank, circulating_supply: supply, total_supply: supply, max_supply: null, quote: { USD: { price, volume_24h: vol, market_cap: mcap, percent_change_24h: 1.25, last_updated: '2026-12-18T22:00:00.000Z' } } });
+    return { ok: true, status: 200, json: async () => ({ data: {
+      BTC: cmcRow('Bitcoin', 1, 100000, 1980000000000, 45000000000, 19800000),
+      ETH: [cmcRow('Ethereum', 2, 3000, 360000000000, 18000000000, 120000000)],
+      SOL: cmcRow('Solana', 5, 200, 100000000000, 4000000000, 500000000),
+      BNB: cmcRow('BNB', 4, 600, 86000000000, 2000000000, 143000000),
+      XRP: cmcRow('XRP', 3, 2, 115000000000, 5000000000, 57500000000),
+      ADA: cmcRow('Cardano', 9, 1, 35000000000, 900000000, 35000000000),
+      DOGE: cmcRow('Dogecoin', 7, 0.3, 44000000000, 3000000000, 147000000000),
+      SHIB: cmcRow('Shiba Inu', 12, 0.00002, 11800000000, 400000000, 589000000000000),
+    } }) };
+  }
+  if (String(url).includes('pro-api.coinmarketcap.com/v1/global-metrics/quotes/latest')) {
+    cmcGlobalFetchCount++;
+    lastCmcRequest = { url: String(url), key: opts && opts.headers ? opts.headers['X-CMC_PRO_API_KEY'] : null };
+    if (cmcFail) return { ok: false, status: 500, json: async () => ({ status: { error_message: 'mock failure' } }) };
+    return { ok: true, status: 200, json: async () => ({ data: {
+      btc_dominance: 57.25, eth_dominance: 10.5, active_cryptocurrencies: 9800,
+      quote: { USD: { total_market_cap: 3450000000000, total_volume_24h: 120000000000, last_updated: '2026-12-18T22:00:00.000Z' } },
+    } }) };
   }
   if (String(url).includes('api.binance.com')) {
     return { ok: true, status: 200, json: async () => [
@@ -198,7 +224,7 @@ assert(r.status === 200 && prof.profile.avatar === '', 'avatar removal (empty) s
 // ---- V27/V28: 8 coins, robot ALL/emailAlerts, equity, trade email alerts ----
 r = await worker.fetch(new Request('https://worker.test/health'), env);
 let health = await r.json();
-assert(r.status === 200 && health.version === 'V31', 'GET /health reports V31');
+assert(r.status === 200 && health.version === 'V32', 'GET /health reports V32');
 r = await worker.fetch(authed('/portfolio', 'PUT', {
   cash: 8000,
   positions: { BTCUSDT: 0.01, SOLUSDT: 2, SHIBUSDT: 1000000, FAKEUSDT: 5 },
@@ -332,6 +358,53 @@ r = await worker.fetch(new Request('https://worker.test/leaderboard'), env);
 lb = await r.json();
 assert(!JSON.stringify(lb).includes('soundAlerts') && !JSON.stringify(lb).includes('maxDailyLoss'), 'V30 leaderboard leaks no sound/risk settings');
 
-console.log('\nAll OTP + profile/portfolio + robot + username + avatar + V27 + V28 + V29 + V30 tests passed.');
+
+// ---- V32: CoinMarketCap quotes + global proxy (mocked CMC, key from env secret only) ----
+assert(JSON.stringify(parseCmcSymbols('btc, ETH,FAKE,btc')) === JSON.stringify(['BTC','ETH']), 'V32 parseCmcSymbols uppercases, dedupes, drops unsupported');
+assert(parseCmcSymbols('').length === 8 && parseCmcSymbols('FAKE').length === 0, 'V32 parseCmcSymbols defaults to 8, empty for junk');
+const pq = parseCmcQuotes({ data: { BTC: { name: 'Bitcoin', cmc_rank: 1, circulating_supply: 19800000, quote: { USD: { price: 100000, market_cap: 1980000000000, volume_24h: 45000000000, percent_change_24h: 1.25 } } }, ETH: [{ name: 'Ethereum', cmc_rank: 2, circulating_supply: 120000000, quote: { USD: { price: 3000, market_cap: 360000000000, volume_24h: 18000000000 } } }] } }, ['BTC','ETH','SOL']);
+assert(pq.BTC.rank === 1 && pq.BTC.marketCap === 1980000000000 && pq.BTC.volume24h === 45000000000 && pq.BTC.circulatingSupply === 19800000, 'V32 parseCmcQuotes normalizes rank/marketCap/volume/supply');
+assert(pq.ETH.rank === 2 && !('SOL' in pq) && Object.keys(parseCmcQuotes({}, ['BTC'])).length === 0, 'V32 parseCmcQuotes handles array rows, missing coins, junk');
+const pg = parseCmcGlobal({ data: { btc_dominance: 57.25, eth_dominance: 10.5, active_cryptocurrencies: 9800, quote: { USD: { total_market_cap: 3450000000000, total_volume_24h: 120000000000 } } } });
+assert(pg.btcDominance === 57.25 && pg.totalMarketCap === 3450000000000 && pg.totalVolume24h === 120000000000, 'V32 parseCmcGlobal normalizes dominance/total cap/total volume');
+assert(parseCmcGlobal({}) === null && parseCmcGlobal({ data: { quote: { USD: {} } } }) === null, 'V32 parseCmcGlobal rejects junk');
+r = await worker.fetch(new Request('https://worker.test/cmc/quotes?symbols=BTC,ETH,SOL,BNB,XRP,ADA,DOGE,SHIB'), env);
+let cmc = await r.json();
+assert(r.status === 200 && cmc.ok && cmc.quotes.BTC.rank === 1 && cmc.quotes.SHIB.circulatingSupply === 589000000000000, 'GET /cmc/quotes returns normalized quotes for 8 coins');
+assert(lastCmcRequest.url.includes('pro-api.coinmarketcap.com/v1/cryptocurrency/quotes/latest') && lastCmcRequest.url.includes('symbol=BTC%2CETH'), 'V32 quotes proxy hits CMC quotes/latest with symbols');
+assert(lastCmcRequest.key === 'test-cmc-key-not-real' && !JSON.stringify(cmc).includes('test-cmc-key'), 'V32 CMC key sent as header from env, never in response');
+assert(store.has('cmc:quotes:v1:BTC,ETH,SOL,BNB,XRP,ADA,DOGE,SHIB'), 'V32 quotes cached in KV (5 min TTL)');
+r = await worker.fetch(new Request('https://worker.test/cmc/quotes?symbols=BTC,ETH,SOL,BNB,XRP,ADA,DOGE,SHIB'), env);
+cmc = await r.json();
+assert(cmc.cached === true && cmcQuotesFetchCount === 1, 'GET /cmc/quotes second call served from KV cache');
+r = await worker.fetch(new Request('https://worker.test/cmc/quotes?symbols=FAKE,NOPE'), env);
+cmc = await r.json();
+assert(r.status === 200 && cmc.ok === false && Object.keys(cmc.quotes).length === 0, 'V32 quotes with no supported symbols graceful fallback');
+r = await worker.fetch(new Request('https://worker.test/cmc/global'), env);
+cmc = await r.json();
+assert(r.status === 200 && cmc.ok && cmc.global.btcDominance === 57.25 && cmc.global.totalMarketCap === 3450000000000, 'GET /cmc/global returns dominance + total market cap/volume');
+assert(lastCmcRequest.url.includes('/v1/global-metrics/quotes/latest') && store.has('cmc:global:v1'), 'V32 global proxy hits CMC global-metrics, cached in KV (10 min TTL)');
+r = await worker.fetch(new Request('https://worker.test/cmc/global'), env);
+cmc = await r.json();
+assert(cmc.cached === true && cmcGlobalFetchCount === 1, 'GET /cmc/global second call served from KV cache');
+// Missing key + upstream error: graceful ok:false, no throw
+const envNoCmc = { ...env }; delete envNoCmc.CMC_API_KEY;
+r = await worker.fetch(new Request('https://worker.test/cmc/quotes?symbols=SOL,ETH'), envNoCmc);
+cmc = await r.json();
+assert(r.status === 200 && cmc.ok === false && /not configured/.test(cmc.message), 'V32 quotes missing CMC_API_KEY graceful fallback');
+store.delete('cmc:global:v1');
+r = await worker.fetch(new Request('https://worker.test/cmc/global'), envNoCmc);
+cmc = await r.json();
+assert(r.status === 200 && cmc.ok === false && cmc.global === null, 'V32 global missing CMC_API_KEY graceful fallback');
+cmcFail = true;
+r = await worker.fetch(new Request('https://worker.test/cmc/quotes?symbols=ADA,DOGE'), env);
+cmc = await r.json();
+assert(r.status === 200 && cmc.ok === false && /temporarily unavailable/.test(cmc.message), 'V32 quotes upstream CMC error graceful fallback');
+r = await worker.fetch(new Request('https://worker.test/cmc/global'), env);
+cmc = await r.json();
+assert(r.status === 200 && cmc.ok === false && cmc.global === null, 'V32 global upstream CMC error graceful fallback');
+cmcFail = false;
+
+console.log('\nAll OTP + profile/portfolio + robot + username + avatar + V27 + V28 + V29 + V30 + V32 CoinMarketCap tests passed.');
 
 

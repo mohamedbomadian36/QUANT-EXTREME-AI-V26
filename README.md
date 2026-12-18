@@ -1,4 +1,4 @@
-# QUANT EXTREME AI V31
+# QUANT EXTREME AI V32
 
 A browser-based multi-coin market dashboard (BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB) with public Binance data, indicators, email OTP accounts, P/L statistics and an automated paper-trading robot.
 
@@ -13,7 +13,7 @@ A browser-based multi-coin market dashboard (BTC, ETH, SOL, BNB, XRP, ADA, DOGE,
 
 No API key is required. The dashboard reads public Binance Spot market endpoints from your browser. Internet access is required.
 
-## Included (V31)
+## Included (V32)
 - 8 coins: BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB — 24-hour tickers,
   clickable market-watch grid, selectable asset for chart/trading/robot
 - Advanced canvas candlestick chart (no external libraries): EMA 20/50
@@ -78,6 +78,16 @@ No API key is required. The dashboard reads public Binance Spot market endpoints
   ticker polling fallback (5s) while the socket is down. Robot, signal
   engine and price alerts run on the live prices (throttled checks)
 
+- CoinMarketCap data (V32): Worker proxies `GET /cmc/quotes` (market cap,
+  24h volume, circulating supply, CMC rank per coin in Market watch,
+  KV-cached 5 minutes) and `GET /cmc/global` (BTC dominance, total market
+  cap, total 24h volume panel, KV-cached 10 minutes) to
+  pro-api.coinmarketcap.com. The API key lives only in the Cloudflare
+  Worker secret `CMC_API_KEY` — never in frontend code or GitHub. If the
+  secret is missing or CoinMarketCap errors, the endpoints return a
+  graceful `ok:false` fallback and the dashboard keeps working on Binance
+  live data alone
+
 ## Important limitations
 - This is a starter prototype, not an institutional trading system.
 - Paper balance, trades, robot settings and profile are saved per account
@@ -98,6 +108,9 @@ Endpoints:
 - `POST /auth/request-otp` `{ "email": "you@example.com" }`
 - `GET /news` — crypto RSS headlines (KV cache 15 min)
 - `GET /fear-greed` — Fear & Greed index (KV cache 1 h)
+- `GET /cmc/quotes?symbols=BTC,ETH,...` — CoinMarketCap quotes proxy
+  (KV cache 5 min; key stays in the Worker secret `CMC_API_KEY`)
+- `GET /cmc/global` — CoinMarketCap global metrics proxy (KV cache 10 min)
 - `POST /alerts/trade` (Bearer session token) — robot trade email alert,
   sent only to the logged-in account email, max 20/hour/account
 - `POST /auth/verify-otp` `{ "email": "you@example.com", "code": "123456" }`
@@ -131,6 +144,7 @@ or GitHub.
    ```bash
    npx wrangler secret put RESEND_API_KEY
    npx wrangler secret put OTP_PEPPER
+   npx wrangler secret put CMC_API_KEY   # CoinMarketCap Pro API key (V32)
    ```
 6. Sender address: `RESEND_FROM_EMAIL` in `wrangler.toml` defaults to
    `onboarding@resend.dev`. **Important:** with that test sender, Resend
