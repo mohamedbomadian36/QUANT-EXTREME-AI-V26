@@ -10,11 +10,22 @@ const env = {
     async get(k) { return store.has(k) ? store.get(k) : null; },
     async put(k, v) { store.set(k, v); },
     async delete(k) { store.delete(k); },
+    async list({ prefix = '', limit = 1000 } = {}) {
+      return { keys: [...store.keys()].filter((k) => k.startsWith(prefix)).slice(0, limit).map((name) => ({ name })) };
+    },
   },
 };
 
 let sentEmail = null;
 globalThis.fetch = async (url, opts) => {
+  if (String(url).includes('api.binance.com')) {
+    return { ok: true, status: 200, json: async () => [
+      { symbol: 'BTCUSDT', price: '100000' }, { symbol: 'ETHUSDT', price: '3000' },
+      { symbol: 'SOLUSDT', price: '200' }, { symbol: 'BNBUSDT', price: '600' },
+      { symbol: 'XRPUSDT', price: '2' }, { symbol: 'ADAUSDT', price: '1' },
+      { symbol: 'DOGEUSDT', price: '0.3' }, { symbol: 'SHIBUSDT', price: '0.00002' },
+    ] };
+  }
   sentEmail = { url, body: JSON.parse(opts.body), auth: opts.headers.Authorization };
   return { ok: true, status: 200 };
 };
@@ -171,10 +182,10 @@ prof = await r.json();
 assert(r.status === 200 && prof.profile.avatar === '', 'avatar removal (empty) saved');
 
 
-// ---- V27: 8 coins, robot ALL/emailAlerts, equity, trade email alerts ----
+// ---- V27/V28: 8 coins, robot ALL/emailAlerts, equity, trade email alerts ----
 r = await worker.fetch(new Request('https://worker.test/health'), env);
 let health = await r.json();
-assert(r.status === 200 && health.version === 'V27', 'GET /health reports V27');
+assert(r.status === 200 && health.version === 'V28', 'GET /health reports V28');
 r = await worker.fetch(authed('/portfolio', 'PUT', {
   cash: 8000,
   positions: { BTCUSDT: 0.01, SOLUSDT: 2, SHIBUSDT: 1000000, FAKEUSDT: 5 },
@@ -207,6 +218,48 @@ for (let i = 0; i < 19; i++) await worker.fetch(authed('/alerts/trade', 'POST', 
 r = await worker.fetch(authed('/alerts/trade', 'POST', { symbol: 'BTCUSDT', side: 'BUY', amount: 100, price: 67000 }), env);
 assert(r.status === 429, 'trade alert rate limit after 20/hour');
 
-console.log('\nAll OTP + profile/portfolio + robot + username + avatar + V27 tests passed.');
+// ---- V28: price alerts, leaderboard opt-in ----
+r = await worker.fetch(authed('/portfolio', 'PUT', {
+  cash: 9000, positions: { BTCUSDT: 0.02 }, trades: [], equity: [{ t: 1, v: 11000 }],
+  priceAlerts: [
+    { id: 'a1', symbol: 'BTCUSDT', condition: 'above', price: 120000, active: true, createdAt: 1 },
+    { id: 'a2', symbol: 'FAKEUSDT', condition: 'above', price: 1 },
+    { id: 'a3', symbol: 'ETHUSDT', condition: 'sideways', price: 4000 },
+    { id: 'a4', symbol: 'ETHUSDT', condition: 'below', price: -5 },
+  ],
+}), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.priceAlerts.length === 1 && saved.portfolio.priceAlerts[0].symbol === 'BTCUSDT', 'V28 priceAlerts persist, invalid alerts dropped');
+r = await worker.fetch(req('/alerts/price', { symbol: 'BTCUSDT', condition: 'above', targetPrice: 120000, currentPrice: 121000 }), env);
+assert(r.status === 401, 'POST /alerts/price without token rejected');
+r = await worker.fetch(authed('/alerts/price', 'POST', { symbol: 'FAKEUSDT', condition: 'above', targetPrice: 1, currentPrice: 2 }), env);
+assert(r.status === 400, 'price alert with unknown symbol rejected');
+r = await worker.fetch(authed('/alerts/price', 'POST', { symbol: 'BTCUSDT', condition: 'above', targetPrice: 120000, currentPrice: 121000, email: 'victim@example.com' }), env);
+alert = await r.json();
+assert(r.status === 200 && alert.ok, 'POST /alerts/price 200');
+assert(sentEmail.body.to[0] === 'user@example.com' && sentEmail.body.subject.includes('BTCUSDT'), 'price alert emailed to session email only');
+// Leaderboard: empty before opt-in, ghost (not opted in) excluded, sorted, no email leaked
+r = await worker.fetch(new Request('https://worker.test/leaderboard'), env);
+let lb = await r.json();
+assert(r.status === 200 && Array.isArray(lb.leaderboard) && lb.leaderboard.length === 0, 'leaderboard empty before opt-in');
+store.set('profile:ghost@example.com', JSON.stringify({ username: 'ghost_trader', leaderboardOptIn: false }));
+store.set('portfolio:ghost@example.com', JSON.stringify({ cash: 50000, positions: {}, trades: [], equity: [] }));
+r = await worker.fetch(authed('/profile', 'PUT', { username: 'quant_mohamed', name: 'Mohamed Test', leaderboardOptIn: true }), env);
+prof = await r.json();
+assert(r.status === 200 && prof.profile.leaderboardOptIn === true, 'PUT /profile saves leaderboard opt-in');
+r = await worker.fetch(authed2('/profile', 'PUT', { username: 'second_trader', leaderboardOptIn: true }), env);
+assert(r.status === 200, 'second user opts in to leaderboard');
+await worker.fetch(authed2('/portfolio', 'PUT', { cash: 12000, positions: {}, trades: [], equity: [{ t: 1, v: 12000 }] }), env);
+r = await worker.fetch(new Request('https://worker.test/leaderboard'), env);
+lb = await r.json();
+// user: cash 9000 + 0.02 BTC @100000 = 11000 -> +10%; second: 12000 cash -> +20%
+assert(lb.leaderboard.length === 2 && lb.leaderboard[0].username === 'second_trader' && lb.leaderboard[0].pnlPct === 20, 'leaderboard sorted by P/L % desc, top first');
+assert(lb.leaderboard[1].username === 'quant_mohamed' && lb.leaderboard[1].pnlPct === 10, 'leaderboard values open positions at live prices');
+assert(!JSON.stringify(lb).includes('@example.com') && !JSON.stringify(lb).includes('ghost'), 'leaderboard leaks no email, excludes non-opt-in');
+r = await worker.fetch(authed('/auth/me'), env);
+me = await r.json();
+assert(me.profile.leaderboardOptIn === true && me.portfolio.priceAlerts.length === 1, 'GET /auth/me restores opt-in + price alerts');
+
+console.log('\nAll OTP + profile/portfolio + robot + username + avatar + V27 + V28 tests passed.');
 
 

@@ -1,4 +1,4 @@
-# QUANT EXTREME AI V27
+# QUANT EXTREME AI V28
 
 A browser-based multi-coin market dashboard (BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB) with public Binance data, indicators, email OTP accounts, P/L statistics and an automated paper-trading robot.
 
@@ -13,7 +13,7 @@ A browser-based multi-coin market dashboard (BTC, ETH, SOL, BNB, XRP, ADA, DOGE,
 
 No API key is required. The dashboard reads public Binance Spot market endpoints from your browser. Internet access is required.
 
-## Included (V27)
+## Included (V28)
 - 8 coins: BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB — 24-hour tickers,
   clickable market-watch grid, selectable asset for chart/trading/robot
 - Advanced canvas candlestick chart (no external libraries): EMA 20/50
@@ -28,6 +28,16 @@ No API key is required. The dashboard reads public Binance Spot market endpoints
 - Optional email alert on every robot trade (toggle in robot settings)
 - P/L statistics panel: total/realized P/L vs $10,000, win rate,
   trade count, best/worst trade, equity-curve chart
+- Backtesting (V28): robot strategy on 500 historical candles for any
+  coin/timeframe with current robot settings — trades, win rate, P/L and
+  equity curve, without touching the live paper portfolio
+- Price alerts (V28): above/below target per coin (max 20, saved per
+  account), checked on every refresh, one-time browser + email alert
+  (`POST /alerts/price`, rate-limited, session email only)
+- Leaderboard (V28): opt-in public top 20 by P/L % (`GET /leaderboard`),
+  username + P/L % only — never email; enable in profile settings
+- Dark/light theme toggle and Arabic/English language toggle (RTL for
+  Arabic), both persisted in the browser
 
 ## Important limitations
 - This is a starter prototype, not an institutional trading system.

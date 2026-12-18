@@ -11,8 +11,8 @@ const grab = (name) => {
   }
   throw new Error('unbalanced ' + name);
 };
-const code = ['ema','emaSeries','rsi','macd','signalForCandles','robotDecision','computeStats'].map(grab).join('\n');
-const { signalForCandles, robotDecision, emaSeries, computeStats } = new Function(code + '; return {signalForCandles, robotDecision, emaSeries, computeStats};')();
+const code = ['ema','emaSeries','rsi','macd','signalForCandles','robotDecision','computeStats','runBacktest','priceAlertTriggered'].map(grab).join('\n');
+const { signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered } = new Function(code + '; return {signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered};')();
 const assert = (c,m)=>{ if(!c){console.error('FAIL:',m);process.exit(1)} console.log('ok -',m); };
 const settings = { amount:100, stopLoss:2, takeProfit:4, maxPositions:2, assets:'BOTH' };
 
@@ -52,4 +52,23 @@ assert(stats.totalPnl === 100 && stats.realizedPnl === 60 && stats.closedTrades 
 assert(Math.abs(stats.winRate - 66.666) < 0.01 && stats.best === 50 && stats.worst === -20, 'computeStats win rate + best/worst');
 stats = computeStats([], 10000, 10000);
 assert(stats.winRate === null && stats.best === null && stats.totalPnl === 0, 'computeStats empty history is safe');
-console.log('\nAll robot + V27 chart/stats logic tests passed.');
+// V28: backtesting on synthetic candles, isolated from live portfolio
+const flat = Array.from({length:500}, () => 100);
+let bt = runBacktest(flat, settings, 10000);
+assert(bt.totalTrades === 0 && bt.finalValue === 10000 && bt.totalPnl === 0 && bt.equity.length === 450, 'backtest flat market: no trades, value unchanged');
+// Dip (RSI low) inside uptrend (EMA20>EMA50) then rally: should buy then take-profit/sell
+const dip = [];
+for (let i=0;i<200;i++) dip.push(100+i*0.5);
+for (let i=0;i<30;i++) dip.push(200-i*1.2);
+for (let i=0;i<270;i++) dip.push(164+i*0.8);
+bt = runBacktest(dip, settings, 10000);
+assert(bt.totalTrades >= 1 && bt.equity.length === 450 && Number.isFinite(bt.finalValue), 'backtest trades on dip/rally pattern, equity per candle');
+assert(bt.closedTrades <= bt.totalTrades && (bt.winRate === null || (bt.winRate >= 0 && bt.winRate <= 100)), 'backtest win rate sane');
+bt = runBacktest([1,2,3], settings, 10000);
+assert(bt.totalTrades === 0 && bt.finalValue === 10000, 'backtest short data is safe');
+// V28: price alert trigger logic
+assert(priceAlertTriggered({condition:'above',price:100,active:true}, 101) === true, 'above alert triggers at/over target');
+assert(priceAlertTriggered({condition:'above',price:100,active:true}, 99) === false, 'above alert quiet below target');
+assert(priceAlertTriggered({condition:'below',price:100,active:true}, 99) === true, 'below alert triggers under target');
+assert(priceAlertTriggered({condition:'below',price:100,active:false}, 99) === false, 'inactive alert never triggers');
+console.log('\nAll robot + V27 chart/stats + V28 backtest/alert logic tests passed.');

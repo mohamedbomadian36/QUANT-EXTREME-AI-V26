@@ -1,4 +1,4 @@
-// QUANT EXTREME AI V27
+// QUANT EXTREME AI V28
 // Auth API (Cloudflare Worker). No secrets belong here.
 const AUTH_API_BASE='https://quant-extreme-ai-auth.mbomadian23.workers.dev';
 const $=id=>document.getElementById(id);
@@ -14,7 +14,7 @@ const zeroMap=()=>Object.fromEntries(SYMBOLS.map(s=>[s,0]));
 const state={prices:{},changes:{},candles:[],candlesBy:{},ohlcBy:{},selected:'BTCUSDT',timeframe:'1h',
  cash:10000,units:zeroMap(),entries:zeroMap(),trades:[],equity:[],lastEquityAt:0,
  robot:{on:false,amount:100,stopLoss:2,takeProfit:4,maxPositions:2,assets:'BOTH',emailAlerts:false},
- robotLog:[],lastRobotAt:{}};
+ robotLog:[],lastRobotAt:{},priceAlerts:[]};
 const fmt=n=>Number(n||0).toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
 function fmtPrice(n){
  n=Number(n||0);if(!n)return'—';
@@ -37,7 +37,7 @@ async function load(){
    state.candlesBy[s]=state.ohlcBy[s].map(x=>x.c);
   });
   state.candles=state.candlesBy[state.selected]||[];
-  render();try{robotTick()}catch(err){}
+  render();try{robotTick()}catch(err){}try{checkPriceAlerts()}catch(err){}
   $('connection').textContent='Market data connected';
   $('lastUpdated').textContent='Updated '+new Date().toLocaleTimeString();
  }catch(err){
@@ -84,6 +84,36 @@ function computeStats(trades,currentValue,startingBalance){
   best:pnls.length?Math.max(...pnls):null,
   worst:pnls.length?Math.min(...pnls):null
  };
+}
+function runBacktest(closes,settings,startingBalance){
+ const start=startingBalance||10000;
+ let cash=start,units=0,entry=0;const trades=[],equity=[];
+ for(let i=50;i<closes.length;i++){
+  const price=closes[i];
+  const signal=signalForCandles(closes.slice(0,i+1));
+  const d=robotDecision({signal,price,entry,units,cash,settings,openPositions:units>0?1:0});
+  if(d.action==='BUY'&&d.amount<=cash){
+   units=d.amount/price;entry=price;cash-=d.amount;
+   trades.push({index:i,side:'BUY',amount:d.amount,price,pnl:null,reason:d.reason});
+  }else if(d.action==='SELL'&&units>0){
+   const amount=units*price,pnl=(price-entry)*units;
+   cash+=amount;trades.push({index:i,side:'SELL',amount,price,pnl,reason:d.reason});
+   units=0;entry=0;
+  }
+  equity.push(cash+units*price);
+ }
+ const finalValue=closes.length?cash+units*closes[closes.length-1]:start;
+ const sells=trades.filter(t=>t.side==='SELL');
+ const wins=sells.filter(t=>t.pnl>0).length;
+ return{trades,equity,finalValue,totalPnl:finalValue-start,
+  totalPnlPct:start?((finalValue-start)/start)*100:0,
+  closedTrades:sells.length,totalTrades:trades.length,
+  winRate:sells.length?(wins/sells.length)*100:null,
+  realizedPnl:sells.reduce((s,t)=>s+t.pnl,0),openUnits:units};
+}
+function priceAlertTriggered(alert,price){
+ if(!alert||alert.active===false||!(price>0)||!(alert.price>0))return false;
+ return alert.condition==='above'?price>=alert.price:price<=alert.price;
 }
 function portfolioValue(){return state.cash+SYMBOLS.reduce((sum,s)=>sum+state.units[s]*(state.prices[s]||0),0)}
 function recordEquity(force){
@@ -316,13 +346,13 @@ load();setInterval(load,30000);
 
 // ---- Email OTP login + persistent session, profile & portfolio ----
 const auth={token:localStorage.getItem('quant_token')||'',email:localStorage.getItem('quant_email')||''};
-let profile={username:'',name:'',phone:'',country:'',avatar:''};
+let profile={username:'',name:'',phone:'',country:'',avatar:'',leaderboardOptIn:false};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function authMsg(t){$('authMsg').textContent=t}
 function dashMsg(t){const el=$('dashMsg');if(el)el.textContent=t}
 function cacheKey(kind){return `quant_${kind}_${auth.email}`}
 function portfolioPayload(){
- return{cash:state.cash,positions:state.units,entries:state.entries,trades:state.trades,equity:state.equity,robot:state.robot,robotLog:state.robotLog};
+ return{cash:state.cash,positions:state.units,entries:state.entries,trades:state.trades,equity:state.equity,robot:state.robot,robotLog:state.robotLog,priceAlerts:state.priceAlerts};
 }
 function cacheLocal(){
  if(!auth.email)return;
@@ -335,7 +365,7 @@ function loadLocalCache(){
  if(!auth.email)return;
  try{
   const p=JSON.parse(localStorage.getItem(cacheKey('profile'))||'null');
-  if(p)profile={username:p.username||'',name:p.name||'',phone:p.phone||'',country:p.country||'',avatar:p.avatar||''};
+  if(p)profile={username:p.username||'',name:p.name||'',phone:p.phone||'',country:p.country||'',avatar:p.avatar||'',leaderboardOptIn:p.leaderboardOptIn===true};
   const pf=JSON.parse(localStorage.getItem(cacheKey('portfolio'))||'null');
   if(pf)applyPortfolio(pf);
  }catch(e){}
@@ -349,12 +379,14 @@ function applyPortfolio(pf){
  if(Array.isArray(pf.equity))state.equity=pf.equity.filter(p=>p&&Number.isFinite(+p.v)).slice(-200);
  if(pf.robot&&typeof pf.robot==='object')state.robot={...state.robot,...pf.robot};
  if(Array.isArray(pf.robotLog))state.robotLog=pf.robotLog.slice(0,50);
+ if(Array.isArray(pf.priceAlerts))state.priceAlerts=pf.priceAlerts.slice(0,20);
+ try{renderAlerts()}catch(e){}
  renderTrades();try{renderRobot()}catch(e){}try{renderStats()}catch(e){}
 }
 function applyProfile(p){
  if(!p)return;
- profile={username:p.username||'',name:p.name||'',phone:p.phone||'',country:p.country||'',avatar:p.avatar||''};
- $('profileUsername').value=profile.username;$('profileName').value=profile.name;$('profilePhone').value=profile.phone;$('profileCountry').value=profile.country;
+ profile={username:p.username||'',name:p.name||'',phone:p.phone||'',country:p.country||'',avatar:p.avatar||'',leaderboardOptIn:p.leaderboardOptIn===true};
+ $('profileUsername').value=profile.username;$('profileName').value=profile.name;$('profilePhone').value=profile.phone;$('profileCountry').value=profile.country;const lb=$('leaderboardOptIn');if(lb)lb.checked=Boolean(profile.leaderboardOptIn);
  renderAccount();
 }
 function renderTrades(){
@@ -488,11 +520,11 @@ async function saveProfile(){
  catch(e){$('dashState').textContent='NOT SAVED';dashMsg(e.message)}
 }
 function clearSession(msg){
- auth.token='';auth.email='';profile={username:'',name:'',phone:'',country:'',avatar:''};
+ auth.token='';auth.email='';profile={username:'',name:'',phone:'',country:'',avatar:'',leaderboardOptIn:false};
  localStorage.removeItem('quant_token');localStorage.removeItem('quant_email');
  state.cash=10000;state.units=zeroMap();state.entries=zeroMap();state.trades=[];state.equity=[];
  state.robot={on:false,amount:100,stopLoss:2,takeProfit:4,maxPositions:2,assets:'BOTH',emailAlerts:false};
- state.robotLog=[];try{renderRobot()}catch(e){}
+ state.robotLog=[];state.priceAlerts=[];try{renderRobot()}catch(e){}try{renderAlerts()}catch(e){}
  applyProfile(profile);renderTrades();renderAuth();try{render()}catch(e){}
  if(msg)authMsg(msg);
 }
@@ -541,7 +573,7 @@ $('logout').onclick=()=>{
 };
 $('profileForm').onsubmit=async(ev)=>{
  ev.preventDefault();
- profile={...profile,username:$('profileUsername').value.trim(),name:$('profileName').value.trim(),phone:$('profilePhone').value.trim(),country:$('profileCountry').value.trim()};
+ profile={...profile,username:$('profileUsername').value.trim(),name:$('profileName').value.trim(),phone:$('profilePhone').value.trim(),country:$('profileCountry').value.trim(),leaderboardOptIn:Boolean($('leaderboardOptIn')&&$('leaderboardOptIn').checked)};
  if(profile.username&&!/^[A-Za-z0-9_]{3,20}$/.test(profile.username)){dashMsg('Username must be 3-20 characters: letters, numbers or underscore.');return}
  $('saveProfile').disabled=true;dashMsg('Saving…');
  try{await saveProfile()}finally{$('saveProfile').disabled=false}
@@ -561,5 +593,120 @@ $('robotToggle').onclick=async()=>{
  $('robotMsg').textContent=state.robot.on?'Robot is ON — paper trades only, checking signals on each refresh.':'Robot is OFF.';
  if(state.robot.on)robotTick();
 };
+
+// ---- V28: backtesting, price alerts, leaderboard, theme, language ----
+function drawLineChart(canvasId,pts,baseline){
+ const c=$(canvasId);if(!c||!pts.length)return;
+ const ctx=c.getContext('2d'),w=c.clientWidth||600,h=140,dpr=devicePixelRatio||1;
+ c.width=w*dpr;c.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ const lo=Math.min(baseline,...pts),hi=Math.max(baseline,...pts),range=(hi-lo)||1,pad=14;
+ const X=i=>pad+i*(w-2*pad)/Math.max(1,pts.length-1),Y=v=>h-pad-(v-lo)/range*(h-2*pad);
+ ctx.strokeStyle='rgba(236,217,143,.5)';ctx.setLineDash([4,4]);
+ ctx.beginPath();ctx.moveTo(pad,Y(baseline));ctx.lineTo(w-pad,Y(baseline));ctx.stroke();ctx.setLineDash([]);
+ const up=pts[pts.length-1]>=baseline;
+ ctx.strokeStyle=up?'#a7f36b':'#ff7a8a';ctx.lineWidth=2;ctx.beginPath();
+ pts.forEach((v,i)=>i?ctx.lineTo(X(i),Y(v)):ctx.moveTo(X(i),Y(v)));ctx.stroke();
+ ctx.fillStyle='#72869c';ctx.font='10px system-ui';
+ ctx.fillText(fmt(pts[pts.length-1]),Math.max(pad,X(pts.length-1)-70),Y(pts[pts.length-1])-10);
+}
+$('backtestForm').onsubmit=async ev=>{
+ ev.preventDefault();readRobotSettings();
+ const symbol=$('btSymbol').value,tf=$('btTimeframe').value;
+ $('runBacktest').disabled=true;$('btMsg').textContent='Fetching 500 '+tf+' candles for '+symbol+'…';
+ try{
+  const r=await fetch(`https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${tf}&limit=500`);
+  if(!r.ok)throw Error('Market API unavailable');
+  const klines=await r.json();
+  const closes=klines.map(x=>+x[4]);
+  const res=runBacktest(closes,state.robot,10000);
+  const signed=n=>(n>=0?'+':'−')+fmt(Math.abs(n));
+  $('btTrades').textContent=res.totalTrades+' ('+res.closedTrades+' closed)';
+  $('btWinRate').textContent=res.winRate===null?'—':res.winRate.toFixed(0)+'%';
+  $('btPnl').textContent=signed(res.totalPnl)+' ('+(res.totalPnlPct>=0?'+':'')+res.totalPnlPct.toFixed(2)+'%)';
+  $('btPnl').style.color=res.totalPnl>=0?'#a7f36b':'#ff8995';
+  $('btFinal').textContent=fmt(res.finalValue);
+  drawLineChart('btChart',res.equity.length?res.equity:[10000,res.finalValue],10000);
+  $('btTradesList').innerHTML=res.trades.length
+   ?res.trades.slice(-12).reverse().map(t=>`<li>#${t.index} ${t.side} ${symbol} ${fmt(t.amount)} @ ${fmtPrice(t.price)} (${esc(t.reason)})${t.pnl===null?'':' · P/L '+signed(t.pnl)}</li>`).join('')
+   :'<li class="muted">Strategy made no trades on these 500 candles. Try another coin/timeframe or robot settings.</li>';
+  $('btMsg').textContent='Backtest done: '+closes.length+' candles, robot settings amount '+fmt(state.robot.amount)+', SL '+state.robot.stopLoss+'%, TP '+state.robot.takeProfit+'%. Live paper portfolio untouched.';
+ }catch(e){$('btMsg').textContent='Backtest failed: '+e.message}
+ finally{$('runBacktest').disabled=false}
+};
+function renderAlerts(){
+ const el=$('alertsList');if(!el)return;
+ el.innerHTML=state.priceAlerts.length
+  ?state.priceAlerts.map(a=>`<li>🔔 ${esc(coinOf(a.symbol).short)} ${a.condition==='above'?'↑ above':'↓ below'} ${fmtPrice(a.price)} <small>(now ${fmtPrice(state.prices[a.symbol])})</small> <button type="button" class="alertdel" data-id="${esc(a.id)}">✕ Delete</button></li>`).join('')
+  :'<li class="muted">No price alerts yet.</li>';
+ el.querySelectorAll('.alertdel').forEach(b=>b.onclick=async()=>{
+  state.priceAlerts=state.priceAlerts.filter(x=>x.id!==b.dataset.id);
+  renderAlerts();await savePortfolio();$('alertMsg').textContent='Alert deleted.';
+ });
+}
+$('alertForm').onsubmit=async ev=>{
+ ev.preventDefault();
+ if(!auth.token){$('alertMsg').textContent='Login with email OTP first.';return}
+ const price=+$('alertPrice').value;
+ if(!Number.isFinite(price)||price<=0){$('alertMsg').textContent='Enter a target price above 0.';return}
+ if(state.priceAlerts.length>=20){$('alertMsg').textContent='Maximum 20 price alerts.';return}
+ state.priceAlerts.push({id:'pa'+Date.now().toString(36),symbol:$('alertSymbol').value,condition:$('alertCondition').value,price,active:true,createdAt:Date.now()});
+ if('Notification' in window&&Notification.permission==='default')Notification.requestPermission().catch(()=>{});
+ renderAlerts();await savePortfolio();
+ $('alertMsg').textContent='Alert saved to your account. Browser + email alert when triggered.';
+};
+async function checkPriceAlerts(){
+ if(!auth.token||!state.priceAlerts.length)return;
+ const triggered=state.priceAlerts.filter(a=>priceAlertTriggered(a,state.prices[a.symbol]));
+ if(!triggered.length){renderAlerts();return}
+ state.priceAlerts=state.priceAlerts.filter(a=>!triggered.includes(a));
+ renderAlerts();await savePortfolio();
+ for(const a of triggered){
+  const text=`🔔 ${coinOf(a.symbol).short} is ${a.condition} ${fmtPrice(a.price)} (now ${fmtPrice(state.prices[a.symbol])})`;
+  $('alertMsg').textContent=text;
+  if('Notification' in window&&Notification.permission==='granted'){
+   try{new Notification('QUANT EXTREME AI V28 price alert',{body:text})}catch(e){}
+  }
+  try{await apiFetch('/alerts/price',{method:'POST',body:JSON.stringify({symbol:a.symbol,condition:a.condition,targetPrice:a.price,currentPrice:state.prices[a.symbol]})})}
+  catch(e){$('alertMsg').textContent=text+' (email failed: '+e.message+')'}
+ }
+}
+async function loadLeaderboard(){
+ const el=$('leaderboardList');if(!el)return;
+ try{
+  const r=await fetch(AUTH_API_BASE+'/leaderboard');
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(data.error||'Leaderboard unavailable');
+  const rows=data.leaderboard||[];
+  el.innerHTML=rows.length
+   ?rows.map((row,i)=>`<li><span class="lbrank">#${i+1}</span> <b>@${esc(row.username)}</b> <span class="lbpnl" style="color:${row.pnlPct>=0?'#a7f36b':'#ff8995'}">${row.pnlPct>=0?'+':''}${Number(row.pnlPct).toFixed(2)}%</span></li>`).join('')
+   :'<li class="muted">No opted-in traders yet. Enable leaderboard in your profile to be first.</li>';
+ }catch(e){el.innerHTML='<li class="muted">Leaderboard unavailable: '+esc(e.message)+'</li>'}
+}
+$('refreshLeaderboard').onclick=loadLeaderboard;
+// Theme toggle (persisted)
+function applyTheme(theme){
+ document.documentElement.dataset.theme=theme;
+ localStorage.setItem('quant_theme',theme);
+ $('themeToggle').textContent=theme==='light'?'☀️':'🌙';
+}
+$('themeToggle').onclick=()=>applyTheme(document.documentElement.dataset.theme==='light'?'dark':'light');
+applyTheme(localStorage.getItem('quant_theme')==='light'?'light':'dark');
+// Language toggle EN/AR with RTL (persisted)
+const I18N={
+ en:{refresh:'Refresh',menuDashboard:'▦ Dashboard',menuMarket:'◈ Market',menuPaper:'⇄ Paper Trading',menuStats:'▤ P/L Statistics',menuBacktest:'↺ Backtesting',menuAlerts:'🔔 Price Alerts',menuLeaderboard:'🏆 Leaderboard',menuProfile:'⚙ Profile / Settings',heroTitle:'Market intelligence terminal',emailLogin:'Email login',sendCode:'Send code',verifyLogin:'Verify & login',logout:'Logout',myDashboard:'My dashboard',saveInfo:'Save personal info',leaderboardOptIn:'Show me on the public leaderboard (username + P/L % only)',signalEngine:'AI signal engine',paperTrading:'Paper trading',buy:'Simulate BUY',sell:'Simulate SELL',marketWatch:'Market watch',backtestTitle:'Backtesting · اختبار الاستراتيجية',backtestSub:'Run the robot strategy on 500 historical candles with your current robot settings. Does not touch your live paper portfolio.',coin:'Coin',timeframe:'Timeframe',runBacktest:'▶ Run backtest (500 candles)',btTrades:'TRADES',btClosed:'closed trades',btWinRate:'WIN RATE',btPnl:'P/L',btVs:'vs $10,000 start',btFinal:'FINAL VALUE',btMark:'marked to last candle',btEmpty:'No backtest run yet.',alertsTitle:'Price alerts · تنبيهات الأسعار',alertsSub:'Get a browser + email alert when a coin crosses your price. Checked on every refresh. One-time alerts, saved to your account.',condition:'Condition',targetPrice:'Target price (USD)',addAlert:'🔔 Add alert',alertsEmpty:'No price alerts yet.',leaderboardTitle:'Leaderboard · الترتيب',leaderboardSub:'Top 20 paper traders by P/L %. Opt-in only — username + P/L % shown, never email. Enable it in your profile.',leaderboardEmpty:'Loading leaderboard…'},
+ ar:{refresh:'تحديث',menuDashboard:'▦ لوحة التحكم',menuMarket:'◈ السوق',menuPaper:'⇄ التداول التجريبي',menuStats:'▤ إحصائيات الربح والخسارة',menuBacktest:'↺ اختبار الاستراتيجية',menuAlerts:'🔔 تنبيهات الأسعار',menuLeaderboard:'🏆 الترتيب',menuProfile:'⚙ الملف الشخصي / الإعدادات',heroTitle:'محطة ذكاء السوق',emailLogin:'تسجيل الدخول بالإيميل',sendCode:'إرسال الكود',verifyLogin:'تحقق وسجل الدخول',logout:'تسجيل الخروج',myDashboard:'لوحة التحكم ديالي',saveInfo:'حفظ المعلومات الشخصية',leaderboardOptIn:'بينّي في الترتيب العام (اسم المستخدم + نسبة الربح فقط)',signalEngine:'محرك إشارات الذكاء الاصطناعي',paperTrading:'التداول التجريبي',buy:'شراء تجريبي',sell:'بيع تجريبي',marketWatch:'مراقبة السوق',backtestTitle:'اختبار الاستراتيجية · Backtesting',backtestSub:'شغل استراتيجية الروبوت على 500 شمعة تاريخية بإعدادات الروبوت الحالية. ما كيمسش محفظتك التجريبية.',coin:'العملة',timeframe:'الإطار الزمني',runBacktest:'▶ شغل الاختبار (500 شمعة)',btTrades:'الصفقات',btClosed:'صفقات مغلقة',btWinRate:'نسبة الفوز',btPnl:'الربح/الخسارة',btVs:'مقابل بداية 10000$',btFinal:'القيمة النهائية',btMark:'حسب آخر شمعة',btEmpty:'ما تدار حتى اختبار بعد.',alertsTitle:'تنبيهات الأسعار · Price alerts',alertsSub:'تنبيه في المتصفح والإيميل ملي العملة تتجاوز الثمن ديالك. كيتفحص مع كل تحديث. تنبيهات لمرة واحدة، محفوظة في حسابك.',condition:'الشرط',targetPrice:'الثمن المستهدف (USD)',addAlert:'🔔 زيد تنبيه',alertsEmpty:'ما كاين حتى تنبيه بعد.',leaderboardTitle:'الترتيب · Leaderboard',leaderboardSub:'أفضل 20 متداول تجريبي بنسبة الربح. اختياري فقط — اسم المستخدم + النسبة، بلا إيميل. فعلو في ملفك الشخصي.',leaderboardEmpty:'كنحمل الترتيب…'}
+};
+function applyLang(lang){
+ const dict=I18N[lang]||I18N.en;
+ document.documentElement.lang=lang==='ar'?'ar':'en';
+ document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+ localStorage.setItem('quant_lang',lang);
+ document.querySelectorAll('[data-i18n]').forEach(el=>{const k=el.dataset.i18n;if(dict[k])el.textContent=dict[k]});
+ $('langToggle').textContent=lang==='ar'?'EN':'عربي';
+}
+$('langToggle').onclick=()=>applyLang(document.documentElement.lang==='ar'?'en':'ar');
+applyLang(localStorage.getItem('quant_lang')==='ar'?'ar':'en');
+renderAlerts();loadLeaderboard();
+
 renderRobot();
 restoreSession();
