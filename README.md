@@ -1,4 +1,4 @@
-# QUANT EXTREME AI V28
+# QUANT EXTREME AI V29
 
 A browser-based multi-coin market dashboard (BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB) with public Binance data, indicators, email OTP accounts, P/L statistics and an automated paper-trading robot.
 
@@ -13,7 +13,7 @@ A browser-based multi-coin market dashboard (BTC, ETH, SOL, BNB, XRP, ADA, DOGE,
 
 No API key is required. The dashboard reads public Binance Spot market endpoints from your browser. Internet access is required.
 
-## Included (V28)
+## Included (V29)
 - 8 coins: BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB — 24-hour tickers,
   clickable market-watch grid, selectable asset for chart/trading/robot
 - Advanced canvas candlestick chart (no external libraries): EMA 20/50
@@ -38,6 +38,21 @@ No API key is required. The dashboard reads public Binance Spot market endpoints
   username + P/L % only — never email; enable in profile settings
 - Dark/light theme toggle and Arabic/English language toggle (RTL for
   Arabic), both persisted in the browser
+- AI market analysis (V29): multi-indicator score per selected coin
+  (RSI, EMA trend, MACD, volume trend, volatility, momentum) with
+  bullish/bearish/neutral gauge, confidence, forecast bias and
+  EN/AR explanation — experimental, not financial advice
+- Crypto news (V29): Cointelegraph/CoinDesk RSS headlines via Worker
+  `GET /news`, parsed server-side, KV-cached 15 minutes, no API key
+- Fear & Greed index (V29): Worker `GET /fear-greed` proxies
+  api.alternative.me/fng (free, no key), KV-cached 1 hour, gauge UI
+- Copy trading (V29): follow an opted-in leaderboard trader — profile
+  stores `copyTarget`/`copyEnabled`, leaderboard exposes their public
+  robot settings (amount/SL/TP/max positions/assets, never email), and
+  your robot auto-syncs those settings. Paper money only
+- PWA (V29): `manifest.json` + `sw.js` service worker (static shell
+  cached, offline fallback, APIs never cached), 192/512 icons,
+  install-app button when the browser offers installation
 
 ## Important limitations
 - This is a starter prototype, not an institutional trading system.
@@ -57,6 +72,8 @@ Cloudflare Worker in `worker/` (free tier, no credit card) that emails a
 
 Endpoints:
 - `POST /auth/request-otp` `{ "email": "you@example.com" }`
+- `GET /news` — crypto RSS headlines (KV cache 15 min)
+- `GET /fear-greed` — Fear & Greed index (KV cache 1 h)
 - `POST /alerts/trade` (Bearer session token) — robot trade email alert,
   sent only to the logged-in account email, max 20/hour/account
 - `POST /auth/verify-otp` `{ "email": "you@example.com", "code": "123456" }`

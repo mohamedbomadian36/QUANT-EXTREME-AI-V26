@@ -1,4 +1,4 @@
-// QUANT EXTREME AI V28 — email OTP auth, profile/portfolio, robot trade email alerts (Cloudflare Workers, free tier)
+// QUANT EXTREME AI V29 — email OTP auth, profile/portfolio, robot trade email alerts (Cloudflare Workers, free tier)
 // Secrets (never in code): RESEND_API_KEY, OTP_PEPPER  -> wrangler secret put
 // Vars: RESEND_FROM_EMAIL, ALLOWED_ORIGIN (optional override)
 // KV binding: OTP_KV
@@ -100,7 +100,7 @@ async function sendResendEmail(env, email, subject, text, html) {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: `QUANT EXTREME AI V28 <${from}>`, to: [email], subject, text, html }),
+    body: JSON.stringify({ from: `QUANT EXTREME AI V29 <${from}>`, to: [email], subject, text, html }),
   });
   return res.ok;
 }
@@ -189,7 +189,7 @@ async function verifyOtp(request, env) {
 }
 
 // ---- Authenticated profile + paper portfolio (KV, per user) ----
-const DEFAULT_PROFILE = { username: '', name: '', phone: '', country: '', avatar: '', leaderboardOptIn: false };
+const DEFAULT_PROFILE = { username: '', name: '', phone: '', country: '', avatar: '', leaderboardOptIn: false, copyTarget: '', copyEnabled: false };
 const STARTING_BALANCE_USD = 10000; // every new account starts with $10,000 paper balance
 const zeroSymbols = () => Object.fromEntries(SYMBOLS.map((sym) => [sym, 0]));
 const DEFAULT_PORTFOLIO = { cash: STARTING_BALANCE_USD, startingBalance: STARTING_BALANCE_USD, positions: zeroSymbols(), entries: zeroSymbols(), trades: [], equity: [], robot: { on: false, amount: 100, stopLoss: 2, takeProfit: 4, maxPositions: 2, assets: 'BOTH', emailAlerts: false }, robotLog: [], priceAlerts: [] };
@@ -215,6 +215,8 @@ function sanitizeProfile(body) {
   if (username !== '' && !USERNAME_RE.test(username)) return null;
   const avatar = typeof body.avatar === 'string' ? body.avatar.trim() : '';
   if (avatar !== '' && (avatar.length > MAX_AVATAR_CHARS || !AVATAR_RE.test(avatar))) return null;
+  const copyTarget = cleanText(body.copyTarget, 20);
+  if (copyTarget !== '' && !USERNAME_RE.test(copyTarget)) return null;
   return {
     username,
     name: cleanText(body.name, 80),
@@ -222,6 +224,8 @@ function sanitizeProfile(body) {
     country: cleanText(body.country, 56),
     avatar,
     leaderboardOptIn: body.leaderboardOptIn === true,
+    copyTarget,
+    copyEnabled: body.copyEnabled === true && copyTarget !== '',
   };
 }
 const cleanAmount = (v) => (Number.isFinite(+v) && +v >= 0 ? +v : null);
@@ -394,7 +398,7 @@ async function handleTradeAlert(request, env) {
   ].filter(Boolean);
   const sent = await sendResendEmail(
     env, email,
-    `🤖 Robot ${side} ${symbol} — QUANT EXTREME AI V28 (paper)`,
+    `🤖 Robot ${side} ${symbol} — QUANT EXTREME AI V29 (paper)`,
     lines.join('\n'),
     '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>',
   );
@@ -422,10 +426,10 @@ async function handlePriceAlert(request, env) {
   const lines = [
     `Price alert triggered: ${symbol} is ${condition} your target.`,
     `Target: $${target} · Current price: $${current}`,
-    'QUANT EXTREME AI V28 · PAPER MODE · not financial advice.',
+    'QUANT EXTREME AI V29 · PAPER MODE · not financial advice.',
   ];
   const sent = await sendResendEmail(env, email,
-    `🔔 Price alert ${symbol} ${condition} $${target} — QUANT EXTREME AI V28`,
+    `🔔 Price alert ${symbol} ${condition} $${target} — QUANT EXTREME AI V29`,
     lines.join('\n'), '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>');
   if (!sent) return json(request, env, 502, { error: 'Could not send the alert email.' });
   return json(request, env, 200, { ok: true, message: 'Price alert email sent.' });
@@ -464,10 +468,89 @@ async function handleLeaderboard(request, env) {
     }
     if (!priced && pf.equity.length) value = pf.equity[pf.equity.length - 1].v;
     const pnlPct = Math.round(((value - STARTING_BALANCE_USD) / STARTING_BALANCE_USD) * 10000) / 100;
-    rows.push({ username: profile.username, pnlPct });
+    rows.push({ username: profile.username, pnlPct, robot: { amount: pf.robot.amount, stopLoss: pf.robot.stopLoss, takeProfit: pf.robot.takeProfit, maxPositions: pf.robot.maxPositions, assets: pf.robot.assets } });
   }
   rows.sort((a, b) => b.pnlPct - a.pnlPct);
   return json(request, env, 200, { ok: true, leaderboard: rows.slice(0, 20) });
+}
+
+// ---- V29: crypto news RSS proxy (KV cached 15 min, no API key) ----
+const NEWS_SOURCES = [
+  { name: 'Cointelegraph', url: 'https://cointelegraph.com/rss' },
+  { name: 'CoinDesk', url: 'https://www.coindesk.com/arc/outboundfeeds/rss/' },
+];
+const NEWS_CACHE_TTL = 15 * 60;
+const FG_CACHE_TTL = 60 * 60;
+const decodeEntities = (v) => String(v || '')
+  .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+  .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+  .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, ' ')
+  .replace(/<[^>]+>/g, '').trim();
+export function parseRss(xml, sourceName, limit = 12) {
+  const items = [];
+  const blocks = String(xml || '').match(/<item[\s>][\s\S]*?<\/item>/g) || [];
+  for (const block of blocks) {
+    const pick = (tag) => {
+      const m = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`));
+      return m ? decodeEntities(m[1]) : '';
+    };
+    const title = pick('title').slice(0, 220);
+    const link = pick('link').slice(0, 500);
+    if (!title || !/^https?:\/\//.test(link)) continue;
+    items.push({ title, link, source: sourceName, publishedAt: pick('pubDate').slice(0, 60) });
+    if (items.length >= limit) break;
+  }
+  return items;
+}
+async function handleNews(request, env) {
+  try {
+    const cached = await env.OTP_KV.get('news:v1');
+    if (cached) {
+      const data = JSON.parse(cached);
+      return json(request, env, 200, { ok: true, cached: true, items: data.items || [], fetchedAt: data.fetchedAt || null });
+    }
+  } catch { /* fall through to live fetch */ }
+  for (const src of NEWS_SOURCES) {
+    try {
+      const res = await fetch(src.url, { headers: { 'User-Agent': 'QUANT-EXTREME-AI-V29 news reader' } });
+      if (!res.ok) continue;
+      const items = parseRss(await res.text(), src.name);
+      if (!items.length) continue;
+      const payload = { items, fetchedAt: new Date().toISOString() };
+      try { await env.OTP_KV.put('news:v1', JSON.stringify(payload), { expirationTtl: NEWS_CACHE_TTL }); } catch { /* cache best-effort */ }
+      return json(request, env, 200, { ok: true, cached: false, ...payload });
+    } catch { /* try next source */ }
+  }
+  return json(request, env, 200, { ok: false, items: [], message: 'News temporarily unavailable. Try again later.' });
+}
+// ---- V29: Fear & Greed index proxy (alternative.me, free, KV cached 1h) ----
+export function parseFearGreed(data) {
+  const row = data && Array.isArray(data.data) ? data.data[0] : null;
+  if (!row) return null;
+  const value = Math.round(+row.value);
+  if (!Number.isFinite(value) || value < 0 || value > 100) return null;
+  return {
+    value,
+    classification: cleanText(row.value_classification, 40) || 'Unknown',
+    timestamp: Number.isFinite(+row.timestamp) ? +row.timestamp : null,
+  };
+}
+async function handleFearGreed(request, env) {
+  try {
+    const cached = await env.OTP_KV.get('fear-greed:v1');
+    if (cached) return json(request, env, 200, { ok: true, cached: true, ...JSON.parse(cached) });
+  } catch { /* live fetch */ }
+  try {
+    const res = await fetch('https://api.alternative.me/fng/?limit=1');
+    if (!res.ok) throw new Error('fng unavailable');
+    const parsed = parseFearGreed(await res.json());
+    if (!parsed) throw new Error('fng parse failed');
+    const payload = { ...parsed, fetchedAt: new Date().toISOString() };
+    try { await env.OTP_KV.put('fear-greed:v1', JSON.stringify(payload), { expirationTtl: FG_CACHE_TTL }); } catch { /* best-effort */ }
+    return json(request, env, 200, { ok: true, cached: false, ...payload });
+  } catch {
+    return json(request, env, 200, { ok: false, value: null, classification: 'Unavailable', message: 'Fear & Greed index temporarily unavailable.' });
+  }
 }
 
 export default {
@@ -478,7 +561,7 @@ export default {
     }
     if (request.method === 'POST' && url.pathname === '/auth/request-otp') return requestOtp(request, env);
     if (request.method === 'POST' && url.pathname === '/auth/verify-otp') return verifyOtp(request, env);
-    if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true, version: 'V28' });
+    if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true, version: 'V29' });
     if (request.method === 'GET' && url.pathname === '/auth/me') return handleMe(request, env);
     if (request.method === 'GET' && url.pathname === '/profile') return handleGetProfile(request, env);
     if (request.method === 'PUT' && url.pathname === '/profile') return handlePutProfile(request, env);
@@ -487,6 +570,8 @@ export default {
     if (request.method === 'POST' && url.pathname === '/alerts/trade') return handleTradeAlert(request, env);
     if (request.method === 'POST' && url.pathname === '/alerts/price') return handlePriceAlert(request, env);
     if (request.method === 'GET' && url.pathname === '/leaderboard') return handleLeaderboard(request, env);
+    if (request.method === 'GET' && url.pathname === '/news') return handleNews(request, env);
+    if (request.method === 'GET' && url.pathname === '/fear-greed') return handleFearGreed(request, env);
     return json(request, env, 404, { error: 'Not found' });
   },
 };

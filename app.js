@@ -1,4 +1,4 @@
-// QUANT EXTREME AI V28
+// QUANT EXTREME AI V29
 // Auth API (Cloudflare Worker). No secrets belong here.
 const AUTH_API_BASE='https://quant-extreme-ai-auth.mbomadian23.workers.dev';
 const $=id=>document.getElementById(id);
@@ -162,6 +162,7 @@ function render(){
  recordEquity(false);
  try{renderDashboard()}catch(e){}
  try{renderStats()}catch(e){}
+ try{renderAiAnalysis()}catch(e){}
 }
 function drawChart(){
  const c=$('chart');if(!c)return;
@@ -346,7 +347,7 @@ load();setInterval(load,30000);
 
 // ---- Email OTP login + persistent session, profile & portfolio ----
 const auth={token:localStorage.getItem('quant_token')||'',email:localStorage.getItem('quant_email')||''};
-let profile={username:'',name:'',phone:'',country:'',avatar:'',leaderboardOptIn:false};
+let profile={username:'',name:'',phone:'',country:'',avatar:'',leaderboardOptIn:false,copyTarget:'',copyEnabled:false};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function authMsg(t){$('authMsg').textContent=t}
 function dashMsg(t){const el=$('dashMsg');if(el)el.textContent=t}
@@ -365,7 +366,7 @@ function loadLocalCache(){
  if(!auth.email)return;
  try{
   const p=JSON.parse(localStorage.getItem(cacheKey('profile'))||'null');
-  if(p)profile={username:p.username||'',name:p.name||'',phone:p.phone||'',country:p.country||'',avatar:p.avatar||'',leaderboardOptIn:p.leaderboardOptIn===true};
+  if(p)profile={username:p.username||'',name:p.name||'',phone:p.phone||'',country:p.country||'',avatar:p.avatar||'',leaderboardOptIn:p.leaderboardOptIn===true,copyTarget:p.copyTarget||'',copyEnabled:p.copyEnabled===true};
   const pf=JSON.parse(localStorage.getItem(cacheKey('portfolio'))||'null');
   if(pf)applyPortfolio(pf);
  }catch(e){}
@@ -385,9 +386,9 @@ function applyPortfolio(pf){
 }
 function applyProfile(p){
  if(!p)return;
- profile={username:p.username||'',name:p.name||'',phone:p.phone||'',country:p.country||'',avatar:p.avatar||'',leaderboardOptIn:p.leaderboardOptIn===true};
+ profile={username:p.username||'',name:p.name||'',phone:p.phone||'',country:p.country||'',avatar:p.avatar||'',leaderboardOptIn:p.leaderboardOptIn===true,copyTarget:p.copyTarget||'',copyEnabled:p.copyEnabled===true};
  $('profileUsername').value=profile.username;$('profileName').value=profile.name;$('profilePhone').value=profile.phone;$('profileCountry').value=profile.country;const lb=$('leaderboardOptIn');if(lb)lb.checked=Boolean(profile.leaderboardOptIn);
- renderAccount();
+ renderAccount();try{renderCopyOptions()}catch(e){}
 }
 function renderTrades(){
  $('trades').innerHTML=state.trades.length
@@ -520,7 +521,7 @@ async function saveProfile(){
  catch(e){$('dashState').textContent='NOT SAVED';dashMsg(e.message)}
 }
 function clearSession(msg){
- auth.token='';auth.email='';profile={username:'',name:'',phone:'',country:'',avatar:'',leaderboardOptIn:false};
+ auth.token='';auth.email='';profile={username:'',name:'',phone:'',country:'',avatar:'',leaderboardOptIn:false,copyTarget:'',copyEnabled:false};
  localStorage.removeItem('quant_token');localStorage.removeItem('quant_email');
  state.cash=10000;state.units=zeroMap();state.entries=zeroMap();state.trades=[];state.equity=[];
  state.robot={on:false,amount:100,stopLoss:2,takeProfit:4,maxPositions:2,assets:'BOTH',emailAlerts:false};
@@ -664,19 +665,20 @@ async function checkPriceAlerts(){
   const text=`🔔 ${coinOf(a.symbol).short} is ${a.condition} ${fmtPrice(a.price)} (now ${fmtPrice(state.prices[a.symbol])})`;
   $('alertMsg').textContent=text;
   if('Notification' in window&&Notification.permission==='granted'){
-   try{new Notification('QUANT EXTREME AI V28 price alert',{body:text})}catch(e){}
+   try{new Notification('QUANT EXTREME AI V29 price alert',{body:text})}catch(e){}
   }
   try{await apiFetch('/alerts/price',{method:'POST',body:JSON.stringify({symbol:a.symbol,condition:a.condition,targetPrice:a.price,currentPrice:state.prices[a.symbol]})})}
   catch(e){$('alertMsg').textContent=text+' (email failed: '+e.message+')'}
  }
 }
+let leaderboardRows=[];
 async function loadLeaderboard(){
  const el=$('leaderboardList');if(!el)return;
  try{
   const r=await fetch(AUTH_API_BASE+'/leaderboard');
   const data=await r.json().catch(()=>({}));
   if(!r.ok)throw Error(data.error||'Leaderboard unavailable');
-  const rows=data.leaderboard||[];
+  const rows=data.leaderboard||[];leaderboardRows=rows;try{renderCopyOptions()}catch(e){}try{syncCopySettings(false)}catch(e){}
   el.innerHTML=rows.length
    ?rows.map((row,i)=>`<li><span class="lbrank">#${i+1}</span> <b>@${esc(row.username)}</b> <span class="lbpnl" style="color:${row.pnlPct>=0?'#a7f36b':'#ff8995'}">${row.pnlPct>=0?'+':''}${Number(row.pnlPct).toFixed(2)}%</span></li>`).join('')
    :'<li class="muted">No opted-in traders yet. Enable leaderboard in your profile to be first.</li>';
@@ -693,8 +695,8 @@ $('themeToggle').onclick=()=>applyTheme(document.documentElement.dataset.theme==
 applyTheme(localStorage.getItem('quant_theme')==='light'?'light':'dark');
 // Language toggle EN/AR with RTL (persisted)
 const I18N={
- en:{refresh:'Refresh',menuDashboard:'▦ Dashboard',menuMarket:'◈ Market',menuPaper:'⇄ Paper Trading',menuStats:'▤ P/L Statistics',menuBacktest:'↺ Backtesting',menuAlerts:'🔔 Price Alerts',menuLeaderboard:'🏆 Leaderboard',menuProfile:'⚙ Profile / Settings',heroTitle:'Market intelligence terminal',emailLogin:'Email login',sendCode:'Send code',verifyLogin:'Verify & login',logout:'Logout',myDashboard:'My dashboard',saveInfo:'Save personal info',leaderboardOptIn:'Show me on the public leaderboard (username + P/L % only)',signalEngine:'AI signal engine',paperTrading:'Paper trading',buy:'Simulate BUY',sell:'Simulate SELL',marketWatch:'Market watch',backtestTitle:'Backtesting · اختبار الاستراتيجية',backtestSub:'Run the robot strategy on 500 historical candles with your current robot settings. Does not touch your live paper portfolio.',coin:'Coin',timeframe:'Timeframe',runBacktest:'▶ Run backtest (500 candles)',btTrades:'TRADES',btClosed:'closed trades',btWinRate:'WIN RATE',btPnl:'P/L',btVs:'vs $10,000 start',btFinal:'FINAL VALUE',btMark:'marked to last candle',btEmpty:'No backtest run yet.',alertsTitle:'Price alerts · تنبيهات الأسعار',alertsSub:'Get a browser + email alert when a coin crosses your price. Checked on every refresh. One-time alerts, saved to your account.',condition:'Condition',targetPrice:'Target price (USD)',addAlert:'🔔 Add alert',alertsEmpty:'No price alerts yet.',leaderboardTitle:'Leaderboard · الترتيب',leaderboardSub:'Top 20 paper traders by P/L %. Opt-in only — username + P/L % shown, never email. Enable it in your profile.',leaderboardEmpty:'Loading leaderboard…'},
- ar:{refresh:'تحديث',menuDashboard:'▦ لوحة التحكم',menuMarket:'◈ السوق',menuPaper:'⇄ التداول التجريبي',menuStats:'▤ إحصائيات الربح والخسارة',menuBacktest:'↺ اختبار الاستراتيجية',menuAlerts:'🔔 تنبيهات الأسعار',menuLeaderboard:'🏆 الترتيب',menuProfile:'⚙ الملف الشخصي / الإعدادات',heroTitle:'محطة ذكاء السوق',emailLogin:'تسجيل الدخول بالإيميل',sendCode:'إرسال الكود',verifyLogin:'تحقق وسجل الدخول',logout:'تسجيل الخروج',myDashboard:'لوحة التحكم ديالي',saveInfo:'حفظ المعلومات الشخصية',leaderboardOptIn:'بينّي في الترتيب العام (اسم المستخدم + نسبة الربح فقط)',signalEngine:'محرك إشارات الذكاء الاصطناعي',paperTrading:'التداول التجريبي',buy:'شراء تجريبي',sell:'بيع تجريبي',marketWatch:'مراقبة السوق',backtestTitle:'اختبار الاستراتيجية · Backtesting',backtestSub:'شغل استراتيجية الروبوت على 500 شمعة تاريخية بإعدادات الروبوت الحالية. ما كيمسش محفظتك التجريبية.',coin:'العملة',timeframe:'الإطار الزمني',runBacktest:'▶ شغل الاختبار (500 شمعة)',btTrades:'الصفقات',btClosed:'صفقات مغلقة',btWinRate:'نسبة الفوز',btPnl:'الربح/الخسارة',btVs:'مقابل بداية 10000$',btFinal:'القيمة النهائية',btMark:'حسب آخر شمعة',btEmpty:'ما تدار حتى اختبار بعد.',alertsTitle:'تنبيهات الأسعار · Price alerts',alertsSub:'تنبيه في المتصفح والإيميل ملي العملة تتجاوز الثمن ديالك. كيتفحص مع كل تحديث. تنبيهات لمرة واحدة، محفوظة في حسابك.',condition:'الشرط',targetPrice:'الثمن المستهدف (USD)',addAlert:'🔔 زيد تنبيه',alertsEmpty:'ما كاين حتى تنبيه بعد.',leaderboardTitle:'الترتيب · Leaderboard',leaderboardSub:'أفضل 20 متداول تجريبي بنسبة الربح. اختياري فقط — اسم المستخدم + النسبة، بلا إيميل. فعلو في ملفك الشخصي.',leaderboardEmpty:'كنحمل الترتيب…'}
+ en:{refresh:'Refresh',menuDashboard:'▦ Dashboard',menuMarket:'◈ Market',menuPaper:'⇄ Paper Trading',menuStats:'▤ P/L Statistics',menuBacktest:'↺ Backtesting',menuAlerts:'🔔 Price Alerts',menuLeaderboard:'🏆 Leaderboard',menuProfile:'⚙ Profile / Settings',heroTitle:'Market intelligence terminal',emailLogin:'Email login',sendCode:'Send code',verifyLogin:'Verify & login',logout:'Logout',myDashboard:'My dashboard',saveInfo:'Save personal info',leaderboardOptIn:'Show me on the public leaderboard (username + P/L % only)',signalEngine:'AI signal engine',paperTrading:'Paper trading',buy:'Simulate BUY',sell:'Simulate SELL',marketWatch:'Market watch',backtestTitle:'Backtesting · اختبار الاستراتيجية',backtestSub:'Run the robot strategy on 500 historical candles with your current robot settings. Does not touch your live paper portfolio.',coin:'Coin',timeframe:'Timeframe',runBacktest:'▶ Run backtest (500 candles)',btTrades:'TRADES',btClosed:'closed trades',btWinRate:'WIN RATE',btPnl:'P/L',btVs:'vs $10,000 start',btFinal:'FINAL VALUE',btMark:'marked to last candle',btEmpty:'No backtest run yet.',alertsTitle:'Price alerts · تنبيهات الأسعار',alertsSub:'Get a browser + email alert when a coin crosses your price. Checked on every refresh. One-time alerts, saved to your account.',condition:'Condition',targetPrice:'Target price (USD)',addAlert:'🔔 Add alert',alertsEmpty:'No price alerts yet.',leaderboardTitle:'Leaderboard · الترتيب',leaderboardSub:'Top 20 paper traders by P/L %. Opt-in only — username + P/L % shown, never email. Enable it in your profile.',leaderboardEmpty:'Loading leaderboard…',menuAi:'🧠 AI Analysis',menuNews:'📰 Crypto News',menuCopy:'👥 Copy Trading',installApp:'📲 Install app',aiTitle:'🧠 AI market analysis',aiSub:'Multi-indicator score for the selected coin: RSI, EMA trend, MACD, volume, volatility, momentum.',aiDisclaimer:'Experimental indicator score, not a prediction and not financial advice. Paper mode only.',fgTitle:'😱 Fear & Greed index',fgSub:'Crypto market sentiment (alternative.me), updated hourly.',newsTitle:'📰 Crypto news',newsSub:'Latest headlines via Cointelegraph / CoinDesk RSS, cached 15 minutes.',copyTitle:'👥 Copy trading',copySub:'Follow a top leaderboard trader: your robot mirrors their public robot settings. Paper money only.',copyTrader:'Trader to copy',copyEnable:'Enable copy trading (auto-sync their robot settings)',copyApply:'Copy settings & start robot',copyStop:'Stop copying'},
+ ar:{refresh:'تحديث',menuDashboard:'▦ لوحة التحكم',menuMarket:'◈ السوق',menuPaper:'⇄ التداول التجريبي',menuStats:'▤ إحصائيات الربح والخسارة',menuBacktest:'↺ اختبار الاستراتيجية',menuAlerts:'🔔 تنبيهات الأسعار',menuLeaderboard:'🏆 الترتيب',menuProfile:'⚙ الملف الشخصي / الإعدادات',heroTitle:'محطة ذكاء السوق',emailLogin:'تسجيل الدخول بالإيميل',sendCode:'إرسال الكود',verifyLogin:'تحقق وسجل الدخول',logout:'تسجيل الخروج',myDashboard:'لوحة التحكم ديالي',saveInfo:'حفظ المعلومات الشخصية',leaderboardOptIn:'بينّي في الترتيب العام (اسم المستخدم + نسبة الربح فقط)',signalEngine:'محرك إشارات الذكاء الاصطناعي',paperTrading:'التداول التجريبي',buy:'شراء تجريبي',sell:'بيع تجريبي',marketWatch:'مراقبة السوق',backtestTitle:'اختبار الاستراتيجية · Backtesting',backtestSub:'شغل استراتيجية الروبوت على 500 شمعة تاريخية بإعدادات الروبوت الحالية. ما كيمسش محفظتك التجريبية.',coin:'العملة',timeframe:'الإطار الزمني',runBacktest:'▶ شغل الاختبار (500 شمعة)',btTrades:'الصفقات',btClosed:'صفقات مغلقة',btWinRate:'نسبة الفوز',btPnl:'الربح/الخسارة',btVs:'مقابل بداية 10000$',btFinal:'القيمة النهائية',btMark:'حسب آخر شمعة',btEmpty:'ما تدار حتى اختبار بعد.',alertsTitle:'تنبيهات الأسعار · Price alerts',alertsSub:'تنبيه في المتصفح والإيميل ملي العملة تتجاوز الثمن ديالك. كيتفحص مع كل تحديث. تنبيهات لمرة واحدة، محفوظة في حسابك.',condition:'الشرط',targetPrice:'الثمن المستهدف (USD)',addAlert:'🔔 زيد تنبيه',alertsEmpty:'ما كاين حتى تنبيه بعد.',leaderboardTitle:'الترتيب · Leaderboard',leaderboardSub:'أفضل 20 متداول تجريبي بنسبة الربح. اختياري فقط — اسم المستخدم + النسبة، بلا إيميل. فعلو في ملفك الشخصي.',leaderboardEmpty:'كنحمل الترتيب…',menuAi:'🧠 تحليل الذكاء الاصطناعي',menuNews:'📰 أخبار العملات',menuCopy:'👥 نسخ الصفقات',installApp:'📲 ثبت التطبيق',aiTitle:'🧠 تحليل السوق بالذكاء الاصطناعي',aiSub:'نتيجة مؤشرات متعددة للعملة المختارة: RSI، اتجاه EMA، MACD، الحجم، التقلب، الزخم.',aiDisclaimer:'نتيجة مؤشرات تجريبية، ماشي توقع وماشي نصيحة مالية. وضع تجريبي فقط.',fgTitle:'😱 مؤشر الخوف والطمع',fgSub:'معنويات سوق العملات (alternative.me)، كيتحدث كل ساعة.',newsTitle:'📰 أخبار العملات',newsSub:'آخر العناوين من Cointelegraph / CoinDesk، محفوظة 15 دقيقة.',copyTitle:'👥 نسخ الصفقات',copySub:'تبع متداول من الأوائل: الروبوت ديالك كينسخ إعدادات الروبوت العامة ديالو. فلوس تجريبية فقط.',copyTrader:'المتداول اللي تنسخ منو',copyEnable:'فعل نسخ الصفقات (مزامنة تلقائية لإعدادات الروبوت)',copyApply:'انسخ الإعدادات وشغل الروبوت',copyStop:'وقف النسخ'}
 };
 function applyLang(lang){
  const dict=I18N[lang]||I18N.en;
@@ -703,6 +705,7 @@ function applyLang(lang){
  localStorage.setItem('quant_lang',lang);
  document.querySelectorAll('[data-i18n]').forEach(el=>{const k=el.dataset.i18n;if(dict[k])el.textContent=dict[k]});
  $('langToggle').textContent=lang==='ar'?'EN':'عربي';
+ try{renderAiAnalysis()}catch(e){}
 }
 $('langToggle').onclick=()=>applyLang(document.documentElement.lang==='ar'?'en':'ar');
 applyLang(localStorage.getItem('quant_lang')==='ar'?'ar':'en');
@@ -710,3 +713,141 @@ renderAlerts();loadLeaderboard();
 
 renderRobot();
 restoreSession();
+
+// ---- V29: AI analysis, news, Fear & Greed, copy trading, PWA ----
+function clampScore(v){return Math.max(-100,Math.min(100,Math.round(v)))}
+function aiAnalysis(closes,volumes){
+ const a=(closes||[]).filter(Number.isFinite),v=(volumes||[]).filter(Number.isFinite);
+ if(a.length<55)return null;
+ const price=a[a.length-1],r=rsi(a),e20=ema(a,20),e50=ema(a,50),m=macd(a);
+ // RSI: momentum, penalize extremes
+ let rsiScore=clampScore((r-50)*2.4); if(r>78)rsiScore=clampScore(rsiScore-(r-78)*4); if(r<22)rsiScore=clampScore(rsiScore+(22-r)*3);
+ const emaScore=clampScore(((e20-e50)/e50)*100*22+((price-e20)/e20)*100*10);
+ const macdScore=clampScore((m/price)*100*260);
+ let volScore=0;
+ if(v.length>=30){
+  const recent=v.slice(-10).reduce((x,y)=>x+y,0)/10,prior=v.slice(-30,-10).reduce((x,y)=>x+y,0)/20;
+  if(prior>0)volScore=clampScore(((recent-prior)/prior)*100*1.1)*(price>=a[a.length-11]?1:-1);
+ }
+ const rets=[];for(let i=a.length-20;i<a.length;i++)rets.push((a[i]-a[i-1])/a[i-1]);
+ const mean=rets.reduce((x,y)=>x+y,0)/rets.length;
+ const vol=Math.sqrt(rets.reduce((x,y)=>x+(y-mean)**2,0)/rets.length)*100;
+ const volatilityScore=clampScore(45-vol*16); // calm = positive, wild = negative
+ const momentumScore=clampScore(((price-a[a.length-11])/a[a.length-11])*100*9);
+ const components=[
+  {key:'rsi',label:'RSI',score:rsiScore,weight:.20},
+  {key:'ema',label:'EMA trend',score:emaScore,weight:.25},
+  {key:'macd',label:'MACD',score:macdScore,weight:.20},
+  {key:'volume',label:'Volume',score:volScore,weight:.12},
+  {key:'volatility',label:'Volatility',score:volatilityScore,weight:.08},
+  {key:'momentum',label:'Momentum',score:momentumScore,weight:.15},
+ ];
+ const score=clampScore(components.reduce((sum,c)=>sum+c.score*c.weight,0));
+ const verdict=score>=25?'bullish':score<=-25?'bearish':'neutral';
+ const confidence=Math.min(95,Math.round(45+Math.abs(score)*0.55));
+ return{score,verdict,confidence,components,rsi:r,volatility:vol,
+  forecast:verdict==='bullish'?'up-bias':verdict==='bearish'?'down-bias':'sideways'};
+}
+function renderAiAnalysis(){
+ const el=$('aiScore');if(!el)return;
+ const ohlc=state.ohlcBy[state.selected]||[];
+ const res=aiAnalysis(ohlc.map(x=>x.c),ohlc.map(x=>x.v));
+ const ar=document.documentElement.lang==='ar',coin=coinOf(state.selected);
+ if(!res){el.textContent='—';$('aiVerdict').textContent=ar?'كنتسنى البيانات…':'Waiting for data…';return}
+ el.textContent=(res.score>0?'+':'')+res.score;
+ el.style.color=res.verdict==='bullish'?'#a7f36b':res.verdict==='bearish'?'#ff8995':'#ecd98f';
+ const labels={bullish:ar?'🐂 صاعد':'🐂 Bullish',bearish:ar?'🐻 هابط':'🐻 Bearish',neutral:ar?'⚖ محايد':'⚖ Neutral'};
+ $('aiVerdict').textContent=`${coin.short} · ${labels[res.verdict]} · ${ar?'الثقة':'confidence'} ${res.confidence}%`;
+ $('aiGaugeMarker').style.left=((res.score+100)/2)+'%';
+ const names={rsi:'RSI',ema:ar?'اتجاه EMA':'EMA trend',macd:'MACD',volume:ar?'الحجم':'Volume',volatility:ar?'التقلب':'Volatility',momentum:ar?'الزخم':'Momentum'};
+ $('aiComponents').innerHTML=res.components.map(c=>`<div class="aicomp"><span>${names[c.key]}</span><div class="aibar"><span class="aibarfill ${c.score>=0?'pos':'neg'}" style="width:${Math.abs(c.score)/2}%;${c.score>=0?'left:50%':'right:50%'}"></span></div><b style="color:${c.score>=0?'#a7f36b':'#ff8995'}">${c.score>0?'+':''}${c.score}</b></div>`).join('');
+ const top=[...res.components].sort((x,y)=>Math.abs(y.score)-Math.abs(x.score)).slice(0,2);
+ $('aiExplain').textContent=ar
+  ?`أقوى المؤشرات: ${top.map(c=>names[c.key]+' '+(c.score>0?'+':'')+c.score).join('، ')}. الميل المتوقع للشموع الجاية: ${res.forecast==='up-bias'?'صعودي':res.forecast==='down-bias'?'هبوطي':'جانبي'}. RSI الحالي ${res.rsi.toFixed(1)} والتقلب ${res.volatility.toFixed(2)}%.`
+  :`Strongest indicators: ${top.map(c=>names[c.key]+' '+(c.score>0?'+':'')+c.score).join(', ')}. Forecast bias for the next candles: ${res.forecast}. RSI now ${res.rsi.toFixed(1)}, volatility ${res.volatility.toFixed(2)}%.`;
+}
+async function loadNews(){
+ const el=$('newsList');if(!el)return;
+ try{
+  const r=await fetch(AUTH_API_BASE+'/news');const data=await r.json().catch(()=>({}));
+  const items=data.items||[];
+  el.innerHTML=items.length?items.map(n=>`<li><a href="${esc(n.link)}" target="_blank" rel="noopener noreferrer">${esc(n.title)}</a><small>${esc(n.source)}${n.publishedAt?' · '+esc(n.publishedAt):''}</small></li>`).join('')
+   :'<li class="muted">News temporarily unavailable. Try again later.</li>';
+  $('newsMsg').textContent=data.cached?'Cached headlines (refreshes every 15 min).':'';
+ }catch(e){el.innerHTML='<li class="muted">News unavailable: '+esc(e.message)+'</li>'}
+}
+async function loadFearGreed(){
+ const el=$('fgValue');if(!el)return;
+ try{
+  const r=await fetch(AUTH_API_BASE+'/fear-greed');const data=await r.json().catch(()=>({}));
+  if(!data.ok||data.value===null||data.value===undefined)throw Error(data.message||'Unavailable');
+  el.textContent=data.value;
+  el.style.color=data.value>=55?'#a7f36b':data.value<=45?'#ff8995':'#ecd98f';
+  $('fgClass').textContent=data.classification;
+  $('fgMarker').style.left=data.value+'%';
+  $('fgMsg').textContent=data.cached?'Cached (updates hourly).':'';
+ }catch(e){el.textContent='—';$('fgClass').textContent='Unavailable';$('fgMsg').textContent=e.message}
+}
+function renderCopyOptions(){
+ const sel=$('copyTarget');if(!sel)return;
+ const current=profile.copyTarget||sel.value;
+ sel.innerHTML='<option value="">— Choose from leaderboard —</option>'+leaderboardRows
+  .filter(row=>row.username&&row.username!==profile.username)
+  .map(row=>`<option value="${esc(row.username)}">@${esc(row.username)} (${row.pnlPct>=0?'+':''}${Number(row.pnlPct).toFixed(2)}%)</option>`).join('');
+ sel.value=[...sel.options].some(o=>o.value===current)?current:'';
+ $('copyEnabled').checked=Boolean(profile.copyEnabled);
+}
+async function syncCopySettings(announce){
+ if(!auth.token||!profile.copyEnabled||!profile.copyTarget)return false;
+ const target=leaderboardRows.find(row=>row.username===profile.copyTarget);
+ if(!target||!target.robot){if(announce)$('copyMsg').textContent='Trader @'+profile.copyTarget+' is not on the leaderboard right now.';return false}
+ const before=JSON.stringify(state.robot);
+ Object.assign(state.robot,{amount:target.robot.amount,stopLoss:target.robot.stopLoss,takeProfit:target.robot.takeProfit,maxPositions:target.robot.maxPositions,assets:target.robot.assets});
+ renderRobot();
+ if(JSON.stringify(state.robot)!==before){
+  robotLogAdd('Copy trading: synced robot settings from @'+profile.copyTarget+' (paper)');
+  await savePortfolio();
+ }
+ $('copyMsg').textContent='Copying @'+profile.copyTarget+' robot settings (paper only): '+fmt(state.robot.amount)+'/trade, SL '+state.robot.stopLoss+'%, TP '+state.robot.takeProfit+'%, assets '+state.robot.assets+'.';
+ return true;
+}
+$('copyForm').onsubmit=async ev=>{
+ ev.preventDefault();
+ if(!auth.token){$('copyMsg').textContent='Login with email OTP first.';return}
+ const target=$('copyTarget').value;
+ if(!target){$('copyMsg').textContent='Choose a trader from the leaderboard first (they must opt in).';return}
+ profile.copyTarget=target;profile.copyEnabled=true;$('copyEnabled').checked=true;
+ await saveProfile();
+ if(await syncCopySettings(true)){
+  if(!state.robot.on){state.robot.on=true;robotLogAdd('Robot STARTED via copy trading @'+target+' (paper)');renderRobot();await savePortfolio();robotTick()}
+ }
+};
+$('copyStop').onclick=async()=>{
+ profile.copyEnabled=false;$('copyEnabled').checked=false;
+ if(auth.token)await saveProfile();
+ $('copyMsg').textContent='Copy trading stopped. Your robot settings stay as they are.';
+};
+$('copyEnabled').addEventListener('change',async ev=>{
+ profile.copyTarget=$('copyTarget').value||profile.copyTarget;
+ profile.copyEnabled=ev.target.checked&&Boolean(profile.copyTarget);
+ if(auth.token){await saveProfile();if(profile.copyEnabled)await syncCopySettings(true)}
+});
+$('refreshNews').onclick=loadNews;
+$('refreshFearGreed').onclick=loadFearGreed;
+loadNews();loadFearGreed();
+// PWA: service worker + install prompt
+let deferredInstall=null;
+window.addEventListener('beforeinstallprompt',ev=>{
+ ev.preventDefault();deferredInstall=ev;
+ const b=$('installApp');if(b)b.hidden=false;
+});
+$('installApp').onclick=async()=>{
+ if(!deferredInstall)return;
+ deferredInstall.prompt();
+ try{await deferredInstall.userChoice}catch(e){}
+ deferredInstall=null;$('installApp').hidden=true;
+};
+window.addEventListener('appinstalled',()=>{const b=$('installApp');if(b)b.hidden=true});
+if('serviceWorker' in navigator){
+ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}

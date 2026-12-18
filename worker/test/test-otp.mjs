@@ -1,5 +1,5 @@
 // Local test: mocked KV + mocked Resend fetch. Run: node worker/test/test-otp.mjs
-import worker, { verifySessionToken } from '../src/index.js';
+import worker, { verifySessionToken, parseRss, parseFearGreed } from '../src/index.js';
 
 const store = new Map();
 const env = {
@@ -17,7 +17,20 @@ const env = {
 };
 
 let sentEmail = null;
+let newsFetchCount = 0, fgFetchCount = 0;
 globalThis.fetch = async (url, opts) => {
+  if (String(url).includes('cointelegraph.com/rss')) {
+    newsFetchCount++;
+    return { ok: true, status: 200, text: async () => `<?xml version="1.0"?><rss><channel>
+      <item><title><![CDATA[Bitcoin &amp; Ethereum rally]]></title><link>https://cointelegraph.com/news/btc-rally</link><pubDate>Fri, 18 Dec 2026 20:00:00 GMT</pubDate></item>
+      <item><title>SOL update</title><link>https://cointelegraph.com/news/sol</link><pubDate>Fri, 18 Dec 2026 19:00:00 GMT</pubDate></item>
+      <item><title>No link item</title></item>
+    </channel></rss>` };
+  }
+  if (String(url).includes('api.alternative.me/fng')) {
+    fgFetchCount++;
+    return { ok: true, status: 200, json: async () => ({ data: [{ value: '72', value_classification: 'Greed', timestamp: '1797624000' }] }) };
+  }
   if (String(url).includes('api.binance.com')) {
     return { ok: true, status: 200, json: async () => [
       { symbol: 'BTCUSDT', price: '100000' }, { symbol: 'ETHUSDT', price: '3000' },
@@ -185,7 +198,7 @@ assert(r.status === 200 && prof.profile.avatar === '', 'avatar removal (empty) s
 // ---- V27/V28: 8 coins, robot ALL/emailAlerts, equity, trade email alerts ----
 r = await worker.fetch(new Request('https://worker.test/health'), env);
 let health = await r.json();
-assert(r.status === 200 && health.version === 'V28', 'GET /health reports V28');
+assert(r.status === 200 && health.version === 'V29', 'GET /health reports V29');
 r = await worker.fetch(authed('/portfolio', 'PUT', {
   cash: 8000,
   positions: { BTCUSDT: 0.01, SOLUSDT: 2, SHIBUSDT: 1000000, FAKEUSDT: 5 },
@@ -260,6 +273,41 @@ r = await worker.fetch(authed('/auth/me'), env);
 me = await r.json();
 assert(me.profile.leaderboardOptIn === true && me.portfolio.priceAlerts.length === 1, 'GET /auth/me restores opt-in + price alerts');
 
-console.log('\nAll OTP + profile/portfolio + robot + username + avatar + V27 + V28 tests passed.');
+
+// ---- V29: news RSS proxy + cache, Fear & Greed + cache, copy trading ----
+const parsed = parseRss('<rss><channel><item><title>A &amp; B</title><link>https://x.example/1</link></item></channel></rss>', 'Test');
+assert(parsed.length === 1 && parsed[0].title === 'A & B' && parsed[0].source === 'Test', 'V29 parseRss decodes entities, keeps source');
+assert(parseFearGreed({ data: [{ value: '10', value_classification: 'Extreme Fear', timestamp: '1' }] }).value === 10, 'V29 parseFearGreed parses value');
+assert(parseFearGreed({ data: [{ value: '999' }] }) === null && parseFearGreed({}) === null, 'V29 parseFearGreed rejects invalid');
+r = await worker.fetch(new Request('https://worker.test/news'), env);
+let news = await r.json();
+assert(r.status === 200 && news.ok && news.items.length === 2 && news.items[0].title.includes('Bitcoin'), 'GET /news returns parsed RSS items, linkless dropped');
+assert(store.has('news:v1'), 'news cached in KV news:v1');
+r = await worker.fetch(new Request('https://worker.test/news'), env);
+news = await r.json();
+assert(news.cached === true && newsFetchCount === 1, 'GET /news second call served from KV cache');
+r = await worker.fetch(new Request('https://worker.test/fear-greed'), env);
+let fg = await r.json();
+assert(r.status === 200 && fg.ok && fg.value === 72 && fg.classification === 'Greed', 'GET /fear-greed returns value + classification');
+r = await worker.fetch(new Request('https://worker.test/fear-greed'), env);
+fg = await r.json();
+assert(fg.cached === true && fgFetchCount === 1 && store.has('fear-greed:v1'), 'GET /fear-greed cached in KV 1h');
+// Copy trading: profile stores target/enabled, invalid target rejected, leaderboard exposes robot settings
+r = await worker.fetch(authed('/profile', 'PUT', { username: 'quant_mohamed', leaderboardOptIn: true, copyTarget: 'second_trader', copyEnabled: true }), env);
+prof = await r.json();
+assert(r.status === 200 && prof.profile.copyTarget === 'second_trader' && prof.profile.copyEnabled === true, 'V29 copy target + enabled saved in profile');
+r = await worker.fetch(authed('/profile', 'PUT', { username: 'quant_mohamed', copyTarget: 'bad name!', copyEnabled: true }), env);
+assert(r.status === 400, 'V29 invalid copy target rejected');
+r = await worker.fetch(authed('/auth/me'), env);
+me = await r.json();
+assert(me.profile.copyTarget === 'second_trader' && me.profile.copyEnabled === true, 'GET /auth/me restores copy settings');
+await worker.fetch(authed2('/portfolio', 'PUT', { cash: 12000, positions: {}, trades: [], robot: { on: true, amount: 250, stopLoss: 3, takeProfit: 7, maxPositions: 4, assets: 'ALL', emailAlerts: true } }), env);
+r = await worker.fetch(new Request('https://worker.test/leaderboard'), env);
+lb = await r.json();
+const top = lb.leaderboard.find((row) => row.username === 'second_trader');
+assert(top && top.robot && top.robot.amount === 250 && top.robot.assets === 'ALL' && top.robot.maxPositions === 4, 'V29 leaderboard exposes opted-in robot settings for copy trading');
+assert(!JSON.stringify(lb).includes('@example.com') && !('emailAlerts' in top.robot) && !('on' in top.robot), 'V29 leaderboard robot settings leak no email/private flags');
+
+console.log('\nAll OTP + profile/portfolio + robot + username + avatar + V27 + V28 + V29 tests passed.');
 
 

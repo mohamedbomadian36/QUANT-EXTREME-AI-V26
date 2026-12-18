@@ -11,8 +11,8 @@ const grab = (name) => {
   }
   throw new Error('unbalanced ' + name);
 };
-const code = ['ema','emaSeries','rsi','macd','signalForCandles','robotDecision','computeStats','runBacktest','priceAlertTriggered'].map(grab).join('\n');
-const { signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered } = new Function(code + '; return {signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered};')();
+const code = ['ema','emaSeries','rsi','macd','signalForCandles','robotDecision','computeStats','runBacktest','priceAlertTriggered','clampScore','aiAnalysis'].map(grab).join('\n');
+const { signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis } = new Function(code + '; return {signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis};')();
 const assert = (c,m)=>{ if(!c){console.error('FAIL:',m);process.exit(1)} console.log('ok -',m); };
 const settings = { amount:100, stopLoss:2, takeProfit:4, maxPositions:2, assets:'BOTH' };
 
@@ -71,4 +71,16 @@ assert(priceAlertTriggered({condition:'above',price:100,active:true}, 101) === t
 assert(priceAlertTriggered({condition:'above',price:100,active:true}, 99) === false, 'above alert quiet below target');
 assert(priceAlertTriggered({condition:'below',price:100,active:true}, 99) === true, 'below alert triggers under target');
 assert(priceAlertTriggered({condition:'below',price:100,active:false}, 99) === false, 'inactive alert never triggers');
-console.log('\nAll robot + V27 chart/stats + V28 backtest/alert logic tests passed.');
+
+// V29: AI multi-indicator analysis
+assert(aiAnalysis([1,2,3], []) === null, 'aiAnalysis short data returns null');
+const bullCloses = Array.from({length:100},(_,i)=>100+i*1.5+Math.sin(i/5)*2);
+const bullVols = Array.from({length:100},(_,i)=>1000+i*30);
+let ai = aiAnalysis(bullCloses, bullVols);
+assert(ai && ai.score > 0 && ai.components.length === 6 && ai.confidence >= 45 && ai.confidence <= 95, 'aiAnalysis uptrend scores positive with 6 components');
+assert(['bullish','neutral'].includes(ai.verdict) && ai.forecast !== 'down-bias', 'aiAnalysis uptrend verdict/forecast not bearish');
+const bearCloses = Array.from({length:100},(_,i)=>300-i*1.8+Math.sin(i/5)*2);
+ai = aiAnalysis(bearCloses, bullVols);
+assert(ai && ai.score < 0 && ['bearish','neutral'].includes(ai.verdict), 'aiAnalysis downtrend scores negative');
+assert(ai.components.every(c => c.score >= -100 && c.score <= 100), 'aiAnalysis component scores clamped -100..100');
+console.log('\nAll robot + V27 chart/stats + V28 backtest/alert + V29 AI analysis tests passed.');
