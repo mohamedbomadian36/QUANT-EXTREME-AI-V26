@@ -11,8 +11,8 @@ const grab = (name) => {
   }
   throw new Error('unbalanced ' + name);
 };
-const code = ['ema','rsi','macd','signalForCandles','robotDecision'].map(grab).join('\n');
-const { signalForCandles, robotDecision } = new Function(code + '; return {signalForCandles, robotDecision};')();
+const code = ['ema','emaSeries','rsi','macd','signalForCandles','robotDecision','computeStats'].map(grab).join('\n');
+const { signalForCandles, robotDecision, emaSeries, computeStats } = new Function(code + '; return {signalForCandles, robotDecision, emaSeries, computeStats};')();
 const assert = (c,m)=>{ if(!c){console.error('FAIL:',m);process.exit(1)} console.log('ok -',m); };
 const settings = { amount:100, stopLoss:2, takeProfit:4, maxPositions:2, assets:'BOTH' };
 
@@ -40,4 +40,16 @@ d = robotDecision({signal:'SELL BIAS',price:101,entry:100,units:1,cash:0,setting
 assert(d.action==='SELL' && d.reason==='sell signal', 'sell signal exits position');
 d = robotDecision({signal:'HOLD',price:101,entry:100,units:1,cash:1000,settings,openPositions:1});
 assert(d.action==='HOLD', 'HOLD signal does nothing');
-console.log('\nAll robot logic tests passed.');
+
+// V27: EMA series for chart overlay
+const series = emaSeries(Array.from({length:60},(_,i)=>100+i), 20);
+assert(series.length === 60 && series[18] === null && series[59] > series[30], 'emaSeries returns aligned EMA line for chart');
+// V27: P/L statistics
+let stats = computeStats([
+  {side:'BUY',pnl:null},{side:'SELL',pnl:50},{side:'SELL',pnl:-20},{side:'SELL',pnl:30},
+], 10100, 10000);
+assert(stats.totalPnl === 100 && stats.realizedPnl === 60 && stats.closedTrades === 3 && stats.totalTrades === 4, 'computeStats total/realized P/L + counts');
+assert(Math.abs(stats.winRate - 66.666) < 0.01 && stats.best === 50 && stats.worst === -20, 'computeStats win rate + best/worst');
+stats = computeStats([], 10000, 10000);
+assert(stats.winRate === null && stats.best === null && stats.totalPnl === 0, 'computeStats empty history is safe');
+console.log('\nAll robot + V27 chart/stats logic tests passed.');

@@ -1,4 +1,4 @@
-// QUANT EXTREME AI — email OTP auth (Cloudflare Workers, free tier)
+// QUANT EXTREME AI V27 — email OTP auth, profile/portfolio, robot trade email alerts (Cloudflare Workers, free tier)
 // Secrets (never in code): RESEND_API_KEY, OTP_PEPPER  -> wrangler secret put
 // Vars: RESEND_FROM_EMAIL, ALLOWED_ORIGIN (optional override)
 // KV binding: OTP_KV
@@ -13,6 +13,8 @@ const OTP_TTL_SECONDS = 10 * 60; // code valid 10 minutes
 const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days
 const MAX_REQUESTS_PER_HOUR = 5; // per email
 const MAX_VERIFY_ATTEMPTS = 5; // per code
+const MAX_TRADE_ALERTS_PER_HOUR = 20; // per email
+const SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'ADAUSDT', 'DOGEUSDT', 'SHIBUSDT'];
 
 function corsHeaders(request, env) {
   const origin = request.headers.get('Origin') || '';
@@ -86,6 +88,17 @@ async function sendOtpEmail(env, email, code) {
       text: `Your QUANT EXTREME AI login code is: ${code}\n\nIt expires in 10 minutes. If you did not request it, ignore this email.`,
       html: `<p>Your <b>QUANT EXTREME AI</b> login code is:</p><p style="font-size:28px;letter-spacing:4px"><b>${code}</b></p><p>It expires in 10 minutes. If you did not request it, ignore this email.</p>`,
     }),
+  });
+  return res.ok;
+}
+
+const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function sendResendEmail(env, email, subject, text, html) {
+  const from = env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: `QUANT EXTREME AI V27 <${from}>`, to: [email], subject, text, html }),
   });
   return res.ok;
 }
@@ -176,7 +189,8 @@ async function verifyOtp(request, env) {
 // ---- Authenticated profile + paper portfolio (KV, per user) ----
 const DEFAULT_PROFILE = { username: '', name: '', phone: '', country: '', avatar: '' };
 const STARTING_BALANCE_USD = 10000; // every new account starts with $10,000 paper balance
-const DEFAULT_PORTFOLIO = { cash: STARTING_BALANCE_USD, startingBalance: STARTING_BALANCE_USD, positions: { BTCUSDT: 0, ETHUSDT: 0 }, entries: { BTCUSDT: 0, ETHUSDT: 0 }, trades: [], robot: { on: false, amount: 100, stopLoss: 2, takeProfit: 4, maxPositions: 2, assets: 'BOTH' }, robotLog: [] };
+const zeroSymbols = () => Object.fromEntries(SYMBOLS.map((sym) => [sym, 0]));
+const DEFAULT_PORTFOLIO = { cash: STARTING_BALANCE_USD, startingBalance: STARTING_BALANCE_USD, positions: zeroSymbols(), entries: zeroSymbols(), trades: [], equity: [], robot: { on: false, amount: 100, stopLoss: 2, takeProfit: 4, maxPositions: 2, assets: 'BOTH', emailAlerts: false }, robotLog: [] };
 
 async function requireAuth(request, env) {
   if (!env.OTP_PEPPER) return null;
@@ -212,9 +226,10 @@ function sanitizePortfolio(body) {
   if (!body || typeof body !== 'object') return null;
   const cash = cleanAmount(body.cash);
   if (cash === null) return null;
-  const positions = { BTCUSDT: 0, ETHUSDT: 0 };
+  const positions = zeroSymbols();
   if (body.positions && typeof body.positions === 'object') {
     for (const sym of Object.keys(positions)) {
+      if (body.positions[sym] === undefined) continue;
       const v = cleanAmount(body.positions[sym]);
       if (v === null) return null;
       positions[sym] = v;
@@ -226,17 +241,21 @@ function sanitizePortfolio(body) {
       if (!t || typeof t !== 'object') continue;
       const amount = cleanAmount(t.amount), price = cleanAmount(t.price);
       if (amount === null || price === null) continue;
+      if (!SYMBOLS.includes(t.s)) continue;
       trades.push({
         time: cleanText(t.time, 40),
-        s: t.s === 'ETHUSDT' ? 'ETHUSDT' : 'BTCUSDT',
+        s: t.s,
         side: t.side === 'SELL' ? 'SELL' : 'BUY',
         amount, price,
+        pnl: Number.isFinite(+t.pnl) && t.pnl !== null && t.pnl !== undefined ? Math.round(+t.pnl * 100) / 100 : null,
+        source: t.source === 'robot' ? 'robot' : 'manual',
       });
     }
   }
-  const entries = { BTCUSDT: 0, ETHUSDT: 0 };
+  const entries = zeroSymbols();
   if (body.entries && typeof body.entries === 'object') {
     for (const sym of Object.keys(entries)) {
+      if (body.entries[sym] === undefined) continue;
       const v = cleanAmount(body.entries[sym]);
       if (v === null) return null;
       entries[sym] = v;
@@ -249,13 +268,18 @@ function sanitizePortfolio(body) {
     amount: clamp(rb.amount, 10, 100000, 100),
     stopLoss: clamp(rb.stopLoss, 0.1, 90, 2),
     takeProfit: clamp(rb.takeProfit, 0.1, 500, 4),
-    maxPositions: Math.round(clamp(rb.maxPositions, 1, 2, 2)),
-    assets: ['BTCUSDT', 'ETHUSDT', 'BOTH'].includes(rb.assets) ? rb.assets : 'BOTH',
+    maxPositions: Math.round(clamp(rb.maxPositions, 1, 8, 2)),
+    assets: ['ALL', 'BOTH', ...SYMBOLS].includes(rb.assets) ? rb.assets : 'BOTH',
+    emailAlerts: rb.emailAlerts === true,
   };
   const robotLog = Array.isArray(body.robotLog)
     ? body.robotLog.slice(0, 50).filter((x) => typeof x === 'string').map((x) => x.slice(0, 200))
     : [];
-  return { cash, startingBalance: STARTING_BALANCE_USD, positions, entries, trades, robot, robotLog };
+  const equity = Array.isArray(body.equity)
+    ? body.equity.slice(-200).filter((pt) => pt && Number.isFinite(+pt.v) && +pt.v >= 0)
+        .map((pt) => ({ t: Number.isFinite(+pt.t) ? +pt.t : 0, v: Math.round(+pt.v * 100) / 100 }))
+    : [];
+  return { cash, startingBalance: STARTING_BALANCE_USD, positions, entries, trades, equity, robot, robotLog };
 }
 
 async function loadJson(env, key, fallback) {
@@ -319,6 +343,48 @@ async function handlePutPortfolio(request, env) {
 }
 
 
+// ---- Robot trade email alert (authenticated, rate-limited) ----
+async function handleTradeAlert(request, env) {
+  const email = await requireAuth(request, env);
+  if (!email) return json(request, env, 401, { error: 'Session expired. Login again.' });
+  if (!env.RESEND_API_KEY) return json(request, env, 500, { error: 'Server not configured.' });
+  let body; try { body = await request.json(); } catch { return json(request, env, 400, { error: 'Invalid JSON' }); }
+  const symbol = SYMBOLS.includes(body.symbol) ? body.symbol : null;
+  const side = body.side === 'BUY' || body.side === 'SELL' ? body.side : null;
+  const amount = cleanAmount(body.amount), price = cleanAmount(body.price);
+  if (!symbol || !side || amount === null || price === null || amount === 0 || price === 0) {
+    return json(request, env, 400, { error: 'Invalid trade alert.' });
+  }
+  const pnl = Number.isFinite(+body.pnl) && body.pnl !== null && body.pnl !== undefined ? +body.pnl : null;
+  const balance = cleanAmount(body.balance);
+  const reason = cleanText(body.reason, 60);
+  // Rate limit: max N alerts per email per hour (KV counter).
+  const rlKey = `alert-rl:${email}`;
+  const count = Number((await env.OTP_KV.get(rlKey)) || 0);
+  if (count >= MAX_TRADE_ALERTS_PER_HOUR) {
+    return json(request, env, 429, { error: 'Too many trade alerts. Try again later.' });
+  }
+  await env.OTP_KV.put(rlKey, String(count + 1), { expirationTtl: 3600 });
+  const money = (n) => '$' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const lines = [
+    `Robot ${side} ${symbol} (PAPER MODE)`,
+    `Amount: ${money(amount)} @ ${money(price)}`,
+    pnl !== null ? `Realized P/L: ${pnl >= 0 ? '+' : '-'}${money(Math.abs(pnl))}` : null,
+    reason ? `Reason: ${reason}` : null,
+    balance !== null ? `Paper balance: ${money(balance)}` : null,
+    'This was a simulated paper trade. No real money was used.',
+  ].filter(Boolean);
+  const sent = await sendResendEmail(
+    env, email,
+    `🤖 Robot ${side} ${symbol} — QUANT EXTREME AI V27 (paper)`,
+    lines.join('\n'),
+    '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>',
+  );
+  if (!sent) return json(request, env, 502, { error: 'Could not send the alert email.' });
+  // Alert always goes to the session email, never an address from the body.
+  return json(request, env, 200, { ok: true, message: 'Trade alert email sent.' });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -327,12 +393,13 @@ export default {
     }
     if (request.method === 'POST' && url.pathname === '/auth/request-otp') return requestOtp(request, env);
     if (request.method === 'POST' && url.pathname === '/auth/verify-otp') return verifyOtp(request, env);
-    if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true });
+    if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true, version: 'V27' });
     if (request.method === 'GET' && url.pathname === '/auth/me') return handleMe(request, env);
     if (request.method === 'GET' && url.pathname === '/profile') return handleGetProfile(request, env);
     if (request.method === 'PUT' && url.pathname === '/profile') return handlePutProfile(request, env);
     if (request.method === 'GET' && url.pathname === '/portfolio') return handleGetPortfolio(request, env);
     if (request.method === 'PUT' && url.pathname === '/portfolio') return handlePutPortfolio(request, env);
+    if (request.method === 'POST' && url.pathname === '/alerts/trade') return handleTradeAlert(request, env);
     return json(request, env, 404, { error: 'Not found' });
   },
 };

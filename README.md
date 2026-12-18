@@ -1,6 +1,6 @@
-# QUANT EXTREME AI — Starter v1
+# QUANT EXTREME AI V27
 
-A browser-based BTC/ETH market dashboard with public market data, basic indicators and simulated paper trading.
+A browser-based multi-coin market dashboard (BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB) with public Binance data, indicators, email OTP accounts, P/L statistics and an automated paper-trading robot.
 
 ## Run on Windows / macOS / Linux
 1. Install Python 3 if it is not already installed.
@@ -13,16 +13,27 @@ A browser-based BTC/ETH market dashboard with public market data, basic indicato
 
 No API key is required. The dashboard reads public Binance Spot market endpoints from your browser. Internet access is required.
 
-## Included
-- BTCUSDT and ETHUSDT 24-hour price snapshots
-- BTC 1-hour candle chart
-- RSI(14), EMA(20/50), MACD approximation
+## Included (V27)
+- 8 coins: BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB — 24-hour tickers,
+  clickable market-watch grid, selectable asset for chart/trading/robot
+- Advanced canvas candlestick chart (no external libraries): EMA 20/50
+  overlay lines, volume bars, timeframe selector (15m / 1h / 4h / 1d)
+- RSI(14), EMA(20/50), MACD approximation per selected coin
 - Simple rule-based indicator bias (not a predictive AI model)
-- Virtual $10,000 paper portfolio and simulated buy/sell controls
+- Email OTP login, persistent account dashboard, username, profile
+  picture, editable personal info — every account starts with $10,000
+- Trading robot (paper only): start/stop, amount, stop-loss,
+  take-profit, max positions (up to 8), asset selection (all 8 / BTC+ETH
+  / single coin), action log
+- Optional email alert on every robot trade (toggle in robot settings)
+- P/L statistics panel: total/realized P/L vs $10,000, win rate,
+  trade count, best/worst trade, equity-curve chart
 
 ## Important limitations
 - This is a starter prototype, not an institutional trading system.
-- Paper trades are held in browser memory and reset on refresh.
+- Paper balance, trades, robot settings and profile are saved per account
+  (Cloudflare KV) and restored on refresh; equity snapshots are kept for
+  the equity curve.
 - The signal logic is deliberately simple and is not validated for profitability.
 - No exchange credentials are requested or stored.
 - Real-money trading is not implemented. Do not add exchange keys to frontend code. A later live-trading version needs a secure backend, exchange-specific permissions, risk controls, logging, testing and explicit user confirmation.
@@ -36,6 +47,8 @@ Cloudflare Worker in `worker/` (free tier, no credit card) that emails a
 
 Endpoints:
 - `POST /auth/request-otp` `{ "email": "you@example.com" }`
+- `POST /alerts/trade` (Bearer session token) — robot trade email alert,
+  sent only to the logged-in account email, max 20/hour/account
 - `POST /auth/verify-otp` `{ "email": "you@example.com", "code": "123456" }`
   → `{ "ok": true, "token": "...", "email": "..." }`
 
@@ -92,3 +105,40 @@ or GitHub.
 ```bash
 node worker/test/test-otp.mjs
 ```
+
+## Custom domain (GitHub Pages + Cloudflare)
+
+The site currently runs on `https://mohamedbomadian36.github.io/QUANT-EXTREME-AI-V26/`.
+To use your own domain (you must buy/register the domain yourself — no
+domain is included and no fake `CNAME` file is committed):
+
+1. Buy a domain at any registrar (e.g. Cloudflare Registrar, Namecheap,
+   Porkbun). Example below uses `yourdomain.com`; replace it with yours.
+2. Add the domain to Cloudflare (free plan): dash.cloudflare.com →
+   Add a site → enter the domain → Free plan. Cloudflare shows two
+   nameservers; set them at your registrar, then wait until Cloudflare
+   shows the domain as **Active**.
+3. In Cloudflare → your domain → DNS → Records, add for the apex domain
+   (`yourdomain.com`) four **A** records pointing to GitHub Pages:
+   `185.199.108.153`, `185.199.109.153`, `185.199.110.153`,
+   `185.199.111.153` (TTL Auto, proxy **DNS only** / grey cloud while
+   GitHub verifies; you may enable the orange-cloud proxy afterwards).
+   For `www`, add a **CNAME** record: name `www`, target
+   `mohamedbomadian36.github.io` (DNS only while verifying).
+4. In GitHub: repo `mohamedbomadian36/QUANT-EXTREME-AI-V26` →
+   Settings → Pages → Custom domain → enter `yourdomain.com` (or
+   `www.yourdomain.com`) → Save. GitHub creates a `CNAME` file in the
+   repo containing exactly that domain — that is the only correct way
+   the `CNAME` file should appear; never commit a placeholder/fake
+   domain. Wait for the DNS check to pass, then tick **Enforce HTTPS**.
+5. Allow the new origin in the auth Worker so OTP login keeps working:
+   Cloudflare → Workers & Pages → `quant-extreme-ai-auth` → Settings →
+   Variables → add `ALLOWED_ORIGIN` = `https://yourdomain.com`
+   (comma-separate several origins, e.g. also
+   `https://www.yourdomain.com`) → Deploy. No code change needed.
+6. Optional, for sending OTP/alert emails from your domain: Resend →
+   Domains → Add domain → add the DKIM/SPF DNS records it shows in
+   Cloudflare DNS → Verify, then set the Worker variable
+   `RESEND_FROM_EMAIL` to e.g. `login@yourdomain.com` and redeploy.
+7. Test: open `https://yourdomain.com`, confirm prices load, request an
+   OTP code, log in, and check the dashboard/robot still save.

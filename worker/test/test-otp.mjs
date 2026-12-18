@@ -170,6 +170,43 @@ r = await worker.fetch(authed('/profile', 'PUT', { username: 'quant_mohamed', na
 prof = await r.json();
 assert(r.status === 200 && prof.profile.avatar === '', 'avatar removal (empty) saved');
 
-console.log('\nAll OTP + profile/portfolio + robot + username + avatar tests passed.');
+
+// ---- V27: 8 coins, robot ALL/emailAlerts, equity, trade email alerts ----
+r = await worker.fetch(new Request('https://worker.test/health'), env);
+let health = await r.json();
+assert(r.status === 200 && health.version === 'V27', 'GET /health reports V27');
+r = await worker.fetch(authed('/portfolio', 'PUT', {
+  cash: 8000,
+  positions: { BTCUSDT: 0.01, SOLUSDT: 2, SHIBUSDT: 1000000, FAKEUSDT: 5 },
+  entries: { SOLUSDT: 140, SHIBUSDT: 0.00002 },
+  trades: [
+    { time: 't1', s: 'SOLUSDT', side: 'SELL', amount: 300, price: 150, pnl: 25.5, source: 'robot' },
+    { time: 't2', s: 'FAKEUSDT', side: 'BUY', amount: 10, price: 1 },
+  ],
+  equity: [{ t: 1, v: 10000 }, { t: 2, v: 10250.5 }, { t: 3, v: -4 }],
+  robot: { on: true, amount: 200, stopLoss: 2, takeProfit: 4, maxPositions: 8, assets: 'ALL', emailAlerts: true },
+  robotLog: [],
+}), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.positions.SOLUSDT === 2 && saved.portfolio.positions.SHIBUSDT === 1000000 && !('FAKEUSDT' in saved.portfolio.positions), 'V27 portfolio keeps 8-coin positions, drops unknown symbol');
+assert(saved.portfolio.trades.length === 1 && saved.portfolio.trades[0].pnl === 25.5 && saved.portfolio.trades[0].source === 'robot', 'V27 trade keeps symbol/pnl/source, invalid symbol dropped');
+assert(saved.portfolio.robot.assets === 'ALL' && saved.portfolio.robot.maxPositions === 8 && saved.portfolio.robot.emailAlerts === true, 'V27 robot ALL assets + maxPositions 8 + emailAlerts persist');
+assert(saved.portfolio.equity.length === 2 && saved.portfolio.equity[1].v === 10250.5, 'V27 equity curve persists, invalid point dropped');
+// Trade alert: auth required, invalid rejected, sent to session email only
+r = await worker.fetch(req('/alerts/trade', { symbol: 'BTCUSDT', side: 'BUY', amount: 100, price: 67000 }), env);
+assert(r.status === 401, 'POST /alerts/trade without token rejected');
+r = await worker.fetch(authed('/alerts/trade', 'POST', { symbol: 'FAKEUSDT', side: 'BUY', amount: 100, price: 1 }), env);
+assert(r.status === 400, 'trade alert with unknown symbol rejected');
+r = await worker.fetch(authed('/alerts/trade', 'POST', { symbol: 'SOLUSDT', side: 'SELL', amount: 300, price: 150, pnl: 25.5, reason: 'take-profit', balance: 10250, email: 'victim@example.com' }), env);
+let alert = await r.json();
+assert(r.status === 200 && alert.ok, 'POST /alerts/trade 200');
+assert(sentEmail.body.to[0] === 'user@example.com', 'trade alert emailed to session email, not body email');
+assert(sentEmail.body.subject.includes('SOLUSDT') && sentEmail.body.text.includes('PAPER') && sentEmail.body.text.includes('take-profit'), 'trade alert email contains trade details + paper warning');
+// Rate limit: 20/hour/email (1 already used)
+for (let i = 0; i < 19; i++) await worker.fetch(authed('/alerts/trade', 'POST', { symbol: 'BTCUSDT', side: 'BUY', amount: 100, price: 67000 }), env);
+r = await worker.fetch(authed('/alerts/trade', 'POST', { symbol: 'BTCUSDT', side: 'BUY', amount: 100, price: 67000 }), env);
+assert(r.status === 429, 'trade alert rate limit after 20/hour');
+
+console.log('\nAll OTP + profile/portfolio + robot + username + avatar + V27 tests passed.');
 
 

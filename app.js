@@ -1,19 +1,57 @@
-// Auth API (Cloudflare Worker). After deploying the worker, replace
-// YOUR-SUBDOMAIN with your workers.dev subdomain. No secrets belong here.
+// QUANT EXTREME AI V27
+// Auth API (Cloudflare Worker). No secrets belong here.
 const AUTH_API_BASE='https://quant-extreme-ai-auth.mbomadian23.workers.dev';
 const $=id=>document.getElementById(id);
-const state={prices:{},changes:{},candles:[],candlesBy:{BTCUSDT:[],ETHUSDT:[]},cash:10000,units:{BTCUSDT:0,ETHUSDT:0},entries:{BTCUSDT:0,ETHUSDT:0},trades:[],robot:{on:false,amount:100,stopLoss:2,takeProfit:4,maxPositions:2,assets:'BOTH'},robotLog:[],lastRobotAt:{}};
-const fmt=n=>Number(n).toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
-async function ticker(symbol){const r=await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${symbol}`);if(!r.ok)throw Error('Market API unavailable');return r.json()}
+const COINS=[
+ {s:'BTCUSDT',name:'Bitcoin',short:'BTC'},{s:'ETHUSDT',name:'Ethereum',short:'ETH'},
+ {s:'SOLUSDT',name:'Solana',short:'SOL'},{s:'BNBUSDT',name:'BNB',short:'BNB'},
+ {s:'XRPUSDT',name:'XRP',short:'XRP'},{s:'ADAUSDT',name:'Cardano',short:'ADA'},
+ {s:'DOGEUSDT',name:'Dogecoin',short:'DOGE'},{s:'SHIBUSDT',name:'Shiba Inu',short:'SHIB'}
+];
+const SYMBOLS=COINS.map(c=>c.s);
+const coinOf=s=>COINS.find(c=>c.s===s)||COINS[0];
+const zeroMap=()=>Object.fromEntries(SYMBOLS.map(s=>[s,0]));
+const state={prices:{},changes:{},candles:[],candlesBy:{},ohlcBy:{},selected:'BTCUSDT',timeframe:'1h',
+ cash:10000,units:zeroMap(),entries:zeroMap(),trades:[],equity:[],lastEquityAt:0,
+ robot:{on:false,amount:100,stopLoss:2,takeProfit:4,maxPositions:2,assets:'BOTH',emailAlerts:false},
+ robotLog:[],lastRobotAt:{}};
+const fmt=n=>Number(n||0).toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
+function fmtPrice(n){
+ n=Number(n||0);if(!n)return'—';
+ if(n>=1)return fmt(n);
+ if(n>=0.01)return '$'+n.toFixed(4);
+ return '$'+n.toFixed(8).replace(/0+$/,'').replace(/\.$/,'');
+}
 async function load(){
  $('connection').textContent='Updating public market data…';
  try{
-  const [b,e,k,ke]=await Promise.all([ticker('BTCUSDT'),ticker('ETHUSDT'),fetch('https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=100').then(r=>r.json()),fetch('https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=1h&limit=100').then(r=>r.json())]);
-  for(const [s,d] of [['BTCUSDT',b],['ETHUSDT',e]]){state.prices[s]=+d.lastPrice;state.changes[s]=+d.priceChangePercent}
-  state.candles=k.map(x=>+x[4]);state.candlesBy.BTCUSDT=state.candles;state.candlesBy.ETHUSDT=ke.map(x=>+x[4]);render();try{robotTick()}catch(err){}$('connection').textContent='Market data connected';$('lastUpdated').textContent='Updated '+new Date().toLocaleTimeString();
- }catch(err){$('connection').textContent='Connection issue — retrying';$('signalText').textContent='Could not retrieve live market data. Check internet access or try refresh.'}
+  const tickersUrl='https://api.binance.com/api/v3/ticker/24hr?symbols='+encodeURIComponent(JSON.stringify(SYMBOLS));
+  const [tickers,...klines]=await Promise.all([
+   fetch(tickersUrl).then(r=>{if(!r.ok)throw Error('Market API unavailable');return r.json()}),
+   ...SYMBOLS.map(s=>fetch(`https://api.binance.com/api/v3/klines?symbol=${s}&interval=${state.timeframe}&limit=100`).then(r=>r.json()))
+  ]);
+  for(const d of tickers){state.prices[d.symbol]=+d.lastPrice;state.changes[d.symbol]=+d.priceChangePercent}
+  SYMBOLS.forEach((s,i)=>{
+   const k=Array.isArray(klines[i])?klines[i]:[];
+   state.ohlcBy[s]=k.map(x=>({o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]}));
+   state.candlesBy[s]=state.ohlcBy[s].map(x=>x.c);
+  });
+  state.candles=state.candlesBy[state.selected]||[];
+  render();try{robotTick()}catch(err){}
+  $('connection').textContent='Market data connected';
+  $('lastUpdated').textContent='Updated '+new Date().toLocaleTimeString();
+ }catch(err){
+  $('connection').textContent='Connection issue — retrying';
+  $('signalText').textContent='Could not retrieve live market data. Check internet access or try refresh.';
+ }
 }
 function ema(a,p){if(a.length<p)return null;let v=a.slice(0,p).reduce((x,y)=>x+y,0)/p;const m=2/(p+1);for(let i=p;i<a.length;i++)v=a[i]*m+v*(1-m);return v}
+function emaSeries(a,p){
+ const out=new Array(a.length).fill(null);if(a.length<p)return out;
+ let v=a.slice(0,p).reduce((x,y)=>x+y,0)/p;out[p-1]=v;const m=2/(p+1);
+ for(let i=p;i<a.length;i++){v=a[i]*m+v*(1-m);out[i]=v}
+ return out;
+}
 function rsi(a,p=14){if(a.length<=p)return null;let g=0,l=0;for(let i=a.length-p;i<a.length;i++){let d=a[i]-a[i-1];if(d>0)g+=d;else l-=d}if(l===0)return 100;return 100-100/(1+g/l)}
 function macd(a){const fast=ema(a,12),slow=ema(a,26);return fast===null||slow===null?null:fast-slow}
 function signalForCandles(a){const r=rsi(a),e20=ema(a,20),e50=ema(a,50),m=macd(a);if(r===null||!e20||!e50)return'HOLD';if(r<35&&e20>e50&&m>0)return'BUY BIAS';if(r>70&&e20<e50&&m<0)return'SELL BIAS';return'HOLD'}
@@ -31,21 +69,154 @@ function robotDecision({signal,price,entry,units,cash,settings,openPositions}){
  }
  return{action:'HOLD',reason:'signal '+signal};
 }
-function render(){
- $('btcPrice').textContent=fmt(state.prices.BTCUSDT);$('ethPrice').textContent=fmt(state.prices.ETHUSDT);
- for(const [s,prefix] of [['BTCUSDT','btc'],['ETHUSDT','eth']]){const v=state.changes[s];$(prefix+'Change').textContent=(v>=0?'+':'')+v.toFixed(2)+'% / 24h';$(prefix+'Change').style.color=v>=0?'#a7f36b':'#ff8995'}
- $('watchlist').innerHTML=['BTCUSDT','ETHUSDT'].map(s=>`<div class="watchrow"><div><b>${s.replace('USDT',' / USDT')}</b><small>Spot market</small></div><b>${fmt(state.prices[s])}</b></div>`).join('');
- const r=rsi(state.candles),e20=ema(state.candles,20),e50=ema(state.candles,50),m=macd(state.candles);
- $('rsi').textContent=r===null?'—':r.toFixed(1);$('ema').textContent=e20&&e50?`${fmt(e20)} / ${fmt(e50)}`:'—';$('macd').textContent=m===null?'—':m.toFixed(2);
- let sig='HOLD',desc='Indicators are mixed. Wait for a clearer setup.';
- if(r!==null&&e20&&e50){if(r<35&&e20>e50){sig='BUY BIAS';desc='RSI is relatively low and EMA20 is above EMA50. This is not a confirmed entry.'}else if(r>70&&e20<e50){sig='SELL BIAS';desc='RSI is relatively high and EMA20 is below EMA50. This is not a confirmed entry.'}}
- $('signal').textContent=sig;$('btcSignal').textContent=sig;$('signalText').textContent=desc;drawChart();
- $('portfolio').textContent=fmt(state.cash+state.units.BTCUSDT*(state.prices.BTCUSDT||0)+state.units.ETHUSDT*(state.prices.ETHUSDT||0));$('positions').textContent=Object.values(state.units).filter(x=>x>0).length;try{renderDashboard()}catch(e){}
+function computeStats(trades,currentValue,startingBalance){
+ const sells=(trades||[]).filter(t=>t.side==='SELL'&&Number.isFinite(+t.pnl));
+ const realized=sells.reduce((sum,t)=>sum+(+t.pnl),0);
+ const wins=sells.filter(t=>+t.pnl>0).length;
+ const pnls=sells.map(t=>+t.pnl);
+ return{
+  totalPnl:currentValue-startingBalance,
+  totalPnlPct:startingBalance?((currentValue-startingBalance)/startingBalance)*100:0,
+  realizedPnl:realized,
+  winRate:sells.length?(wins/sells.length)*100:null,
+  closedTrades:sells.length,
+  totalTrades:(trades||[]).length,
+  best:pnls.length?Math.max(...pnls):null,
+  worst:pnls.length?Math.min(...pnls):null
+ };
 }
-function drawChart(){const c=$('chart'),ctx=c.getContext('2d'),w=c.clientWidth,h=250,dpr=devicePixelRatio||1;c.width=w*dpr;c.height=h*dpr;ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);const a=state.candles;if(!a.length)return;const lo=Math.min(...a),hi=Math.max(...a),pad=12;ctx.strokeStyle='#1d2c3b';ctx.lineWidth=1;for(let j=0;j<5;j++){let y=pad+j*(h-2*pad)/4;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}ctx.strokeStyle='#a7f36b';ctx.lineWidth=2;ctx.beginPath();a.forEach((v,i)=>{const x=i*(w/(a.length-1)),y=h-pad-(v-lo)/(hi-lo||1)*(h-2*pad);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}
+function portfolioValue(){return state.cash+SYMBOLS.reduce((sum,s)=>sum+state.units[s]*(state.prices[s]||0),0)}
+function recordEquity(force){
+ const now=Date.now();
+ if(!force&&now-state.lastEquityAt<60000)return;
+ state.lastEquityAt=now;
+ state.equity.push({t:now,v:Math.round(portfolioValue()*100)/100});
+ state.equity=state.equity.slice(-200);
+}
+function selectAsset(s){
+ if(!SYMBOLS.includes(s))return;
+ state.selected=s;state.candles=state.candlesBy[s]||[];
+ const sel=$('asset');if(sel)sel.value=s;
+ render();
+}
+function render(){
+ $('btcPrice').textContent=fmtPrice(state.prices.BTCUSDT);$('ethPrice').textContent=fmtPrice(state.prices.ETHUSDT);
+ for(const [s,prefix] of [['BTCUSDT','btc'],['ETHUSDT','eth']]){
+  const v=state.changes[s]||0;
+  $(prefix+'Change').textContent=(v>=0?'+':'')+v.toFixed(2)+'% / 24h';
+  $(prefix+'Change').style.color=v>=0?'#a7f36b':'#ff8995';
+ }
+ $('watchlist').innerHTML=COINS.map(c=>{
+  const v=state.changes[c.s]||0;
+  return `<button type="button" class="watchrow${c.s===state.selected?' selected':''}" data-symbol="${c.s}"><span><b>${c.short} / USDT</b><small>${c.name} · Spot</small></span><span class="watchprice"><b>${fmtPrice(state.prices[c.s])}</b><small style="color:${v>=0?'#a7f36b':'#ff8995'}">${v>=0?'+':''}${v.toFixed(2)}%</small></span></button>`;
+ }).join('');
+ document.querySelectorAll('.watchrow').forEach(el=>el.onclick=()=>selectAsset(el.dataset.symbol));
+ const coin=coinOf(state.selected);
+ $('chartTitle').textContent=`${coin.short} / USDT`;
+ $('chartSub').textContent=`${coin.name} · ${state.timeframe} candlesticks · EMA 20/50 · volume · Binance public data`;
+ document.querySelectorAll('.tfbtn').forEach(b=>b.classList.toggle('active',b.dataset.tf===state.timeframe));
+ const a=state.candlesBy[state.selected]||[];
+ const r=rsi(a),e20=ema(a,20),e50=ema(a,50),m=macd(a);
+ $('rsi').textContent=r===null?'—':r.toFixed(1);
+ $('ema').textContent=e20&&e50?`${fmtPrice(e20)} / ${fmtPrice(e50)}`:'—';
+ $('macd').textContent=m===null?'—':(Math.abs(m)>=0.01?m.toFixed(2):m.toExponential(2));
+ let sig='HOLD',desc='Indicators are mixed. Wait for a clearer setup.';
+ if(r!==null&&e20&&e50){
+  if(r<35&&e20>e50){sig='BUY BIAS';desc=`${coin.short} RSI is relatively low and EMA20 is above EMA50. This is not a confirmed entry.`}
+  else if(r>70&&e20<e50){sig='SELL BIAS';desc=`${coin.short} RSI is relatively high and EMA20 is below EMA50. This is not a confirmed entry.`}
+ }
+ $('signal').textContent=sig;$('btcSignal').textContent=sig;$('signalText').textContent=desc;
+ drawChart();
+ $('portfolio').textContent=fmt(portfolioValue());
+ $('positions').textContent=Object.values(state.units).filter(x=>x>0).length;
+ recordEquity(false);
+ try{renderDashboard()}catch(e){}
+ try{renderStats()}catch(e){}
+}
+function drawChart(){
+ const c=$('chart');if(!c)return;
+ const ctx=c.getContext('2d'),w=c.clientWidth||600,h=300,dpr=devicePixelRatio||1;
+ c.width=w*dpr;c.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ const all=state.ohlcBy[state.selected]||[];if(!all.length)return;
+ const data=all.slice(-80),closes=all.map(x=>x.c),offset=all.length-data.length;
+ const ema20=emaSeries(closes,20),ema50=emaSeries(closes,50);
+ const padL=8,padR=64,padT=12,volH=42,priceH=h-padT-volH-22;
+ const lo=Math.min(...data.map(x=>x.l)),hi=Math.max(...data.map(x=>x.h)),range=(hi-lo)||1;
+ const maxVol=Math.max(...data.map(x=>x.v))||1;
+ const plotW=w-padL-padR,step=plotW/data.length,bodyW=Math.max(2,step*0.62);
+ const X=i=>padL+step*(i+0.5),Y=v=>padT+(hi-v)/range*priceH;
+ ctx.font='10px system-ui';ctx.textBaseline='middle';
+ for(let j=0;j<=4;j++){
+  const v=lo+range*j/4,y=Y(v);
+  ctx.strokeStyle='rgba(122,160,196,.14)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(w-padR,y);ctx.stroke();
+  ctx.fillStyle='#72869c';ctx.fillText(fmtPrice(v),w-padR+6,y);
+ }
+ // volume bars
+ data.forEach((d,i)=>{
+  const vh=(d.v/maxVol)*(volH-6);
+  ctx.fillStyle=d.c>=d.o?'rgba(74,222,128,.45)':'rgba(255,122,138,.45)';
+  ctx.fillRect(X(i)-bodyW/2,h-16-vh,bodyW,vh);
+ });
+ // candlesticks
+ data.forEach((d,i)=>{
+  const up=d.c>=d.o,col=up?'#4ade80':'#ff7a8a';
+  ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(X(i),Y(d.h));ctx.lineTo(X(i),Y(d.l));ctx.stroke();
+  const y1=Y(Math.max(d.o,d.c)),y2=Y(Math.min(d.o,d.c));
+  ctx.fillRect(X(i)-bodyW/2,y1,bodyW,Math.max(1.5,y2-y1));
+ });
+ // EMA overlays
+ const drawEma=(series,color)=>{
+  ctx.strokeStyle=color;ctx.lineWidth=1.8;ctx.beginPath();let started=false;
+  data.forEach((d,i)=>{
+   const v=series[offset+i];if(v===null||v===undefined)return;
+   if(!started){ctx.moveTo(X(i),Y(v));started=true}else ctx.lineTo(X(i),Y(v));
+  });
+  ctx.stroke();
+ };
+ drawEma(ema20,'#38e1ff');drawEma(ema50,'#ecd98f');
+ ctx.fillStyle='#72869c';
+ ctx.fillText(`${state.timeframe} · ${data.length} candles`,padL,h-7);
+ ctx.fillStyle='#38e1ff';ctx.fillText('— EMA20',padL+110,h-7);
+ ctx.fillStyle='#ecd98f';ctx.fillText('— EMA50',padL+175,h-7);
+ ctx.fillStyle='#72869c';ctx.fillText('Volume',padL+240,h-7);
+}
+function drawEquity(){
+ const c=$('equityChart');if(!c)return;
+ const ctx=c.getContext('2d'),w=c.clientWidth||600,h=140,dpr=devicePixelRatio||1;
+ c.width=w*dpr;c.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ let pts=state.equity.map(p=>p.v);
+ if(pts.length<2)pts=[10000,portfolioValue()];
+ const lo=Math.min(10000,...pts),hi=Math.max(10000,...pts),range=(hi-lo)||1,pad=14;
+ const X=i=>pad+i*(w-2*pad)/Math.max(1,pts.length-1),Y=v=>h-pad-(v-lo)/range*(h-2*pad);
+ ctx.strokeStyle='rgba(236,217,143,.5)';ctx.setLineDash([4,4]);
+ ctx.beginPath();ctx.moveTo(pad,Y(10000));ctx.lineTo(w-pad,Y(10000));ctx.stroke();ctx.setLineDash([]);
+ const up=pts[pts.length-1]>=10000;
+ ctx.strokeStyle=up?'#a7f36b':'#ff7a8a';ctx.lineWidth=2;ctx.beginPath();
+ pts.forEach((v,i)=>i?ctx.lineTo(X(i),Y(v)):ctx.moveTo(X(i),Y(v)));ctx.stroke();
+ ctx.fillStyle=up?'#a7f36b':'#ff7a8a';
+ ctx.beginPath();ctx.arc(X(pts.length-1),Y(pts[pts.length-1]),3.5,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#72869c';ctx.font='10px system-ui';
+ ctx.fillText('Start $10,000',pad+2,Y(10000)-8);
+ ctx.fillText(fmt(pts[pts.length-1]),Math.max(pad,X(pts.length-1)-64),Y(pts[pts.length-1])-10);
+}
+function renderStats(){
+ const stats=computeStats(state.trades,portfolioValue(),10000);
+ const signed=n=>(n>=0?'+':'−')+fmt(Math.abs(n)).slice(0);
+ const set=(id,text,color)=>{const el=$(id);if(!el)return;el.textContent=text;if(color)el.style.color=color};
+ set('statTotalPnl',`${signed(stats.totalPnl)} (${stats.totalPnlPct>=0?'+':''}${stats.totalPnlPct.toFixed(2)}%)`,stats.totalPnl>=0?'#a7f36b':'#ff8995');
+ set('statRealized',signed(stats.realizedPnl),stats.realizedPnl>=0?'#a7f36b':'#ff8995');
+ set('statWinRate',stats.winRate===null?'—':stats.winRate.toFixed(0)+'%');
+ set('statTrades',`${stats.totalTrades} (${stats.closedTrades} closed)`);
+ set('statBest',stats.best===null?'—':signed(stats.best),'#a7f36b');
+ set('statWorst',stats.worst===null?'—':signed(stats.worst),'#ff8995');
+ drawEquity();
+}
 function executeTrade(side,s,amount,source){
  const price=state.prices[s];
  if(!price||!Number.isFinite(amount)||amount<=0)return false;
+ let pnl=null;
  if(side==='BUY'){
   if(amount>state.cash)return false;
   const qty=amount/price,prevQty=state.units[s];
@@ -54,10 +225,14 @@ function executeTrade(side,s,amount,source){
  }else{
   const qty=Math.min(amount/price,state.units[s]);
   if(qty<=0)return false;
-  amount=qty*price;state.units[s]-=qty;state.cash+=amount;
+  amount=qty*price;
+  if(state.entries[s]>0)pnl=(price-state.entries[s])*qty;
+  state.units[s]-=qty;state.cash+=amount;
   if(state.units[s]<=1e-12){state.units[s]=0;state.entries[s]=0}
  }
- state.trades.unshift({time:new Date().toLocaleString(),s,side,amount,price});
+ state.trades.unshift({time:new Date().toLocaleString(),s,side,amount,price,pnl,source:source||'manual'});
+ state.trades=state.trades.slice(0,100);
+ recordEquity(true);
  renderTrades();render();savePortfolio();
  return true;
 }
@@ -68,6 +243,18 @@ function trade(side){
  if(side==='BUY'&&amount>state.cash){alert('Not enough virtual cash.');return}
  if(side==='SELL'&&amount/price>state.units[s]){alert('Not enough simulated units to sell this amount.');return}
  executeTrade(side,s,amount,'manual');
+}
+async function sendTradeAlert(t,reason){
+ if(!state.robot.emailAlerts||!auth.token)return;
+ try{
+  await apiFetch('/alerts/trade',{method:'POST',body:JSON.stringify({
+   symbol:t.s,side:t.side,amount:t.amount,price:t.price,pnl:t.pnl,reason:reason||'',balance:portfolioValue()
+  })});
+  robotLogAdd('Email alert sent for robot '+t.side+' '+t.s);
+ }catch(e){
+  robotLogAdd('Email alert failed: '+e.message);
+ }
+ renderRobotLog();
 }
 function robotLogAdd(text){
  state.robotLog.unshift(new Date().toLocaleString()+' — '+text);
@@ -87,6 +274,7 @@ function renderRobot(){
  $('robotAmount').value=state.robot.amount;$('robotStopLoss').value=state.robot.stopLoss;
  $('robotTakeProfit').value=state.robot.takeProfit;$('robotMaxPositions').value=state.robot.maxPositions;
  $('robotAssets').value=state.robot.assets;
+ const alerts=$('robotEmailAlerts');if(alerts)alerts.checked=Boolean(state.robot.emailAlerts);
  renderRobotLog();
 }
 function readRobotSettings(){
@@ -94,13 +282,18 @@ function readRobotSettings(){
  state.robot.amount=clamp($('robotAmount').value,10,100000,100);
  state.robot.stopLoss=clamp($('robotStopLoss').value,0.1,90,2);
  state.robot.takeProfit=clamp($('robotTakeProfit').value,0.1,500,4);
- state.robot.maxPositions=Math.round(clamp($('robotMaxPositions').value,1,2,2));
- state.robot.assets=['BTCUSDT','ETHUSDT','BOTH'].includes($('robotAssets').value)?$('robotAssets').value:'BOTH';
+ state.robot.maxPositions=Math.round(clamp($('robotMaxPositions').value,1,8,2));
+ state.robot.assets=['ALL','BOTH',...SYMBOLS].includes($('robotAssets').value)?$('robotAssets').value:'BOTH';
+ state.robot.emailAlerts=Boolean($('robotEmailAlerts')&&$('robotEmailAlerts').checked);
+}
+function robotSymbols(){
+ if(state.robot.assets==='ALL')return SYMBOLS;
+ if(state.robot.assets==='BOTH')return['BTCUSDT','ETHUSDT'];
+ return[state.robot.assets];
 }
 function robotTick(){
  if(!state.robot.on||!auth.token)return;
- const syms=state.robot.assets==='BOTH'?['BTCUSDT','ETHUSDT']:[state.robot.assets];
- for(const s of syms){
+ for(const s of robotSymbols()){
   const now=Date.now();
   if(now-(state.lastRobotAt[s]||0)<120000)continue; // cooldown: max 1 robot action / asset / 2 min
   const signal=signalForCandles(state.candlesBy[s]||[]);
@@ -108,13 +301,18 @@ function robotTick(){
   if(d.action==='HOLD')continue;
   if(executeTrade(d.action,s,d.amount,'robot')){
    state.lastRobotAt[s]=now;
-   robotLogAdd(`ROBOT ${d.action} ${s} ${fmt(d.amount)} @ ${fmt(state.prices[s])} (${d.reason}, signal ${signal}) — PAPER`);
+   robotLogAdd(`ROBOT ${d.action} ${s} ${fmt(d.amount)} @ ${fmtPrice(state.prices[s])} (${d.reason}, signal ${signal}) — PAPER`);
    savePortfolio();
+   sendTradeAlert(state.trades[0],d.reason);
   }
  }
  renderRobot();
 }
-$('buy').onclick=()=>trade('BUY');$('sell').onclick=()=>trade('SELL');$('refresh').onclick=load;window.addEventListener('resize',drawChart);load();setInterval(load,30000);
+$('buy').onclick=()=>trade('BUY');$('sell').onclick=()=>trade('SELL');$('refresh').onclick=load;
+$('asset').addEventListener('change',e=>selectAsset(e.target.value));
+document.querySelectorAll('.tfbtn').forEach(b=>b.onclick=()=>{state.timeframe=b.dataset.tf;load()});
+window.addEventListener('resize',()=>{drawChart();drawEquity()});
+load();setInterval(load,30000);
 
 // ---- Email OTP login + persistent session, profile & portfolio ----
 const auth={token:localStorage.getItem('quant_token')||'',email:localStorage.getItem('quant_email')||''};
@@ -123,11 +321,14 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 function authMsg(t){$('authMsg').textContent=t}
 function dashMsg(t){const el=$('dashMsg');if(el)el.textContent=t}
 function cacheKey(kind){return `quant_${kind}_${auth.email}`}
+function portfolioPayload(){
+ return{cash:state.cash,positions:state.units,entries:state.entries,trades:state.trades,equity:state.equity,robot:state.robot,robotLog:state.robotLog};
+}
 function cacheLocal(){
  if(!auth.email)return;
  try{
   localStorage.setItem(cacheKey('profile'),JSON.stringify(profile));
-  localStorage.setItem(cacheKey('portfolio'),JSON.stringify({cash:state.cash,positions:state.units,entries:state.entries,trades:state.trades,robot:state.robot,robotLog:state.robotLog}));
+  localStorage.setItem(cacheKey('portfolio'),JSON.stringify(portfolioPayload()));
  }catch(e){}
 }
 function loadLocalCache(){
@@ -142,12 +343,13 @@ function loadLocalCache(){
 function applyPortfolio(pf){
  if(!pf||typeof pf!=='object')return;
  if(Number.isFinite(+pf.cash))state.cash=+pf.cash;
- if(pf.positions)for(const sym of ['BTCUSDT','ETHUSDT'])if(Number.isFinite(+pf.positions[sym]))state.units[sym]=+pf.positions[sym];
- if(pf.entries)for(const sym of ['BTCUSDT','ETHUSDT'])if(Number.isFinite(+pf.entries[sym]))state.entries[sym]=+pf.entries[sym];
+ if(pf.positions)for(const sym of SYMBOLS)if(Number.isFinite(+pf.positions[sym]))state.units[sym]=+pf.positions[sym];
+ if(pf.entries)for(const sym of SYMBOLS)if(Number.isFinite(+pf.entries[sym]))state.entries[sym]=+pf.entries[sym];
  if(Array.isArray(pf.trades))state.trades=pf.trades.slice(0,100);
+ if(Array.isArray(pf.equity))state.equity=pf.equity.filter(p=>p&&Number.isFinite(+p.v)).slice(-200);
  if(pf.robot&&typeof pf.robot==='object')state.robot={...state.robot,...pf.robot};
  if(Array.isArray(pf.robotLog))state.robotLog=pf.robotLog.slice(0,50);
- renderTrades();try{renderRobot()}catch(e){}
+ renderTrades();try{renderRobot()}catch(e){}try{renderStats()}catch(e){}
 }
 function applyProfile(p){
  if(!p)return;
@@ -157,10 +359,9 @@ function applyProfile(p){
 }
 function renderTrades(){
  $('trades').innerHTML=state.trades.length
-  ?state.trades.slice(0,12).map(t=>`<tr><td>${esc(t.time)}</td><td>${esc(t.s)}</td><td>${esc(t.side)}</td><td>${fmt(t.amount)}</td><td>${fmt(t.price)}</td></tr>`).join('')
-  :'<tr><td colspan="5" class="empty">No simulated trades yet.</td></tr>';
+  ?state.trades.slice(0,12).map(t=>`<tr><td>${esc(t.time)}</td><td>${esc(t.s)}</td><td>${esc(t.side)}${t.source==='robot'?' 🤖':''}</td><td>${fmt(t.amount)}</td><td>${fmtPrice(t.price)}</td><td>${t.pnl===null||t.pnl===undefined?'—':(t.pnl>=0?'+':'−')+fmt(Math.abs(t.pnl))}</td></tr>`).join('')
+  :'<tr><td colspan="6" class="empty">No simulated trades yet.</td></tr>';
 }
-function portfolioValue(){return state.cash+state.units.BTCUSDT*(state.prices.BTCUSDT||0)+state.units.ETHUSDT*(state.prices.ETHUSDT||0)}
 function renderDashboard(){
  const loggedIn=Boolean(auth.token&&auth.email);
  $('dashboardPanel').hidden=!loggedIn;
@@ -172,7 +373,7 @@ function renderDashboard(){
  $('dashCash').textContent=fmt(state.cash);
  const held=Object.entries(state.units).filter(([,v])=>v>0);
  $('dashPositions').textContent=held.length;
- $('dashHoldings').textContent=held.length?held.map(([s,v])=>`${s.replace('USDT','')}: ${v.toFixed(6)}`).join(' · '):'No holdings yet';
+ $('dashHoldings').textContent=held.length?held.map(([s,v])=>`${coinOf(s).short}: ${v.toFixed(6)}`).join(' · '):'No holdings yet';
  $('dashTrades').textContent=state.trades.length;
 }
 
@@ -277,7 +478,7 @@ const authPost=(path,body)=>apiFetch(path,{method:'POST',body:JSON.stringify(bod
 async function savePortfolio(){
  cacheLocal();renderDashboard();
  if(!auth.token)return;
- try{await apiFetch('/portfolio',{method:'PUT',body:JSON.stringify({cash:state.cash,positions:state.units,entries:state.entries,trades:state.trades,robot:state.robot,robotLog:state.robotLog})});$('dashState').textContent='SAVED';dashMsg('Balance and trades saved to your account.')}
+ try{await apiFetch('/portfolio',{method:'PUT',body:JSON.stringify(portfolioPayload())});$('dashState').textContent='SAVED';dashMsg('Balance and trades saved to your account.')}
  catch(e){$('dashState').textContent='LOCAL ONLY';dashMsg('Saved on this device; server save failed: '+e.message)}
 }
 async function saveProfile(){
@@ -289,7 +490,9 @@ async function saveProfile(){
 function clearSession(msg){
  auth.token='';auth.email='';profile={username:'',name:'',phone:'',country:'',avatar:''};
  localStorage.removeItem('quant_token');localStorage.removeItem('quant_email');
- state.cash=10000;state.units={BTCUSDT:0,ETHUSDT:0};state.entries={BTCUSDT:0,ETHUSDT:0};state.trades=[];state.robot.on=false;state.robotLog=[];try{renderRobot()}catch(e){}
+ state.cash=10000;state.units=zeroMap();state.entries=zeroMap();state.trades=[];state.equity=[];
+ state.robot={on:false,amount:100,stopLoss:2,takeProfit:4,maxPositions:2,assets:'BOTH',emailAlerts:false};
+ state.robotLog=[];try{renderRobot()}catch(e){}
  applyProfile(profile);renderTrades();renderAuth();try{render()}catch(e){}
  if(msg)authMsg(msg);
 }
