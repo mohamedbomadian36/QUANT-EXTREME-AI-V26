@@ -1,0 +1,20 @@
+name = "quant-extreme-ai-auth"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+
+# Non-secret config. Change RESEND_FROM_EMAIL to your verified Resend sender.
+# Until you verify a domain in Resend, onboarding@resend.dev only delivers
+# to the email address that owns the Resend account.
+[vars]
+RESEND_FROM_EMAIL = "onboarding@resend.dev"
+
+# Create the namespace first, then paste the id it prints:
+#   npx wrangler kv namespace create OTP_KV
+[[kv_namespaces]]
+binding = "OTP_KV"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# Secrets are NOT stored here. Set them with:
+#   npx wrangler secret put RESEND_API_KEY
+#   npx wrangler secret put OTP_PEPPER

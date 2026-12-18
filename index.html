@@ -8,6 +8,20 @@
 <header><div class="brand"><span class="mark">Q</span><div><b>QUANT EXTREME AI</b><small>QUANTITATIVE MARKET INTELLIGENCE</small></div></div><div class="topright"><span class="live-dot"></span><span id="connection">Connecting to market data…</span><button id="refresh">Refresh</button></div></header>
 <main>
 <section class="hero"><div><p class="eyebrow">MARKET OVERVIEW / SPOT</p><h1>Market intelligence terminal</h1><p class="sub">BTC and ETH analytics · signals · simulated execution</p></div><div class="stamp">PAPER MODE <b>●</b></div></section>
+<section class="panel authpanel" id="authPanel">
+ <div class="panelhead"><div><h2>Email login</h2><p>Login with a 6-digit code sent to your email (OTP). Paper trading unlocks after login.</p></div><span class="pill neutral" id="authState">LOGGED OUT</span></div>
+ <div id="loginForm" class="authform">
+  <label>Email<input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com"></label>
+  <button id="requestOtp" type="button">Send code</button>
+  <label id="codeLabel" hidden>6-digit code<input id="authCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label>
+  <button id="verifyOtp" type="button" hidden>Verify &amp; login</button>
+ </div>
+ <div id="loggedInBox" class="authform" hidden>
+  <span>Logged in as <b id="loggedInEmail"></b></span>
+  <button id="logout" type="button">Logout</button>
+ </div>
+ <p class="authmsg" id="authMsg" role="status"></p>
+</section>
 <section class="cards">
  <article class="metric"><label>BITCOIN / USDT</label><strong id="btcPrice">—</strong><span id="btcChange">Waiting for data</span></article>
  <article class="metric"><label>ETHEREUM / USDT</label><strong id="ethPrice">—</strong><span id="ethChange">Waiting for data</span></article>

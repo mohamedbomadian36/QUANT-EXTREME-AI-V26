@@ -1,3 +1,6 @@
+// Auth API (Cloudflare Worker). After deploying the worker, replace
+// YOUR-SUBDOMAIN with your workers.dev subdomain. No secrets belong here.
+const AUTH_API_BASE='https://quant-extreme-ai-auth.YOUR-SUBDOMAIN.workers.dev';
 const $=id=>document.getElementById(id);
 const state={prices:{},changes:{},candles:[],cash:10000,units:{BTCUSDT:0,ETHUSDT:0},trades:[]};
 const fmt=n=>Number(n).toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
@@ -25,5 +28,51 @@ function render(){
  $('portfolio').textContent=fmt(state.cash+state.units.BTCUSDT*(state.prices.BTCUSDT||0)+state.units.ETHUSDT*(state.prices.ETHUSDT||0));$('positions').textContent=Object.values(state.units).filter(x=>x>0).length;
 }
 function drawChart(){const c=$('chart'),ctx=c.getContext('2d'),w=c.clientWidth,h=250,dpr=devicePixelRatio||1;c.width=w*dpr;c.height=h*dpr;ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);const a=state.candles;if(!a.length)return;const lo=Math.min(...a),hi=Math.max(...a),pad=12;ctx.strokeStyle='#1d2c3b';ctx.lineWidth=1;for(let j=0;j<5;j++){let y=pad+j*(h-2*pad)/4;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}ctx.strokeStyle='#a7f36b';ctx.lineWidth=2;ctx.beginPath();a.forEach((v,i)=>{const x=i*(w/(a.length-1)),y=h-pad-(v-lo)/(hi-lo||1)*(h-2*pad);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}
-function trade(side){const s=$('asset').value,amount=+$('amount').value,price=state.prices[s];if(!price||!Number.isFinite(amount)||amount<10){alert('Enter at least 10 USDT and wait for live prices.');return}if(side==='BUY'){if(amount>state.cash){alert('Not enough virtual cash.');return}state.cash-=amount;state.units[s]+=amount/price}else{const qty=amount/price;if(qty>state.units[s]){alert('Not enough simulated units to sell this amount.');return}state.units[s]-=qty;state.cash+=amount}state.trades.unshift({time:new Date().toLocaleTimeString(),s,side,amount,price});$('trades').innerHTML=state.trades.slice(0,12).map(t=>`<tr><td>${t.time}</td><td>${t.s}</td><td>${t.side}</td><td>${fmt(t.amount)}</td><td>${fmt(t.price)}</td></tr>`).join('');render()}
+function trade(side){if(!localStorage.getItem('quant_token')){alert('Login with email OTP first.');return}const s=$('asset').value,amount=+$('amount').value,price=state.prices[s];if(!price||!Number.isFinite(amount)||amount<10){alert('Enter at least 10 USDT and wait for live prices.');return}if(side==='BUY'){if(amount>state.cash){alert('Not enough virtual cash.');return}state.cash-=amount;state.units[s]+=amount/price}else{const qty=amount/price;if(qty>state.units[s]){alert('Not enough simulated units to sell this amount.');return}state.units[s]-=qty;state.cash+=amount}state.trades.unshift({time:new Date().toLocaleTimeString(),s,side,amount,price});$('trades').innerHTML=state.trades.slice(0,12).map(t=>`<tr><td>${t.time}</td><td>${t.s}</td><td>${t.side}</td><td>${fmt(t.amount)}</td><td>${fmt(t.price)}</td></tr>`).join('');render()}
 $('buy').onclick=()=>trade('BUY');$('sell').onclick=()=>trade('SELL');$('refresh').onclick=load;window.addEventListener('resize',drawChart);load();setInterval(load,30000);
+
+// ---- Email OTP login ----
+const auth={token:localStorage.getItem('quant_token')||'',email:localStorage.getItem('quant_email')||''};
+function authMsg(t){$('authMsg').textContent=t}
+function renderAuth(){
+ const loggedIn=Boolean(auth.token&&auth.email);
+ $('loginForm').hidden=loggedIn;$('loggedInBox').hidden=!loggedIn;
+ $('loggedInEmail').textContent=auth.email;
+ $('authState').textContent=loggedIn?'LOGGED IN':'LOGGED OUT';
+ $('buy').disabled=!loggedIn;$('sell').disabled=!loggedIn;
+ $('buy').title=loggedIn?'':'Login with email OTP first';$('sell').title=loggedIn?'':'Login with email OTP first';
+}
+async function authPost(path,body){
+ const r=await fetch(AUTH_API_BASE+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const data=await r.json().catch(()=>({}));
+ if(!r.ok)throw Error(data.error||'Request failed. Is the auth worker deployed?');
+ return data;
+}
+$('requestOtp').onclick=async()=>{
+ const email=$('authEmail').value.trim();
+ if(!email){authMsg('Enter your email first.');return}
+ $('requestOtp').disabled=true;authMsg('Sending code…');
+ try{
+  await authPost('/auth/request-otp',{email});
+  $('codeLabel').hidden=false;$('verifyOtp').hidden=false;$('authCode').focus();
+  authMsg('Code sent. Check your email (valid 10 minutes).');
+ }catch(e){authMsg(e.message)}finally{$('requestOtp').disabled=false}
+};
+$('verifyOtp').onclick=async()=>{
+ const email=$('authEmail').value.trim(),code=$('authCode').value.trim();
+ if(!/^\d{6}$/.test(code)){authMsg('Enter the 6-digit code from your email.');return}
+ $('verifyOtp').disabled=true;authMsg('Verifying…');
+ try{
+  const data=await authPost('/auth/verify-otp',{email,code});
+  auth.token=data.token;auth.email=data.email;
+  localStorage.setItem('quant_token',auth.token);localStorage.setItem('quant_email',auth.email);
+  authMsg('Logged in. Paper trading is unlocked.');renderAuth();
+ }catch(e){authMsg(e.message)}finally{$('verifyOtp').disabled=false}
+};
+$('logout').onclick=()=>{
+ auth.token='';auth.email='';
+ localStorage.removeItem('quant_token');localStorage.removeItem('quant_email');
+ $('codeLabel').hidden=true;$('verifyOtp').hidden=true;$('authCode').value='';
+ authMsg('Logged out.');renderAuth();
+};
+renderAuth();
