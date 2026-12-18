@@ -11,8 +11,8 @@ const grab = (name) => {
   }
   throw new Error('unbalanced ' + name);
 };
-const code = ['ema','emaSeries','rsi','macd','signalForCandles','robotDecision','computeStats','runBacktest','priceAlertTriggered','clampScore','aiAnalysis'].map(grab).join('\n');
-const { signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis } = new Function(code + '; return {signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis};')();
+const code = ['ema','emaSeries','rsi','macd','signalForCandles','robotDecision','computeStats','runBacktest','priceAlertTriggered','clampScore','aiAnalysis','parseTags','csvCell','tradesToCsv','positionSize','tradeDayKey','dailyPnl','dailyLossGuardTriggered','mtfConsensus','allocationSlices','perCoinPnl'].map(grab).join('\n');
+const { signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis, parseTags, tradesToCsv, positionSize, dailyPnl, dailyLossGuardTriggered, mtfConsensus, allocationSlices, perCoinPnl } = new Function(code + '; return {signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis, parseTags, tradesToCsv, positionSize, dailyPnl, dailyLossGuardTriggered, mtfConsensus, allocationSlices, perCoinPnl};')();
 const assert = (c,m)=>{ if(!c){console.error('FAIL:',m);process.exit(1)} console.log('ok -',m); };
 const settings = { amount:100, stopLoss:2, takeProfit:4, maxPositions:2, assets:'BOTH' };
 
@@ -83,4 +83,44 @@ const bearCloses = Array.from({length:100},(_,i)=>300-i*1.8+Math.sin(i/5)*2);
 ai = aiAnalysis(bearCloses, bullVols);
 assert(ai && ai.score < 0 && ['bearish','neutral'].includes(ai.verdict), 'aiAnalysis downtrend scores negative');
 assert(ai.components.every(c => c.score >= -100 && c.score <= 100), 'aiAnalysis component scores clamped -100..100');
-console.log('\nAll robot + V27 chart/stats + V28 backtest/alert + V29 AI analysis tests passed.');
+
+// V30: journal tags + CSV export
+assert(JSON.stringify(parseTags(' Breakout, robot ,BREAKOUT,, scalp ,a,b,c,d')) === JSON.stringify(['Breakout','robot','scalp','a','b']), 'parseTags trims, dedupes case-insensitive, caps at 5');
+const csv = tradesToCsv([{id:'t1',time:'today',s:'BTCUSDT',side:'SELL',amount:300,price:100,pnl:25.5,source:'robot',note:'took profit, "clean"',tags:['breakout','scalp']}]);
+assert(csv.split('\n')[0] === 'id,time,symbol,side,amount_usd,price,pnl,source,note,tags', 'tradesToCsv header row');
+assert(csv.includes('"took profit, ""clean"""') && csv.includes('breakout; scalp') && csv.includes('25.5'), 'tradesToCsv escapes commas/quotes, joins tags');
+assert(tradesToCsv([]).split('\n').length === 1, 'tradesToCsv empty history is header only');
+// V30: position sizing
+let size = positionSize({accountValue:10000,riskPct:1,entryPrice:100,stopDistancePct:2});
+assert(size.riskAmount === 100 && size.stopPrice === 98 && size.positionValue === 5000 && size.units === 50 && !size.capped, 'positionSize 1% risk / 2% stop on $10k = $5k position');
+size = positionSize({accountValue:10000,riskPct:10,entryPrice:100,stopDistancePct:1});
+assert(size.capped && size.positionValue === 10000 && size.units === 100, 'positionSize capped at account value');
+assert(positionSize({accountValue:0,riskPct:1,entryPrice:100,stopDistancePct:2}) === null && positionSize({accountValue:10000,riskPct:1,entryPrice:0,stopDistancePct:2}) === null, 'positionSize invalid input returns null');
+// V30: daily P/L + max-daily-loss guard
+const now = new Date(2026,11,18,22,0,0).getTime();
+const dayTrades = [
+  {side:'SELL',pnl:-150,ts:now-3600000},{side:'SELL',pnl:-80,ts:now-60000},
+  {side:'BUY',pnl:null,ts:now},{side:'SELL',pnl:-999,ts:now-86400000},
+];
+assert(dailyPnl(dayTrades, now) === -230, 'dailyPnl sums only today realized sells');
+assert(dailyLossGuardTriggered(dayTrades,{maxDailyLoss:200,maxDailyLossEnabled:true},now) === true, 'daily loss guard triggers at/beyond limit');
+assert(dailyLossGuardTriggered(dayTrades,{maxDailyLoss:200,maxDailyLossEnabled:false},now) === false, 'daily loss guard respects disabled setting');
+assert(dailyLossGuardTriggered([{side:'SELL',pnl:-50,ts:now}],{maxDailyLoss:200,maxDailyLossEnabled:true},now) === false, 'daily loss guard quiet above limit');
+// V30: multi-timeframe consensus (weighted 15m/1h/4h/1d = 1/2/3/4)
+let mtf = mtfConsensus({'15m':'BUY BIAS','1h':'BUY BIAS','4h':'BUY BIAS','1d':'BUY BIAS'});
+assert(mtf.score === 100 && mtf.verdict === 'bullish' && mtf.buy === 4, 'mtfConsensus all buy = +100 bullish');
+mtf = mtfConsensus({'15m':'BUY BIAS','1h':'HOLD','4h':'SELL BIAS','1d':'SELL BIAS'});
+assert(mtf.score === -60 && mtf.verdict === 'bearish' && mtf.sell === 2, 'mtfConsensus higher timeframes outweigh 15m');
+mtf = mtfConsensus({});
+assert(mtf.score === 0 && mtf.verdict === 'neutral', 'mtfConsensus empty is neutral');
+// V30: allocation + per-coin P/L
+const slices = allocationSlices(5000,{BTCUSDT:0.05,ETHUSDT:1},{BTCUSDT:100000,ETHUSDT:3000},['BTCUSDT','ETHUSDT','SOLUSDT']);
+assert(slices.length === 3 && slices[0].symbol === 'CASH' && Math.abs(slices.reduce((a,x)=>a+x.pct,0)-100) < 0.001, 'allocationSlices cash+coins percentages sum to 100');
+assert(Math.abs(slices.find(x=>x.symbol==='BTCUSDT').pct - 38.4615) < 0.001, 'allocationSlices BTC share by live value');
+const coinPnl = perCoinPnl(
+  [{s:'BTCUSDT',side:'SELL',pnl:50},{s:'BTCUSDT',side:'SELL',pnl:-10},{s:'ETHUSDT',side:'SELL',pnl:5}],
+  {BTCUSDT:0.1,ETHUSDT:0},{BTCUSDT:90000,ETHUSDT:0},{BTCUSDT:100000,ETHUSDT:3000},['BTCUSDT','ETHUSDT']);
+assert(coinPnl[0].realized === 40 && coinPnl[0].unrealized === 1000 && coinPnl[0].total === 1040, 'perCoinPnl realized + open = total');
+assert(coinPnl[1].realized === 5 && coinPnl[1].unrealized === 0, 'perCoinPnl no position = realized only');
+
+console.log('\nAll robot + V27 + V28 + V29 AI + V30 journal/risk/mtf/allocation tests passed.');

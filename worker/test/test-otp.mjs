@@ -198,7 +198,7 @@ assert(r.status === 200 && prof.profile.avatar === '', 'avatar removal (empty) s
 // ---- V27/V28: 8 coins, robot ALL/emailAlerts, equity, trade email alerts ----
 r = await worker.fetch(new Request('https://worker.test/health'), env);
 let health = await r.json();
-assert(r.status === 200 && health.version === 'V29', 'GET /health reports V29');
+assert(r.status === 200 && health.version === 'V30', 'GET /health reports V30');
 r = await worker.fetch(authed('/portfolio', 'PUT', {
   cash: 8000,
   positions: { BTCUSDT: 0.01, SOLUSDT: 2, SHIBUSDT: 1000000, FAKEUSDT: 5 },
@@ -308,6 +308,30 @@ const top = lb.leaderboard.find((row) => row.username === 'second_trader');
 assert(top && top.robot && top.robot.amount === 250 && top.robot.assets === 'ALL' && top.robot.maxPositions === 4, 'V29 leaderboard exposes opted-in robot settings for copy trading');
 assert(!JSON.stringify(lb).includes('@example.com') && !('emailAlerts' in top.robot) && !('on' in top.robot), 'V29 leaderboard robot settings leak no email/private flags');
 
-console.log('\nAll OTP + profile/portfolio + robot + username + avatar + V27 + V28 + V29 tests passed.');
+
+// ---- V30: journal note/tags, risk settings, sound alerts persist ----
+r = await worker.fetch(authed('/portfolio', 'PUT', {
+  cash: 9500, positions: { BTCUSDT: 0.01 },
+  trades: [{ id: 'tj1', ts: 1766095200000, time: 'today', s: 'BTCUSDT', side: 'SELL', amount: 300, price: 100000, pnl: -42.5, source: 'robot', note: '  stopped out, retest later  ', tags: ['Breakout', 'breakout', 'scalp', 'a', 'b', 'c', 'd'] }],
+  robot: { on: true, amount: 150, stopLoss: 2, takeProfit: 4, maxPositions: 2, assets: 'BOTH', emailAlerts: false, soundAlerts: true },
+  risk: { riskPct: 2.5, stopDistancePct: 3, maxDailyLoss: 350, maxDailyLossEnabled: true },
+}), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.trades[0].id === 'tj1' && saved.portfolio.trades[0].ts === 1766095200000, 'V30 journal trade id + ts persist');
+assert(saved.portfolio.trades[0].note === 'stopped out, retest later', 'V30 journal note trimmed + persisted');
+assert(JSON.stringify(saved.portfolio.trades[0].tags) === JSON.stringify(['Breakout','scalp','a','b','c']), 'V30 journal tags deduped + capped at 5');
+assert(saved.portfolio.robot.soundAlerts === true, 'V30 soundAlerts setting persists');
+assert(saved.portfolio.risk.riskPct === 2.5 && saved.portfolio.risk.maxDailyLoss === 350 && saved.portfolio.risk.maxDailyLossEnabled === true, 'V30 risk settings persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9500, trades: [], risk: { riskPct: 999, stopDistancePct: 0, maxDailyLoss: 1, maxDailyLossEnabled: false } }), env);
+saved = await r.json();
+assert(saved.portfolio.risk.riskPct === 10 && saved.portfolio.risk.stopDistancePct === 0.1 && saved.portfolio.risk.maxDailyLoss === 10 && saved.portfolio.risk.maxDailyLossEnabled === false, 'V30 risk settings clamped, guard can be disabled');
+r = await worker.fetch(authed('/auth/me'), env);
+me = await r.json();
+assert(me.portfolio.risk.riskPct === 10, 'GET /auth/me restores risk settings');
+r = await worker.fetch(new Request('https://worker.test/leaderboard'), env);
+lb = await r.json();
+assert(!JSON.stringify(lb).includes('soundAlerts') && !JSON.stringify(lb).includes('maxDailyLoss'), 'V30 leaderboard leaks no sound/risk settings');
+
+console.log('\nAll OTP + profile/portfolio + robot + username + avatar + V27 + V28 + V29 + V30 tests passed.');
 
 

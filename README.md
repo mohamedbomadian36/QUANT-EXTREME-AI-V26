@@ -1,4 +1,4 @@
-# QUANT EXTREME AI V29
+# QUANT EXTREME AI V30
 
 A browser-based multi-coin market dashboard (BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB) with public Binance data, indicators, email OTP accounts, P/L statistics and an automated paper-trading robot.
 
@@ -13,7 +13,7 @@ A browser-based multi-coin market dashboard (BTC, ETH, SOL, BNB, XRP, ADA, DOGE,
 
 No API key is required. The dashboard reads public Binance Spot market endpoints from your browser. Internet access is required.
 
-## Included (V29)
+## Included (V30)
 - 8 coins: BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB — 24-hour tickers,
   clickable market-watch grid, selectable asset for chart/trading/robot
 - Advanced canvas candlestick chart (no external libraries): EMA 20/50
@@ -53,6 +53,21 @@ No API key is required. The dashboard reads public Binance Spot market endpoints
 - PWA (V29): `manifest.json` + `sw.js` service worker (static shell
   cached, offline fallback, APIs never cached), 192/512 icons,
   install-app button when the browser offers installation
+- Trading journal (V30): editable note + up to 5 tags per paper trade,
+  persisted in the account portfolio KV, filter box, CSV export download
+- Risk manager (V30): position-sizing calculator (account % risk,
+  stop distance → risk amount, stop price, position value/units, capped
+  at account value, one click sets robot amount/stop-loss) plus a
+  max-daily-loss guard that auto-stops the robot when today's realized
+  P/L reaches the limit; settings persisted per account
+- Multi-timeframe consensus (V30): signal + RSI for the selected coin
+  on 15m/1h/4h/1d, weighted score (1/2/3/4) with bullish/bearish/
+  neutral gauge, refreshed at most once a minute per coin
+- Portfolio allocation (V30): cash-vs-coins donut chart at live prices
+  plus per-coin realized/open/total P/L breakdown
+- Sound alerts (V30): optional WebAudio beeps (no audio files) on robot
+  BUY/SELL, price-alert triggers and the daily-loss auto-stop;
+  toggle in robot settings, persisted per account
 
 ## Important limitations
 - This is a starter prototype, not an institutional trading system.
