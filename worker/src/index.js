@@ -1,4 +1,4 @@
-// QUANT EXTREME AI V30 — email OTP auth, profile/portfolio, robot trade email alerts (Cloudflare Workers, free tier)
+// QUANT EXTREME AI V31 — email OTP auth, profile/portfolio, robot trade email alerts (Cloudflare Workers, free tier)
 // Secrets (never in code): RESEND_API_KEY, OTP_PEPPER  -> wrangler secret put
 // Vars: RESEND_FROM_EMAIL, ALLOWED_ORIGIN (optional override)
 // KV binding: OTP_KV
@@ -100,7 +100,7 @@ async function sendResendEmail(env, email, subject, text, html) {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: `QUANT EXTREME AI V30 <${from}>`, to: [email], subject, text, html }),
+    body: JSON.stringify({ from: `QUANT EXTREME AI V31 <${from}>`, to: [email], subject, text, html }),
   });
   return res.ok;
 }
@@ -418,7 +418,7 @@ async function handleTradeAlert(request, env) {
   ].filter(Boolean);
   const sent = await sendResendEmail(
     env, email,
-    `🤖 Robot ${side} ${symbol} — QUANT EXTREME AI V30 (paper)`,
+    `🤖 Robot ${side} ${symbol} — QUANT EXTREME AI V31 (paper)`,
     lines.join('\n'),
     '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>',
   );
@@ -446,10 +446,10 @@ async function handlePriceAlert(request, env) {
   const lines = [
     `Price alert triggered: ${symbol} is ${condition} your target.`,
     `Target: $${target} · Current price: $${current}`,
-    'QUANT EXTREME AI V30 · PAPER MODE · not financial advice.',
+    'QUANT EXTREME AI V31 · PAPER MODE · not financial advice.',
   ];
   const sent = await sendResendEmail(env, email,
-    `🔔 Price alert ${symbol} ${condition} $${target} — QUANT EXTREME AI V30`,
+    `🔔 Price alert ${symbol} ${condition} $${target} — QUANT EXTREME AI V31`,
     lines.join('\n'), '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>');
   if (!sent) return json(request, env, 502, { error: 'Could not send the alert email.' });
   return json(request, env, 200, { ok: true, message: 'Price alert email sent.' });
@@ -494,7 +494,7 @@ async function handleLeaderboard(request, env) {
   return json(request, env, 200, { ok: true, leaderboard: rows.slice(0, 20) });
 }
 
-// ---- V30: crypto news RSS proxy (KV cached 15 min, no API key) ----
+// ---- V29/V31: crypto news RSS proxy (KV cached 15 min, no API key) ----
 const NEWS_SOURCES = [
   { name: 'Cointelegraph', url: 'https://cointelegraph.com/rss' },
   { name: 'CoinDesk', url: 'https://www.coindesk.com/arc/outboundfeeds/rss/' },
@@ -532,7 +532,7 @@ async function handleNews(request, env) {
   } catch { /* fall through to live fetch */ }
   for (const src of NEWS_SOURCES) {
     try {
-      const res = await fetch(src.url, { headers: { 'User-Agent': 'QUANT-EXTREME-AI-V30 news reader' } });
+      const res = await fetch(src.url, { headers: { 'User-Agent': 'QUANT-EXTREME-AI-V31 news reader' } });
       if (!res.ok) continue;
       const items = parseRss(await res.text(), src.name);
       if (!items.length) continue;
@@ -543,7 +543,7 @@ async function handleNews(request, env) {
   }
   return json(request, env, 200, { ok: false, items: [], message: 'News temporarily unavailable. Try again later.' });
 }
-// ---- V30: Fear & Greed index proxy (alternative.me, free, KV cached 1h) ----
+// ---- V29/V31: Fear & Greed index proxy (alternative.me, free, KV cached 1h) ----
 export function parseFearGreed(data) {
   const row = data && Array.isArray(data.data) ? data.data[0] : null;
   if (!row) return null;
@@ -581,7 +581,7 @@ export default {
     }
     if (request.method === 'POST' && url.pathname === '/auth/request-otp') return requestOtp(request, env);
     if (request.method === 'POST' && url.pathname === '/auth/verify-otp') return verifyOtp(request, env);
-    if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true, version: 'V30' });
+    if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true, version: 'V31' });
     if (request.method === 'GET' && url.pathname === '/auth/me') return handleMe(request, env);
     if (request.method === 'GET' && url.pathname === '/profile') return handleGetProfile(request, env);
     if (request.method === 'PUT' && url.pathname === '/profile') return handlePutProfile(request, env);

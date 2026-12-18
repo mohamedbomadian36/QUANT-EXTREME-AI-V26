@@ -11,8 +11,8 @@ const grab = (name) => {
   }
   throw new Error('unbalanced ' + name);
 };
-const code = ['ema','emaSeries','rsi','macd','signalForCandles','robotDecision','computeStats','runBacktest','priceAlertTriggered','clampScore','aiAnalysis','parseTags','csvCell','tradesToCsv','positionSize','tradeDayKey','dailyPnl','dailyLossGuardTriggered','mtfConsensus','allocationSlices','perCoinPnl'].map(grab).join('\n');
-const { signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis, parseTags, tradesToCsv, positionSize, dailyPnl, dailyLossGuardTriggered, mtfConsensus, allocationSlices, perCoinPnl } = new Function(code + '; return {signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis, parseTags, tradesToCsv, positionSize, dailyPnl, dailyLossGuardTriggered, mtfConsensus, allocationSlices, perCoinPnl};')();
+const code = ['ema','emaSeries','rsi','macd','signalForCandles','robotDecision','computeStats','runBacktest','priceAlertTriggered','clampScore','aiAnalysis','parseTags','csvCell','tradesToCsv','positionSize','tradeDayKey','dailyPnl','dailyLossGuardTriggered','mtfConsensus','allocationSlices','perCoinPnl','parseMiniTicker','parseKline','parseAggTrade','parseDepth','mergeKline','backoffDelay','priceDirection','liveStreamUrl'].map(grab).join('\n');
+const { signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis, parseTags, tradesToCsv, positionSize, dailyPnl, dailyLossGuardTriggered, mtfConsensus, allocationSlices, perCoinPnl, parseMiniTicker, parseKline, parseAggTrade, parseDepth, mergeKline, backoffDelay, priceDirection, liveStreamUrl } = new Function(code + '; return {signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis, parseTags, tradesToCsv, positionSize, dailyPnl, dailyLossGuardTriggered, mtfConsensus, allocationSlices, perCoinPnl, parseMiniTicker, parseKline, parseAggTrade, parseDepth, mergeKline, backoffDelay, priceDirection, liveStreamUrl};')();
 const assert = (c,m)=>{ if(!c){console.error('FAIL:',m);process.exit(1)} console.log('ok -',m); };
 const settings = { amount:100, stopLoss:2, takeProfit:4, maxPositions:2, assets:'BOTH' };
 
@@ -123,4 +123,31 @@ const coinPnl = perCoinPnl(
 assert(coinPnl[0].realized === 40 && coinPnl[0].unrealized === 1000 && coinPnl[0].total === 1040, 'perCoinPnl realized + open = total');
 assert(coinPnl[1].realized === 5 && coinPnl[1].unrealized === 0, 'perCoinPnl no position = realized only');
 
-console.log('\nAll robot + V27 + V28 + V29 AI + V30 journal/risk/mtf/allocation tests passed.');
+// V31: live stream parsing (Binance combined-stream shapes)
+let tick = parseMiniTicker({stream:'btcusdt@miniTicker',data:{e:'24hrMiniTicker',E:1000,s:'BTCUSDT',c:'110',o:'100',h:'115',l:'95',v:'12'}});
+assert(tick.symbol === 'BTCUSDT' && tick.price === 110 && Math.abs(tick.changePct - 10) < 0.001, 'parseMiniTicker price + 24h change from open');
+assert(parseMiniTicker({data:{s:'BTCUSDT',c:'0'}}) === null && parseMiniTicker(null) === null, 'parseMiniTicker rejects invalid payloads');
+let kl = parseKline({stream:'ethusdt@kline_1h',data:{e:'kline',s:'ETHUSDT',k:{t:5000,i:'1h',o:'10',h:'12',l:'9',c:'11',v:'7',x:false}}});
+assert(kl.symbol === 'ETHUSDT' && kl.interval === '1h' && kl.c === 11 && kl.closed === false, 'parseKline extracts OHLCV + interval');
+let agg = parseAggTrade({stream:'btcusdt@aggTrade',data:{e:'aggTrade',s:'BTCUSDT',p:'100',q:'0.5',T:1234,m:false}});
+assert(agg.side === 'BUY' && agg.price === 100 && agg.qty === 0.5 && agg.time === 1234, 'parseAggTrade taker buy when buyer is not maker');
+agg = parseAggTrade({data:{s:'BTCUSDT',p:'99',q:'1',T:1235,m:true}});
+assert(agg.side === 'SELL', 'parseAggTrade taker sell when buyer is maker');
+let depth = parseDepth({stream:'btcusdt@depth20@1000ms',data:{lastUpdateId:9,bids:[['99','2'],['100','1'],['98','0']],asks:[['102','4'],['101','1']]}},10);
+assert(depth.bids.length === 2 && depth.bids[0].price === 100 && depth.asks[0].price === 101 && depth.spread === 1, 'parseDepth sorts bids desc/asks asc, drops zero qty, spread');
+assert(depth.asks[0].pct === 25 && depth.bids[0].pct === 25 && depth.asks[1].pct === 100, 'parseDepth quantity bar percentages vs max qty');
+depth = parseDepth({bids:Array.from({length:15},(_,i)=>[String(100-i),'1']),asks:[['101','1']]},10);
+assert(depth.bids.length === 10 && parseDepth({nope:1}) === null, 'parseDepth caps at top 10 and rejects junk');
+let merged = mergeKline([{t:1,o:1,h:1,l:1,c:1,v:1},{t:2,o:2,h:2,l:2,c:2,v:2}],{t:2,o:2,h:3,l:2,c:2.5,v:5},100);
+assert(merged.length === 2 && merged[1].c === 2.5 && merged[1].h === 3, 'mergeKline updates current candle in place');
+merged = mergeKline(merged,{t:3,o:2.5,h:3,l:2.5,c:3,v:1},2);
+assert(merged.length === 2 && merged[0].t === 2 && merged[1].t === 3, 'mergeKline appends new candle and caps length');
+assert(mergeKline(merged,{t:1,o:1,h:1,l:1,c:1,v:1},100).length === 2, 'mergeKline ignores stale candles');
+assert(backoffDelay(0,0) === 1000 && backoffDelay(1,0) === 2000 && backoffDelay(10,0) === 30000, 'backoffDelay exponential with 30s cap');
+assert(backoffDelay(0,1) === 1250 && backoffDelay(2,0.5) === 4500, 'backoffDelay adds up to 25% jitter');
+assert(priceDirection(100,101) === 'up' && priceDirection(100,99) === 'down' && priceDirection(100,100) === 'flat' && priceDirection(0,5) === 'flat', 'priceDirection up/down/flat for flash');
+const wsUrl = liveStreamUrl(['BTCUSDT','ETHUSDT'],'ETHUSDT','15m');
+assert(wsUrl.startsWith('wss://stream.binance.com:9443/stream?streams=btcusdt@miniTicker/ethusdt@miniTicker/'), 'liveStreamUrl miniTicker for all coins');
+assert(wsUrl.includes('ethusdt@kline_15m') && wsUrl.includes('ethusdt@aggTrade') && wsUrl.includes('ethusdt@depth20@1000ms'), 'liveStreamUrl selected kline + aggTrade + depth streams');
+
+console.log('\nAll robot + V27 + V28 + V29 AI + V30 journal/risk/mtf/allocation + V31 live-stream tests passed.');

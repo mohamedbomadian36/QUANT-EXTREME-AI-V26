@@ -1,4 +1,4 @@
-# QUANT EXTREME AI V30
+# QUANT EXTREME AI V31
 
 A browser-based multi-coin market dashboard (BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB) with public Binance data, indicators, email OTP accounts, P/L statistics and an automated paper-trading robot.
 
@@ -13,7 +13,7 @@ A browser-based multi-coin market dashboard (BTC, ETH, SOL, BNB, XRP, ADA, DOGE,
 
 No API key is required. The dashboard reads public Binance Spot market endpoints from your browser. Internet access is required.
 
-## Included (V30)
+## Included (V31)
 - 8 coins: BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB — 24-hour tickers,
   clickable market-watch grid, selectable asset for chart/trading/robot
 - Advanced canvas candlestick chart (no external libraries): EMA 20/50
@@ -68,6 +68,15 @@ No API key is required. The dashboard reads public Binance Spot market endpoints
 - Sound alerts (V30): optional WebAudio beeps (no audio files) on robot
   BUY/SELL, price-alert triggers and the daily-loss auto-stop;
   toggle in robot settings, persisted per account
+- Live data (V31): Binance WebSocket combined streams
+  (`wss://stream.binance.com:9443`) — real-time miniTicker prices for all
+  8 coins with green/red flash, live kline updates for the selected
+  coin/timeframe (throttled chart redraw), aggTrade live trade feed
+  (last 20) and depth20 order book (top 10 bids/asks with quantity bars
+  and spread), seeded from REST snapshots. Connection status pill in the
+  header, auto-reconnect with exponential backoff + jitter, and REST
+  ticker polling fallback (5s) while the socket is down. Robot, signal
+  engine and price alerts run on the live prices (throttled checks)
 
 ## Important limitations
 - This is a starter prototype, not an institutional trading system.
