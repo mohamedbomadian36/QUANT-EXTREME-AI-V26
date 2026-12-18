@@ -1,6 +1,6 @@
 // Auth API (Cloudflare Worker). After deploying the worker, replace
 // YOUR-SUBDOMAIN with your workers.dev subdomain. No secrets belong here.
-const AUTH_API_BASE='https://quant-extreme-ai-auth.YOUR-SUBDOMAIN.workers.dev';
+const AUTH_API_BASE='https://quant-extreme-ai-auth.mbomadian23.workers.dev';
 const $=id=>document.getElementById(id);
 const state={prices:{},changes:{},candles:[],cash:10000,units:{BTCUSDT:0,ETHUSDT:0},trades:[]};
 const fmt=n=>Number(n).toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
