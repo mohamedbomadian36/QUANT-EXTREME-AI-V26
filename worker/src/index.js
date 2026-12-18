@@ -174,8 +174,9 @@ async function verifyOtp(request, env) {
 }
 
 // ---- Authenticated profile + paper portfolio (KV, per user) ----
-const DEFAULT_PROFILE = { name: '', phone: '', country: '' };
-const DEFAULT_PORTFOLIO = { cash: 10000, positions: { BTCUSDT: 0, ETHUSDT: 0 }, entries: { BTCUSDT: 0, ETHUSDT: 0 }, trades: [], robot: { on: false, amount: 100, stopLoss: 2, takeProfit: 4, maxPositions: 2, assets: 'BOTH' }, robotLog: [] };
+const DEFAULT_PROFILE = { username: '', name: '', phone: '', country: '' };
+const STARTING_BALANCE_USD = 10000; // every new account starts with $10,000 paper balance
+const DEFAULT_PORTFOLIO = { cash: STARTING_BALANCE_USD, startingBalance: STARTING_BALANCE_USD, positions: { BTCUSDT: 0, ETHUSDT: 0 }, entries: { BTCUSDT: 0, ETHUSDT: 0 }, trades: [], robot: { on: false, amount: 100, stopLoss: 2, takeProfit: 4, maxPositions: 2, assets: 'BOTH' }, robotLog: [] };
 
 async function requireAuth(request, env) {
   if (!env.OTP_PEPPER) return null;
@@ -187,9 +188,14 @@ async function requireAuth(request, env) {
 }
 
 const cleanText = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+// Username: 3-20 chars, letters/numbers/underscore. Empty = not set yet.
+const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
 function sanitizeProfile(body) {
   if (!body || typeof body !== 'object') return null;
+  const username = cleanText(body.username, 20);
+  if (username !== '' && !USERNAME_RE.test(username)) return null;
   return {
+    username,
     name: cleanText(body.name, 80),
     phone: cleanText(body.phone, 32),
     country: cleanText(body.country, 56),
@@ -243,7 +249,7 @@ function sanitizePortfolio(body) {
   const robotLog = Array.isArray(body.robotLog)
     ? body.robotLog.slice(0, 50).filter((x) => typeof x === 'string').map((x) => x.slice(0, 200))
     : [];
-  return { cash, positions, entries, trades, robot, robotLog };
+  return { cash, startingBalance: STARTING_BALANCE_USD, positions, entries, trades, robot, robotLog };
 }
 
 async function loadJson(env, key, fallback) {
@@ -274,7 +280,20 @@ async function handlePutProfile(request, env) {
   if (!email) return json(request, env, 401, { error: 'Session expired. Login again.' });
   let body; try { body = await request.json(); } catch { return json(request, env, 400, { error: 'Invalid JSON' }); }
   const profile = sanitizeProfile(body);
-  if (!profile) return json(request, env, 400, { error: 'Invalid profile.' });
+  if (!profile) return json(request, env, 400, { error: 'Invalid profile. Username must be 3-20 characters: letters, numbers or underscore.' });
+  // Username uniqueness via KV index username:<lowercase> -> email.
+  const current = await getProfile(env, email);
+  const newKey = profile.username ? `username:${profile.username.toLowerCase()}` : null;
+  if (newKey) {
+    const owner = await env.OTP_KV.get(newKey);
+    if (owner && owner !== email) return json(request, env, 409, { error: 'Username already taken. Choose another one.' });
+  }
+  const oldKey = current.username ? `username:${current.username.toLowerCase()}` : null;
+  if (oldKey && oldKey !== newKey) {
+    const owner = await env.OTP_KV.get(oldKey);
+    if (owner === email) await env.OTP_KV.delete(oldKey);
+  }
+  if (newKey) await env.OTP_KV.put(newKey, email);
   await env.OTP_KV.put(`profile:${email}`, JSON.stringify(profile));
   return json(request, env, 200, { ok: true, email, profile });
 }

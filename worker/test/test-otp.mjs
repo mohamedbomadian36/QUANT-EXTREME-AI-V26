@@ -120,6 +120,37 @@ r = await worker.fetch(authed('/auth/me'), env);
 me = await r.json();
 assert(me.portfolio.robot.assets === 'BTCUSDT' && me.portfolio.robotLog[0].includes('STARTED'), 'GET /auth/me restores robot settings + log after refresh');
 
-console.log('\nAll OTP + profile/portfolio + robot tests passed.');
+// Username setting + uniqueness + $10,000 starting balance
+assert(me.portfolio.startingBalance === 10000, 'portfolio reports $10,000 starting balance');
+r = await worker.fetch(authed('/profile', 'PUT', { username: 'Mohamed_36', name: 'Mohamed Test', phone: '+34 600 000 000', country: 'Spain' }), env);
+prof = await r.json();
+assert(r.status === 200 && prof.profile.username === 'Mohamed_36', 'PUT /profile saves username');
+assert(store.get('username:mohamed_36') === 'user@example.com', 'username index KV username:<lowercase> -> email');
+r = await worker.fetch(authed('/profile', 'PUT', { username: 'bad name!' }), env);
+assert(r.status === 400, 'invalid username rejected');
+r = await worker.fetch(authed('/profile', 'PUT', { username: 'ab' }), env);
+assert(r.status === 400, 'too-short username rejected');
+// Second user cannot take the same username (case-insensitive)
+await worker.fetch(req('/auth/request-otp', { email: 'other@example.com' }), env);
+const code2 = sentEmail.body.text.match(/\b(\d{6})\b/)[1];
+r = await worker.fetch(req('/auth/verify-otp', { email: 'other@example.com', code: code2 }), env);
+const data2 = await r.json();
+const authed2 = (path, method='GET', body) => new Request(`https://worker.test${path}`, {
+  method, headers: { 'Content-Type': 'application/json', Origin: 'https://mohamedbomadian36.github.io', Authorization: `Bearer ${data2.token}` },
+  body: body ? JSON.stringify(body) : undefined,
+});
+r = await worker.fetch(authed2('/auth/me'), env);
+const me2 = await r.json();
+assert(me2.portfolio.cash === 10000 && me2.portfolio.startingBalance === 10000 && me2.profile.username === '', 'new account starts with 10000 USD paper balance, no username yet');
+r = await worker.fetch(authed2('/profile', 'PUT', { username: 'mohamed_36' }), env);
+assert(r.status === 409, 'username taken by another email rejected (409)');
+// Renaming frees the old username
+r = await worker.fetch(authed('/profile', 'PUT', { username: 'quant_mohamed', name: 'Mohamed Test' }), env);
+assert(r.status === 200 && !store.has('username:mohamed_36') && store.get('username:quant_mohamed') === 'user@example.com', 'renaming username frees old index entry');
+r = await worker.fetch(authed('/auth/me'), env);
+me = await r.json();
+assert(me.profile.username === 'quant_mohamed', 'GET /auth/me returns username');
+
+console.log('\nAll OTP + profile/portfolio + robot + username tests passed.');
 
 

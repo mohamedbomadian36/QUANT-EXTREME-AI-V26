@@ -118,7 +118,7 @@ $('buy').onclick=()=>trade('BUY');$('sell').onclick=()=>trade('SELL');$('refresh
 
 // ---- Email OTP login + persistent session, profile & portfolio ----
 const auth={token:localStorage.getItem('quant_token')||'',email:localStorage.getItem('quant_email')||''};
-let profile={name:'',phone:'',country:''};
+let profile={username:'',name:'',phone:'',country:''};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function authMsg(t){$('authMsg').textContent=t}
 function dashMsg(t){const el=$('dashMsg');if(el)el.textContent=t}
@@ -134,7 +134,7 @@ function loadLocalCache(){
  if(!auth.email)return;
  try{
   const p=JSON.parse(localStorage.getItem(cacheKey('profile'))||'null');
-  if(p)profile={name:p.name||'',phone:p.phone||'',country:p.country||''};
+  if(p)profile={username:p.username||'',name:p.name||'',phone:p.phone||'',country:p.country||''};
   const pf=JSON.parse(localStorage.getItem(cacheKey('portfolio'))||'null');
   if(pf)applyPortfolio(pf);
  }catch(e){}
@@ -151,8 +151,8 @@ function applyPortfolio(pf){
 }
 function applyProfile(p){
  if(!p)return;
- profile={name:p.name||'',phone:p.phone||'',country:p.country||''};
- $('profileName').value=profile.name;$('profilePhone').value=profile.phone;$('profileCountry').value=profile.country;
+ profile={username:p.username||'',name:p.name||'',phone:p.phone||'',country:p.country||''};
+ $('profileUsername').value=profile.username;$('profileName').value=profile.name;$('profilePhone').value=profile.phone;$('profileCountry').value=profile.country;
 }
 function renderTrades(){
  $('trades').innerHTML=state.trades.length
@@ -164,6 +164,7 @@ function renderDashboard(){
  const loggedIn=Boolean(auth.token&&auth.email);
  $('dashboardPanel').hidden=!loggedIn;
  if(!loggedIn)return;
+ $('dashUsername').textContent=profile.username?'@'+profile.username:'Set your username below';
  $('dashEmail').textContent=auth.email;
  $('dashName').textContent=profile.name||'Add your personal info below';
  $('dashBalance').textContent=fmt(portfolioValue());
@@ -176,7 +177,7 @@ function renderDashboard(){
 function renderAuth(){
  const loggedIn=Boolean(auth.token&&auth.email);
  $('loginForm').hidden=loggedIn;$('loggedInBox').hidden=!loggedIn;
- $('loggedInEmail').textContent=auth.email;
+ $('loggedInUsername').textContent=profile.username?'@'+profile.username:'';$('loggedInEmail').textContent=auth.email;
  $('authState').textContent=loggedIn?'LOGGED IN':'LOGGED OUT';
  $('buy').disabled=!loggedIn;$('sell').disabled=!loggedIn;
  $('buy').title=loggedIn?'':'Login with email OTP first';$('sell').title=loggedIn?'':'Login with email OTP first';
@@ -199,10 +200,10 @@ async function saveProfile(){
  cacheLocal();renderDashboard();
  if(!auth.token)return;
  try{const d=await apiFetch('/profile',{method:'PUT',body:JSON.stringify(profile)});applyProfile(d.profile);cacheLocal();$('dashState').textContent='SAVED';dashMsg('Personal info saved.')}
- catch(e){$('dashState').textContent='LOCAL ONLY';dashMsg('Saved on this device; server save failed: '+e.message)}
+ catch(e){$('dashState').textContent='NOT SAVED';dashMsg(e.message)}
 }
 function clearSession(msg){
- auth.token='';auth.email='';profile={name:'',phone:'',country:''};
+ auth.token='';auth.email='';profile={username:'',name:'',phone:'',country:''};
  localStorage.removeItem('quant_token');localStorage.removeItem('quant_email');
  state.cash=10000;state.units={BTCUSDT:0,ETHUSDT:0};state.entries={BTCUSDT:0,ETHUSDT:0};state.trades=[];state.robot.on=false;state.robotLog=[];try{renderRobot()}catch(e){}
  applyProfile(profile);renderTrades();renderAuth();try{render()}catch(e){}
@@ -253,7 +254,8 @@ $('logout').onclick=()=>{
 };
 $('profileForm').onsubmit=async(ev)=>{
  ev.preventDefault();
- profile={name:$('profileName').value.trim(),phone:$('profilePhone').value.trim(),country:$('profileCountry').value.trim()};
+ profile={username:$('profileUsername').value.trim(),name:$('profileName').value.trim(),phone:$('profilePhone').value.trim(),country:$('profileCountry').value.trim()};
+ if(profile.username&&!/^[A-Za-z0-9_]{3,20}$/.test(profile.username)){dashMsg('Username must be 3-20 characters: letters, numbers or underscore.');return}
  $('saveProfile').disabled=true;dashMsg('Saving…');
  try{await saveProfile()}finally{$('saveProfile').disabled=false}
 };
