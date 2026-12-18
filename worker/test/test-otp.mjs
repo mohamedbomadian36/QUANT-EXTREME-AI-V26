@@ -66,4 +66,60 @@ for (let i = 0; i < 4; i++) await worker.fetch(req('/auth/request-otp', { email:
 r = await worker.fetch(req('/auth/request-otp', { email: 'user@example.com' }), env);
 assert(r.status === 429, 'rate limit after 5 requests/hour');
 
-console.log('\nAll OTP tests passed.');
+
+// ---- Authenticated profile + portfolio persistence ----
+const authed = (path, method='GET', body) => new Request(`https://worker.test${path}`, {
+  method,
+  headers: { 'Content-Type': 'application/json', Origin: 'https://mohamedbomadian36.github.io', Authorization: `Bearer ${data.token}` },
+  body: body ? JSON.stringify(body) : undefined,
+});
+
+// /auth/me restores session + defaults
+r = await worker.fetch(authed('/auth/me'), env);
+let me = await r.json();
+assert(r.status === 200 && me.email === 'user@example.com' && me.profile.name === '' && me.portfolio.cash === 10000, 'GET /auth/me returns email + default profile/portfolio');
+
+// Unauthenticated access rejected
+r = await worker.fetch(new Request('https://worker.test/profile', { headers: { Origin: 'https://mohamedbomadian36.github.io' } }), env);
+assert(r.status === 401, 'GET /profile without token rejected');
+r = await worker.fetch(new Request('https://worker.test/auth/me', { headers: { Authorization: 'Bearer bad.token' } }), env);
+assert(r.status === 401, 'GET /auth/me with bad token rejected');
+
+// Save + reload profile
+r = await worker.fetch(authed('/profile', 'PUT', { name: '  Mohamed Test ', phone: '+34 600 000 000', country: 'Spain', evil: 'x' }), env);
+let prof = await r.json();
+assert(r.status === 200 && prof.profile.name === 'Mohamed Test' && prof.profile.country === 'Spain' && !('evil' in prof.profile), 'PUT /profile saves sanitized profile');
+assert(store.has('profile:user@example.com'), 'profile stored in KV under profile:<email>');
+r = await worker.fetch(authed('/profile'), env);
+prof = await r.json();
+assert(prof.profile.phone === '+34 600 000 000', 'GET /profile reloads saved phone');
+
+// Save + reload portfolio (balance, positions, trades)
+const pf = { cash: 9850.5, positions: { BTCUSDT: 0.0015, ETHUSDT: 0.25 }, trades: [{ time: 'now', s: 'BTCUSDT', side: 'BUY', amount: 100, price: 67000 }] };
+r = await worker.fetch(authed('/portfolio', 'PUT', pf), env);
+let saved = await r.json();
+assert(r.status === 200 && saved.portfolio.cash === 9850.5 && saved.portfolio.trades.length === 1, 'PUT /portfolio saves cash/positions/trades');
+assert(store.has('portfolio:user@example.com'), 'portfolio stored in KV under portfolio:<email>');
+r = await worker.fetch(authed('/portfolio'), env);
+saved = await r.json();
+assert(saved.portfolio.positions.ETHUSDT === 0.25 && saved.portfolio.trades[0].side === 'BUY', 'GET /portfolio reloads positions + trades');
+
+// Invalid portfolio rejected, /auth/me reflects saved data (refresh restore)
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: -5 }), env);
+assert(r.status === 400, 'negative cash portfolio rejected');
+r = await worker.fetch(authed('/auth/me'), env);
+me = await r.json();
+assert(me.profile.name === 'Mohamed Test' && me.portfolio.cash === 9850.5, 'GET /auth/me restores saved profile + portfolio after refresh');
+
+
+// Robot settings + log persist in portfolio KV
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, positions: { BTCUSDT: 0.01, ETHUSDT: 0 }, entries: { BTCUSDT: 67000, ETHUSDT: 0 }, trades: [], robot: { on: true, amount: 150, stopLoss: 3, takeProfit: 6, maxPositions: 1, assets: 'BTCUSDT' }, robotLog: ['Robot STARTED (paper mode)'] }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.robot.on === true && saved.portfolio.robot.amount === 150 && saved.portfolio.entries.BTCUSDT === 67000, 'PUT /portfolio saves robot settings + entry price');
+r = await worker.fetch(authed('/auth/me'), env);
+me = await r.json();
+assert(me.portfolio.robot.assets === 'BTCUSDT' && me.portfolio.robotLog[0].includes('STARTED'), 'GET /auth/me restores robot settings + log after refresh');
+
+console.log('\nAll OTP + profile/portfolio + robot tests passed.');
+
+

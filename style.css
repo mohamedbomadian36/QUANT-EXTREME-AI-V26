@@ -8,3 +8,27 @@
 #authCode{min-width:130px;letter-spacing:3px}
 .authmsg{color:#9aabbd;font-size:12px;margin:12px 0 0;min-height:16px}
 button:disabled{opacity:.45;cursor:not-allowed}
+
+/* User dashboard */
+.dashpanel{margin-bottom:16px}
+.dashgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.dashbox{background:#111f2c;border:1px solid #26394a;border-radius:8px;padding:14px;min-width:0}
+.dashbox label{display:block;color:#8497aa;font-size:10px;letter-spacing:1.2px;margin-bottom:8px}
+.dashbox b{display:block;font-size:17px;overflow-wrap:anywhere}
+.dashbox small{display:block;color:#8193a7;font-size:11px;margin-top:6px;line-height:1.5}
+.profileform{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.profileform label{display:flex;flex-direction:column;gap:7px;color:#8799ac;font-size:10px;letter-spacing:.6px}
+.profileform input{background:#09111a;border:1px solid #2a3a4b;border-radius:5px;padding:10px;color:#e8eef7;min-width:180px}
+@media(max-width:850px){.dashgrid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:520px){.dashgrid{grid-template-columns:1fr}.profileform input{min-width:0;width:100%}.profileform label{flex:1 1 100%}}
+
+/* Trading robot */
+.robotpanel{margin-bottom:16px}
+.robotwarn{margin:0 0 16px}
+.robotform select{background:#09111a;border:1px solid #2a3a4b;border-radius:5px;padding:10px;color:#e8eef7;min-width:140px}
+#robotToggle{font-weight:700}
+#robotToggle.running{background:#422126;border-color:#79404a;color:#ffb5bd}
+.robotlogwrap{margin-top:16px}
+.robotlogwrap h3{font-size:12px;color:#9aabbd;margin:0 0 8px}
+.robotlog{list-style:none;margin:0;padding:0;max-height:180px;overflow:auto}
+.robotlog li{padding:8px 2px;border-bottom:1px solid #1d2a37;font-size:12px;color:#c6d3e2}

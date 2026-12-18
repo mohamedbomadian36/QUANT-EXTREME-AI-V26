@@ -20,7 +20,7 @@ function corsHeaders(request, env) {
   const allowed = ALLOWED_ORIGINS.has(origin) || extra.includes(origin);
   return {
     'Access-Control-Allow-Origin': allowed ? origin : 'https://mohamedbomadian36.github.io',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
@@ -173,6 +173,127 @@ async function verifyOtp(request, env) {
   return json(request, env, 200, { ok: true, token, email, expiresIn: SESSION_TTL_SECONDS });
 }
 
+// ---- Authenticated profile + paper portfolio (KV, per user) ----
+const DEFAULT_PROFILE = { name: '', phone: '', country: '' };
+const DEFAULT_PORTFOLIO = { cash: 10000, positions: { BTCUSDT: 0, ETHUSDT: 0 }, entries: { BTCUSDT: 0, ETHUSDT: 0 }, trades: [], robot: { on: false, amount: 100, stopLoss: 2, takeProfit: 4, maxPositions: 2, assets: 'BOTH' }, robotLog: [] };
+
+async function requireAuth(request, env) {
+  if (!env.OTP_PEPPER) return null;
+  const header = request.headers.get('Authorization') || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  if (!token) return null;
+  const session = await verifySessionToken(env, token);
+  return session ? session.sub : null;
+}
+
+const cleanText = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+function sanitizeProfile(body) {
+  if (!body || typeof body !== 'object') return null;
+  return {
+    name: cleanText(body.name, 80),
+    phone: cleanText(body.phone, 32),
+    country: cleanText(body.country, 56),
+  };
+}
+const cleanAmount = (v) => (Number.isFinite(+v) && +v >= 0 ? +v : null);
+function sanitizePortfolio(body) {
+  if (!body || typeof body !== 'object') return null;
+  const cash = cleanAmount(body.cash);
+  if (cash === null) return null;
+  const positions = { BTCUSDT: 0, ETHUSDT: 0 };
+  if (body.positions && typeof body.positions === 'object') {
+    for (const sym of Object.keys(positions)) {
+      const v = cleanAmount(body.positions[sym]);
+      if (v === null) return null;
+      positions[sym] = v;
+    }
+  }
+  const trades = [];
+  if (Array.isArray(body.trades)) {
+    for (const t of body.trades.slice(0, 100)) {
+      if (!t || typeof t !== 'object') continue;
+      const amount = cleanAmount(t.amount), price = cleanAmount(t.price);
+      if (amount === null || price === null) continue;
+      trades.push({
+        time: cleanText(t.time, 40),
+        s: t.s === 'ETHUSDT' ? 'ETHUSDT' : 'BTCUSDT',
+        side: t.side === 'SELL' ? 'SELL' : 'BUY',
+        amount, price,
+      });
+    }
+  }
+  const entries = { BTCUSDT: 0, ETHUSDT: 0 };
+  if (body.entries && typeof body.entries === 'object') {
+    for (const sym of Object.keys(entries)) {
+      const v = cleanAmount(body.entries[sym]);
+      if (v === null) return null;
+      entries[sym] = v;
+    }
+  }
+  const clamp = (v, lo, hi, dflt) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : dflt);
+  const rb = body.robot && typeof body.robot === 'object' ? body.robot : {};
+  const robot = {
+    on: rb.on === true,
+    amount: clamp(rb.amount, 10, 100000, 100),
+    stopLoss: clamp(rb.stopLoss, 0.1, 90, 2),
+    takeProfit: clamp(rb.takeProfit, 0.1, 500, 4),
+    maxPositions: Math.round(clamp(rb.maxPositions, 1, 2, 2)),
+    assets: ['BTCUSDT', 'ETHUSDT', 'BOTH'].includes(rb.assets) ? rb.assets : 'BOTH',
+  };
+  const robotLog = Array.isArray(body.robotLog)
+    ? body.robotLog.slice(0, 50).filter((x) => typeof x === 'string').map((x) => x.slice(0, 200))
+    : [];
+  return { cash, positions, entries, trades, robot, robotLog };
+}
+
+async function loadJson(env, key, fallback) {
+  try {
+    const raw = await env.OTP_KV.get(key);
+    return raw ? { ...fallback, ...JSON.parse(raw) } : { ...fallback };
+  } catch { return { ...fallback }; }
+}
+const getProfile = (env, email) => loadJson(env, `profile:${email}`, DEFAULT_PROFILE);
+const getPortfolio = async (env, email) => {
+  const p = await loadJson(env, `portfolio:${email}`, DEFAULT_PORTFOLIO);
+  return sanitizePortfolio(p) || { ...DEFAULT_PORTFOLIO };
+};
+
+async function handleMe(request, env) {
+  const email = await requireAuth(request, env);
+  if (!email) return json(request, env, 401, { error: 'Session expired. Login again.' });
+  const [profile, portfolio] = await Promise.all([getProfile(env, email), getPortfolio(env, email)]);
+  return json(request, env, 200, { ok: true, email, profile, portfolio });
+}
+async function handleGetProfile(request, env) {
+  const email = await requireAuth(request, env);
+  if (!email) return json(request, env, 401, { error: 'Session expired. Login again.' });
+  return json(request, env, 200, { ok: true, email, profile: await getProfile(env, email) });
+}
+async function handlePutProfile(request, env) {
+  const email = await requireAuth(request, env);
+  if (!email) return json(request, env, 401, { error: 'Session expired. Login again.' });
+  let body; try { body = await request.json(); } catch { return json(request, env, 400, { error: 'Invalid JSON' }); }
+  const profile = sanitizeProfile(body);
+  if (!profile) return json(request, env, 400, { error: 'Invalid profile.' });
+  await env.OTP_KV.put(`profile:${email}`, JSON.stringify(profile));
+  return json(request, env, 200, { ok: true, email, profile });
+}
+async function handleGetPortfolio(request, env) {
+  const email = await requireAuth(request, env);
+  if (!email) return json(request, env, 401, { error: 'Session expired. Login again.' });
+  return json(request, env, 200, { ok: true, email, portfolio: await getPortfolio(env, email) });
+}
+async function handlePutPortfolio(request, env) {
+  const email = await requireAuth(request, env);
+  if (!email) return json(request, env, 401, { error: 'Session expired. Login again.' });
+  let body; try { body = await request.json(); } catch { return json(request, env, 400, { error: 'Invalid JSON' }); }
+  const portfolio = sanitizePortfolio(body);
+  if (!portfolio) return json(request, env, 400, { error: 'Invalid portfolio.' });
+  await env.OTP_KV.put(`portfolio:${email}`, JSON.stringify(portfolio));
+  return json(request, env, 200, { ok: true, email, portfolio });
+}
+
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -182,6 +303,11 @@ export default {
     if (request.method === 'POST' && url.pathname === '/auth/request-otp') return requestOtp(request, env);
     if (request.method === 'POST' && url.pathname === '/auth/verify-otp') return verifyOtp(request, env);
     if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true });
+    if (request.method === 'GET' && url.pathname === '/auth/me') return handleMe(request, env);
+    if (request.method === 'GET' && url.pathname === '/profile') return handleGetProfile(request, env);
+    if (request.method === 'PUT' && url.pathname === '/profile') return handlePutProfile(request, env);
+    if (request.method === 'GET' && url.pathname === '/portfolio') return handleGetPortfolio(request, env);
+    if (request.method === 'PUT' && url.pathname === '/portfolio') return handlePutPortfolio(request, env);
     return json(request, env, 404, { error: 'Not found' });
   },
 };
