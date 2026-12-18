@@ -5,7 +5,27 @@
 <title>QUANT EXTREME AI</title><link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><div class="brand"><span class="mark">Q</span><div><b>QUANT EXTREME AI</b><small>QUANTITATIVE MARKET INTELLIGENCE</small></div></div><div class="topright"><span class="live-dot"></span><span id="connection">Connecting to market data…</span><button id="refresh">Refresh</button></div></header>
+<header>
+ <div class="header-left">
+  <button id="accountBtn" class="accountbtn" type="button" title="My account">
+   <span class="avatarwrap"><img id="topAvatar" class="avatarimg" alt="" hidden><span id="topAvatarFallback" class="avatarfallback">?</span></span>
+   <span class="accounttext"><b id="topAccountName">Login</b><small id="topAccountSub">Email OTP</small></span>
+  </button>
+  <div class="brand"><span class="mark">Q</span><div><b>QUANT EXTREME AI</b><small>QUANTITATIVE MARKET INTELLIGENCE</small></div></div>
+ </div>
+ <div class="topright"><span class="live-dot"></span><span id="connection">Connecting to market data…</span><button id="refresh">Refresh</button><button id="menuBtn" class="menubtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menuDrawer"><span></span><span></span><span></span></button></div>
+</header>
+<div id="menuOverlay" class="menuoverlay" hidden></div>
+<nav id="menuDrawer" class="menudrawer" aria-label="Services menu" aria-hidden="true">
+ <div class="menuhead"><div><b>Services</b><small>QUANT EXTREME AI</small></div><button id="menuClose" type="button" aria-label="Close menu">✕</button></div>
+ <a class="menulink" href="#dashboardPanel">▦ Dashboard</a>
+ <a class="menulink" href="#marketSection">◈ Market</a>
+ <a class="menulink" href="#paperPanel">⇄ Paper Trading</a>
+ <a class="menulink" href="#robotPanel">⬢ Robot · الروبوت</a>
+ <a class="menulink" href="#profileForm">⚙ Profile / Settings</a>
+ <a class="menulink" href="#authPanel" id="menuAuthLink">→ Login</a>
+ <p class="menunote">PAPER MODE ONLY · virtual money, no real trading.</p>
+</nav>
 <main>
 <section class="hero"><div><p class="eyebrow">MARKET OVERVIEW / SPOT</p><h1>Market intelligence terminal</h1><p class="sub">BTC and ETH analytics · signals · simulated execution</p></div><div class="stamp">PAPER MODE <b>●</b></div></section>
 <section class="panel authpanel" id="authPanel">
@@ -29,6 +49,14 @@
   <div class="dashbox"><label>ACCOUNT BALANCE</label><b id="dashBalance">$10,000.00</b><small>Cash <span id="dashCash">$10,000.00</span> · starting balance $10,000 · paper only</small></div>
   <div class="dashbox"><label>OPEN POSITIONS</label><b id="dashPositions">0</b><small id="dashHoldings">No holdings yet</small></div>
   <div class="dashbox"><label>TRADES</label><b id="dashTrades">0</b><small>Saved trade history below</small></div>
+ </div>
+ <div class="avatarditor">
+  <span class="avatarwrap big"><img id="dashAvatar" class="avatarimg" alt="Profile picture" hidden><span id="dashAvatarFallback" class="avatarfallback">?</span></span>
+  <div class="avataractions">
+   <label class="uploadbtn">Add / change profile picture<input id="profileAvatar" type="file" accept="image/*" hidden></label>
+   <button id="removeAvatar" type="button" hidden>Remove photo</button>
+   <small>Square image, resized automatically. Saved to your account.</small>
+  </div>
  </div>
  <form id="profileForm" class="profileform">
   <label>Username<input id="profileUsername" type="text" autocomplete="username" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" placeholder="e.g. mohamed_36" title="3-20 characters: letters, numbers or underscore"></label>
@@ -54,7 +82,7 @@
  <p class="authmsg" id="robotMsg" role="status"></p>
  <div class="robotlogwrap"><h3>Robot log</h3><ul id="robotLog" class="robotlog"><li class="muted">Robot has not acted yet.</li></ul></div>
 </section>
-<section class="cards">
+<section class="cards" id="marketSection">
  <article class="metric"><label>BITCOIN / USDT</label><strong id="btcPrice">—</strong><span id="btcChange">Waiting for data</span></article>
  <article class="metric"><label>ETHEREUM / USDT</label><strong id="ethPrice">—</strong><span id="ethChange">Waiting for data</span></article>
  <article class="metric"><label>PORTFOLIO VALUE</label><strong id="portfolio">$10,000.00</strong><span class="muted">Virtual starting balance</span></article>
@@ -65,7 +93,7 @@
  <article class="panel"><div class="panelhead"><div><h2>AI signal engine</h2><p>Rule-based indicator assessment</p></div><span class="pill neutral">BETA</span></div><div class="signalbox"><div class="signalbig" id="signal">—</div><p id="signalText">Waiting for candles…</p></div><div class="indicators"><div><span>RSI (14)</span><b id="rsi">—</b></div><div><span>EMA 20 / 50</span><b id="ema">—</b></div><div><span>MACD</span><b id="macd">—</b></div></div><p class="disclaimer">Signals are experimental indicators, not predictions or financial advice.</p></article>
 </section>
 <section class="layout lower">
- <article class="panel"><div class="panelhead"><div><h2>Paper trading</h2><p>Simulated orders only — no real funds or exchange keys</p></div></div><div class="tradeform"><label>Asset<select id="asset"><option>BTCUSDT</option><option>ETHUSDT</option></select></label><label>Amount (USDT)<input id="amount" type="number" min="10" value="100"></label><button class="buy" id="buy">Simulate BUY</button><button class="sell" id="sell">Simulate SELL</button></div><div class="tablewrap"><table><thead><tr><th>TIME</th><th>ASSET</th><th>SIDE</th><th>USDT</th><th>PRICE</th></tr></thead><tbody id="trades"><tr><td colspan="5" class="empty">No simulated trades yet.</td></tr></tbody></table></div></article>
+ <article class="panel" id="paperPanel"><div class="panelhead"><div><h2>Paper trading</h2><p>Simulated orders only — no real funds or exchange keys</p></div></div><div class="tradeform"><label>Asset<select id="asset"><option>BTCUSDT</option><option>ETHUSDT</option></select></label><label>Amount (USDT)<input id="amount" type="number" min="10" value="100"></label><button class="buy" id="buy">Simulate BUY</button><button class="sell" id="sell">Simulate SELL</button></div><div class="tablewrap"><table><thead><tr><th>TIME</th><th>ASSET</th><th>SIDE</th><th>USDT</th><th>PRICE</th></tr></thead><tbody id="trades"><tr><td colspan="5" class="empty">No simulated trades yet.</td></tr></tbody></table></div></article>
  <article class="panel"><div class="panelhead"><div><h2>Market watch</h2><p>Live ticker snapshot</p></div></div><div id="watchlist" class="watchlist"><p class="muted">Loading market data…</p></div><div class="notice"><b>Safety lock enabled</b><p>Real-money execution is intentionally disabled in this starter build. It requires independent testing, risk limits and secure exchange integration.</p></div></article>
 </section>
 <footer>QUANT EXTREME AI · LOCAL WEB TERMINAL · DATA: BINANCE PUBLIC API · PAPER MODE ONLY</footer>

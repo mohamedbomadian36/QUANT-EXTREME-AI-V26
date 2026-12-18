@@ -151,6 +151,25 @@ r = await worker.fetch(authed('/auth/me'), env);
 me = await r.json();
 assert(me.profile.username === 'quant_mohamed', 'GET /auth/me returns username');
 
-console.log('\nAll OTP + profile/portfolio + robot + username tests passed.');
+// Avatar profile picture: valid data URL saved, invalid/oversized rejected, removal works
+const avatar = 'data:image/jpeg;base64,' + Buffer.from('fake-jpeg-bytes').toString('base64');
+r = await worker.fetch(authed('/profile', 'PUT', { username: 'quant_mohamed', name: 'Mohamed Test', avatar }), env);
+prof = await r.json();
+assert(r.status === 200 && prof.profile.avatar === avatar, 'PUT /profile saves avatar data URL');
+assert(JSON.parse(store.get('profile:user@example.com')).avatar === avatar, 'avatar stored in KV profile:<email>');
+r = await worker.fetch(authed('/auth/me'), env);
+me = await r.json();
+assert(me.profile.avatar === avatar, 'GET /auth/me returns avatar after refresh');
+r = await worker.fetch(authed('/profile', 'PUT', { username: 'quant_mohamed', avatar: 'https://evil.example/x.jpg' }), env);
+assert(r.status === 400, 'non-data-URL avatar rejected');
+r = await worker.fetch(authed('/profile', 'PUT', { username: 'quant_mohamed', avatar: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' }), env);
+assert(r.status === 400, 'svg avatar rejected');
+r = await worker.fetch(authed('/profile', 'PUT', { username: 'quant_mohamed', avatar: 'data:image/jpeg;base64,' + 'A'.repeat(150000) }), env);
+assert(r.status === 400, 'oversized avatar rejected');
+r = await worker.fetch(authed('/profile', 'PUT', { username: 'quant_mohamed', name: 'Mohamed Test', avatar: '' }), env);
+prof = await r.json();
+assert(r.status === 200 && prof.profile.avatar === '', 'avatar removal (empty) saved');
+
+console.log('\nAll OTP + profile/portfolio + robot + username + avatar tests passed.');
 
 

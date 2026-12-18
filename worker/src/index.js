@@ -174,7 +174,7 @@ async function verifyOtp(request, env) {
 }
 
 // ---- Authenticated profile + paper portfolio (KV, per user) ----
-const DEFAULT_PROFILE = { username: '', name: '', phone: '', country: '' };
+const DEFAULT_PROFILE = { username: '', name: '', phone: '', country: '', avatar: '' };
 const STARTING_BALANCE_USD = 10000; // every new account starts with $10,000 paper balance
 const DEFAULT_PORTFOLIO = { cash: STARTING_BALANCE_USD, startingBalance: STARTING_BALANCE_USD, positions: { BTCUSDT: 0, ETHUSDT: 0 }, entries: { BTCUSDT: 0, ETHUSDT: 0 }, trades: [], robot: { on: false, amount: 100, stopLoss: 2, takeProfit: 4, maxPositions: 2, assets: 'BOTH' }, robotLog: [] };
 
@@ -190,15 +190,21 @@ async function requireAuth(request, env) {
 const cleanText = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 // Username: 3-20 chars, letters/numbers/underscore. Empty = not set yet.
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
+// Avatar: small data-URL image (frontend resizes to 256px JPEG), capped ~100KB.
+const MAX_AVATAR_CHARS = 140000; // base64 data URL length (~100KB binary)
+const AVATAR_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 function sanitizeProfile(body) {
   if (!body || typeof body !== 'object') return null;
   const username = cleanText(body.username, 20);
   if (username !== '' && !USERNAME_RE.test(username)) return null;
+  const avatar = typeof body.avatar === 'string' ? body.avatar.trim() : '';
+  if (avatar !== '' && (avatar.length > MAX_AVATAR_CHARS || !AVATAR_RE.test(avatar))) return null;
   return {
     username,
     name: cleanText(body.name, 80),
     phone: cleanText(body.phone, 32),
     country: cleanText(body.country, 56),
+    avatar,
   };
 }
 const cleanAmount = (v) => (Number.isFinite(+v) && +v >= 0 ? +v : null);
@@ -280,7 +286,7 @@ async function handlePutProfile(request, env) {
   if (!email) return json(request, env, 401, { error: 'Session expired. Login again.' });
   let body; try { body = await request.json(); } catch { return json(request, env, 400, { error: 'Invalid JSON' }); }
   const profile = sanitizeProfile(body);
-  if (!profile) return json(request, env, 400, { error: 'Invalid profile. Username must be 3-20 characters: letters, numbers or underscore.' });
+  if (!profile) return json(request, env, 400, { error: 'Invalid profile. Username must be 3-20 characters (letters, numbers or underscore) and avatar must be a small image.' });
   // Username uniqueness via KV index username:<lowercase> -> email.
   const current = await getProfile(env, email);
   const newKey = profile.username ? `username:${profile.username.toLowerCase()}` : null;

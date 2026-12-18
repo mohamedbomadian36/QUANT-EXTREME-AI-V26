@@ -118,7 +118,7 @@ $('buy').onclick=()=>trade('BUY');$('sell').onclick=()=>trade('SELL');$('refresh
 
 // ---- Email OTP login + persistent session, profile & portfolio ----
 const auth={token:localStorage.getItem('quant_token')||'',email:localStorage.getItem('quant_email')||''};
-let profile={username:'',name:'',phone:'',country:''};
+let profile={username:'',name:'',phone:'',country:'',avatar:''};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function authMsg(t){$('authMsg').textContent=t}
 function dashMsg(t){const el=$('dashMsg');if(el)el.textContent=t}
@@ -134,7 +134,7 @@ function loadLocalCache(){
  if(!auth.email)return;
  try{
   const p=JSON.parse(localStorage.getItem(cacheKey('profile'))||'null');
-  if(p)profile={username:p.username||'',name:p.name||'',phone:p.phone||'',country:p.country||''};
+  if(p)profile={username:p.username||'',name:p.name||'',phone:p.phone||'',country:p.country||'',avatar:p.avatar||''};
   const pf=JSON.parse(localStorage.getItem(cacheKey('portfolio'))||'null');
   if(pf)applyPortfolio(pf);
  }catch(e){}
@@ -151,8 +151,9 @@ function applyPortfolio(pf){
 }
 function applyProfile(p){
  if(!p)return;
- profile={username:p.username||'',name:p.name||'',phone:p.phone||'',country:p.country||''};
+ profile={username:p.username||'',name:p.name||'',phone:p.phone||'',country:p.country||'',avatar:p.avatar||''};
  $('profileUsername').value=profile.username;$('profileName').value=profile.name;$('profilePhone').value=profile.phone;$('profileCountry').value=profile.country;
+ renderAccount();
 }
 function renderTrades(){
  $('trades').innerHTML=state.trades.length
@@ -174,6 +175,89 @@ function renderDashboard(){
  $('dashHoldings').textContent=held.length?held.map(([s,v])=>`${s.replace('USDT','')}: ${v.toFixed(6)}`).join(' · '):'No holdings yet';
  $('dashTrades').textContent=state.trades.length;
 }
+
+// ---- Header account (top-left), hamburger services menu (top-right), avatar ----
+function avatarInitial(){
+ const src=profile.username||profile.name||auth.email||'?';
+ return src.replace(/^@/,'').charAt(0).toUpperCase()||'?';
+}
+function setAvatar(imgId,fallbackId){
+ const img=$(imgId),fb=$(fallbackId);if(!img||!fb)return;
+ if(profile.avatar){img.src=profile.avatar;img.hidden=false;fb.hidden=true}
+ else{img.removeAttribute('src');img.hidden=true;fb.hidden=false;fb.textContent=avatarInitial()}
+}
+function renderAccount(){
+ const loggedIn=Boolean(auth.token&&auth.email);
+ $('topAccountName').textContent=loggedIn?(profile.username?'@'+profile.username:(profile.name||auth.email)):'Login';
+ $('topAccountSub').textContent=loggedIn?auth.email:'Email OTP';
+ $('accountBtn').title=loggedIn?'My dashboard / profile':'Login with email OTP';
+ setAvatar('topAvatar','topAvatarFallback');
+ setAvatar('dashAvatar','dashAvatarFallback');
+ const rm=$('removeAvatar');if(rm)rm.hidden=!profile.avatar;
+ const link=$('menuAuthLink');if(link)link.textContent=loggedIn?'→ Logout':'→ Login';
+}
+function openMenu(open){
+ $('menuDrawer').classList.toggle('open',open);
+ $('menuDrawer').setAttribute('aria-hidden',String(!open));
+ $('menuBtn').setAttribute('aria-expanded',String(open));
+ $('menuOverlay').hidden=!open;
+ document.body.style.overflow=open?'hidden':'';
+}
+function scrollToId(id){
+ const el=$(id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});
+}
+$('menuBtn').onclick=()=>openMenu(true);
+$('menuClose').onclick=()=>openMenu(false);
+$('menuOverlay').onclick=()=>openMenu(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')openMenu(false)});
+document.querySelectorAll('.menulink').forEach(a=>{
+ a.addEventListener('click',ev=>{
+  openMenu(false);
+  if(a.id==='menuAuthLink'&&auth.token){ev.preventDefault();$('logout').click();scrollToId('authPanel')}
+  else if(!auth.token&&(a.getAttribute('href')==='#dashboardPanel'||a.getAttribute('href')==='#profileForm')){ev.preventDefault();scrollToId('authPanel');authMsg('Login first to open your dashboard and profile.')}
+ });
+});
+$('accountBtn').onclick=()=>{
+ if(auth.token&&auth.email)scrollToId('dashboardPanel');
+ else{scrollToId('authPanel');setTimeout(()=>$('authEmail').focus(),350)}
+};
+// Profile picture: resize/compress client-side to a small square JPEG data URL.
+async function fileToAvatarDataUrl(file){
+ const url=URL.createObjectURL(file);
+ try{
+  const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+  for(const [size,quality] of [[256,.82],[256,.65],[192,.65],[160,.6],[128,.55]]){
+   const c=document.createElement('canvas');c.width=size;c.height=size;
+   const ctx=c.getContext('2d');
+   const side=Math.min(img.naturalWidth,img.naturalHeight);
+   const sx=(img.naturalWidth-side)/2,sy=(img.naturalHeight-side)/2;
+   ctx.drawImage(img,sx,sy,side,side,0,0,size,size);
+   const data=c.toDataURL('image/jpeg',quality);
+   if(data.length<=135000)return data;
+  }
+  throw Error('Image is too large even after resizing. Try a smaller photo.');
+ }finally{URL.revokeObjectURL(url)}
+}
+$('profileAvatar').addEventListener('change',async ev=>{
+ const file=ev.target.files&&ev.target.files[0];
+ ev.target.value='';
+ if(!file)return;
+ if(!auth.token){dashMsg('Login first, then add your profile picture.');return}
+ if(!file.type.startsWith('image/')){dashMsg('Choose an image file.');return}
+ if(file.size>12*1024*1024){dashMsg('Image too large (max 12 MB).');return}
+ dashMsg('Resizing and saving your picture…');
+ try{
+  profile.avatar=await fileToAvatarDataUrl(file);
+  renderAccount();cacheLocal();
+  await saveProfile();
+  dashMsg('Profile picture saved to your account.');
+ }catch(e){dashMsg(e.message||'Could not use that image.')}
+});
+$('removeAvatar').onclick=async()=>{
+ profile.avatar='';renderAccount();cacheLocal();
+ await saveProfile();dashMsg('Profile picture removed.');
+};
+
 function renderAuth(){
  const loggedIn=Boolean(auth.token&&auth.email);
  $('loginForm').hidden=loggedIn;$('loggedInBox').hidden=!loggedIn;
@@ -181,7 +265,7 @@ function renderAuth(){
  $('authState').textContent=loggedIn?'LOGGED IN':'LOGGED OUT';
  $('buy').disabled=!loggedIn;$('sell').disabled=!loggedIn;
  $('buy').title=loggedIn?'':'Login with email OTP first';$('sell').title=loggedIn?'':'Login with email OTP first';
- renderDashboard();
+ renderDashboard();renderAccount();
 }
 async function apiFetch(path,opts={}){
  const r=await fetch(AUTH_API_BASE+path,{...opts,headers:{'Content-Type':'application/json',...(auth.token?{Authorization:'Bearer '+auth.token}:{}),...(opts.headers||{})}});
@@ -203,7 +287,7 @@ async function saveProfile(){
  catch(e){$('dashState').textContent='NOT SAVED';dashMsg(e.message)}
 }
 function clearSession(msg){
- auth.token='';auth.email='';profile={username:'',name:'',phone:'',country:''};
+ auth.token='';auth.email='';profile={username:'',name:'',phone:'',country:'',avatar:''};
  localStorage.removeItem('quant_token');localStorage.removeItem('quant_email');
  state.cash=10000;state.units={BTCUSDT:0,ETHUSDT:0};state.entries={BTCUSDT:0,ETHUSDT:0};state.trades=[];state.robot.on=false;state.robotLog=[];try{renderRobot()}catch(e){}
  applyProfile(profile);renderTrades();renderAuth();try{render()}catch(e){}
@@ -254,7 +338,7 @@ $('logout').onclick=()=>{
 };
 $('profileForm').onsubmit=async(ev)=>{
  ev.preventDefault();
- profile={username:$('profileUsername').value.trim(),name:$('profileName').value.trim(),phone:$('profilePhone').value.trim(),country:$('profileCountry').value.trim()};
+ profile={...profile,username:$('profileUsername').value.trim(),name:$('profileName').value.trim(),phone:$('profilePhone').value.trim(),country:$('profileCountry').value.trim()};
  if(profile.username&&!/^[A-Za-z0-9_]{3,20}$/.test(profile.username)){dashMsg('Username must be 3-20 characters: letters, numbers or underscore.');return}
  $('saveProfile').disabled=true;dashMsg('Saving…');
  try{await saveProfile()}finally{$('saveProfile').disabled=false}
