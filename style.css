@@ -404,9 +404,6 @@ html[data-theme="light"]{
 }
 html[data-theme="light"] header{background:rgba(244,248,252,.85)}
 html[data-theme="light"] body{background-color:var(--bg)}
-html[dir="rtl"] .menudrawer{right:auto;left:0;transform:translateX(-105%)}
-html[dir="rtl"] .menudrawer.open{transform:none}
-html[dir="rtl"] .accountbtn{text-align:right}
 
 /* ---------- 14. V29: AI analysis, Fear & Greed, news, copy trading, PWA ---------- */
 .v29layout{grid-template-columns:1.4fr 1fr}
@@ -527,7 +524,6 @@ html[data-theme="light"] #sidebar{background:rgba(255,255,255,.92)}
   transition:background .2s,color .2s,border-color .2s,transform .2s;
 }
 .sidenavbtn:hover{background:var(--surface);color:var(--text);transform:translateX(2px)}
-[dir="rtl"] .sidenavbtn:hover{transform:translateX(-2px)}
 .sidenavbtn.active{background:var(--accent-dim);border-color:rgba(167,243,107,.45);color:var(--text)}
 .sidenavbtn .navicon{width:20px;text-align:center;flex:none;font-size:15px}
 .sidefoot{margin-top:auto;display:flex;flex-direction:column;gap:7px;align-items:flex-start;padding-top:14px;border-top:1px solid var(--border)}
@@ -580,7 +576,6 @@ footer{padding:18px 4px 26px;color:var(--muted);font-size:10.5px;letter-spacing:
 }
 @media(max-width:860px){
   #sidebar{transform:translateX(-105%);box-shadow:var(--shadow)}
-  [dir="rtl"] #sidebar{transform:translateX(105%)}
   #sidebar.open{transform:none}
   .maincol{margin-inline-start:0}
   #menuBtn{display:flex}
@@ -911,16 +906,6 @@ body.a11y-no-bottomnav .bottomnav{display:none!important}
 .voicechip93,.tgchip93{margin:2px}
 
 /* V94 RTL improvements */
-[dir="rtl"] body{text-align:right}
-[dir="rtl"] .panelhead,[dir="rtl"] .profileform,[dir="rtl"] .topright{direction:rtl}
-[dir="rtl"] table th,[dir="rtl"] table td{text-align:right}
-[dir="rtl"] input,[dir="rtl"] select,[dir="rtl"] textarea{text-align:right}
-[dir="rtl"] .pill,[dir="rtl"] .wspill,[dir="rtl"] .topbalance b,[dir="rtl"] .metric strong{direction:ltr;unicode-bidi:isolate}
-[dir="rtl"] .dashbox label,[dir="rtl"] .metric label{letter-spacing:0}
-[dir="rtl"] .logrow{flex-direction:row-reverse}
-[dir="rtl"] .bottomnav{direction:rtl}
-[dir="rtl"] .sidenavbtn{text-align:right}
-[dir="rtl"] .hero .stamp{margin-inline-start:auto}
 .checklabel{display:flex;align-items:center;gap:.45rem}
 
 /* V95 landing hero + changelog + audit */
@@ -994,8 +979,6 @@ body[data-sidebar96="hidden"] .maincol{margin-inline-start:0}
 body[data-sidebar96="hidden"] #menuBtn{display:flex}
 body[data-sidebar96="hidden"] #sidebar{transform:translateX(-105%);transition:transform .25s ease}
 body[data-sidebar96="hidden"] #sidebar.open{transform:none}
-[dir="rtl"] body[data-sidebar96="hidden"] #sidebar{transform:translateX(105%)}
-[dir="rtl"] body[data-sidebar96="hidden"] #sidebar.open{transform:none}
 body[data-layout96="minimal"] .topclock{display:none}
 @media(max-width:640px){.copilotfab96{bottom:76px;inset-inline-end:14px}.copilotpanel96{bottom:142px;inset-inline-end:12px}}
 
@@ -1185,3 +1168,45 @@ body.embed98 .consentbanner98{display:none!important}
 .qentwrap111{display:grid;grid-template-columns:180px 1fr;gap:16px;align-items:start}
 .qsvg111{width:180px;height:180px;color:#00c2ff}
 @media(max-width:640px){.qentwrap111{grid-template-columns:1fr}.qrow111{grid-template-columns:52px 1fr 110px}}
+
+/* ===== V112 mobile 100% + dashboard guest + cookie banner ===== */
+html,body{overflow-x:hidden;max-width:100vw}
+img,canvas,svg,video{max-width:100%}
+.dashguest{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px;margin-bottom:14px;border:1px dashed var(--border,#2a3a4d);border-radius:14px}
+.dashguest span{flex:1 1 220px;color:var(--muted,#8fa3b8)}
+.dashguest button{min-height:44px;padding:10px 16px;border-radius:12px;cursor:pointer}
+.consentbanner98{z-index:3000!important;pointer-events:auto}
+.consentbanner98 button{min-height:48px;padding:12px 18px;cursor:pointer;touch-action:manipulation}
+.tablewrap,div:has(>table){overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+@media(max-width:860px){
+ body{padding-bottom:76px}
+ #sidebar{width:min(86vw,320px);max-width:86vw}
+ .maincol{margin-inline-start:0!important;width:100%}
+ #topbar{flex-wrap:wrap;gap:8px;padding:8px 10px;height:auto}
+ .topclock,#connection{display:none!important}
+ .topright{flex-wrap:wrap;gap:6px}
+ .topright button{min-height:44px;min-width:44px}
+ #main{padding:10px}
+ .panel{padding:14px}
+ .hero h1{font-size:clamp(24px,7vw,36px)}
+ .cards,.dashgrid,.statsgrid{grid-template-columns:1fr 1fr!important}
+ .layout,.tradegrid,.v29layout,.v30layout,.livelayout,.depthgrid,.multigrid,.nftlabgrid92,.qexhero{grid-template-columns:1fr!important}
+ [class*="grid"]:not(.bottomnav):not(.treasuregrid91):not(.nftgrid):not(.cards):not(.dashgrid):not(.statsgrid){grid-template-columns:1fr!important}
+ .nftgrid{grid-template-columns:repeat(2,1fr)!important}
+ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+ input,select,textarea{font-size:16px!important;max-width:100%}
+ button{min-height:44px}
+ .formrow,.profileform,.tradeform,.robotform{display:flex;flex-wrap:wrap;gap:10px}
+ .formrow>*,.profileform>*,.tradeform>*,.robotform>*{flex:1 1 100%;min-width:0!important}
+ .landingCtas{display:flex;flex-wrap:wrap;gap:10px}.landingCta{flex:1 1 100%}
+ .watchlist{grid-template-columns:1fr!important}
+ .consentbanner98{left:10px;right:10px;bottom:84px;max-width:none}
+ .copilotfab96{bottom:150px}
+}
+@media(max-width:480px){
+ .cards,.dashgrid,.statsgrid{grid-template-columns:1fr!important}
+ .metric strong{font-size:22px}
+ .viewtitle{font-size:18px}
+ .topbalance b{font-size:15px}
+ .accounttext small{display:none}
+}

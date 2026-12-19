@@ -1,4 +1,4 @@
-// QUANT EXTREME AI V111 — quantum-lab state on V110 AI agents — email OTP auth, profile/portfolio, robot trade email alerts (Cloudflare Workers, free tier)
+// QUANT EXTREME AI V112 — quantum-lab state on V110 AI agents — email OTP auth, profile/portfolio, robot trade email alerts (Cloudflare Workers, free tier)
 // Secrets (never in code): RESEND_API_KEY, OTP_PEPPER, CMC_API_KEY  -> wrangler secret put
 // Vars: RESEND_FROM_EMAIL, ALLOWED_ORIGIN (optional override)
 // KV binding: OTP_KV
@@ -101,7 +101,7 @@ async function sendResendEmail(env, email, subject, text, html) {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: `QUANT EXTREME AI V111 <${from}>`, to: [email], subject, text, html }),
+    body: JSON.stringify({ from: `QUANT EXTREME AI V112 <${from}>`, to: [email], subject, text, html }),
   });
   return res.ok;
 }
@@ -1262,8 +1262,8 @@ function sanitizePortfolio(body) {
   }).filter(Boolean);
   const v94 = {
     seed: Math.round(clamp(n94c.seed, 1, 999999, 94)),
-    lang: ['en', 'ar', 'fr', 'es', 'de'].includes(n94c.lang) ? n94c.lang : 'en',
-    rtlMode: ['auto', 'on', 'off'].includes(n94c.rtlMode) ? n94c.rtlMode : 'auto',
+    lang: ['en', 'fr', 'es', 'de'].includes(n94c.lang) ? n94c.lang : 'en',
+    rtlMode: 'off',
     currency: ['USD', 'EUR', 'MAD'].includes(n94c.currency) ? n94c.currency : 'USD',
     rates: { EUR: Math.round(clamp(rates94.EUR, 0.1, 5, 0.92) * 10000) / 10000, MAD: Math.round(clamp(rates94.MAD, 1, 50, 9.9) * 10000) / 10000 },
     timezone: zones94.includes(n94c.timezone) ? n94c.timezone : 'auto',
@@ -2152,7 +2152,7 @@ async function handleTradeAlert(request, env) {
   ].filter(Boolean);
   const sent = await sendResendEmail(
     env, email,
-    `🤖 Robot ${side} ${symbol} — QUANT EXTREME AI V111 (paper)`,
+    `🤖 Robot ${side} ${symbol} — QUANT EXTREME AI V112 (paper)`,
     lines.join('\n'),
     '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>',
   );
@@ -2180,7 +2180,7 @@ async function handlePriceAlert(request, env) {
   const lines = [
     `Price alert triggered: ${symbol} is ${condition} your target.`,
     `Target: $${target} · Current price: $${current}`,
-    'QUANT EXTREME AI V111 · PAPER MODE · not financial advice.',
+    'QUANT EXTREME AI V112 · PAPER MODE · not financial advice.',
   ];
   const sent = await sendResendEmail(env, email,
     `🔔 Price alert ${symbol} ${condition} $${target} — QUANT EXTREME AI V97`,
@@ -2440,7 +2440,7 @@ export default {
     }
     if (request.method === 'POST' && url.pathname === '/auth/request-otp') return requestOtp(request, env);
     if (request.method === 'POST' && url.pathname === '/auth/verify-otp') return verifyOtp(request, env);
-    if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true, version: 'V111' });
+    if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true, version: 'V112' });
     if (request.method === 'GET' && url.pathname === '/auth/me') return handleMe(request, env);
     if (request.method === 'GET' && url.pathname === '/profile') return handleGetProfile(request, env);
     if (request.method === 'PUT' && url.pathname === '/profile') return handlePutProfile(request, env);
