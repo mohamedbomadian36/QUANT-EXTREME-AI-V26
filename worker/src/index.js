@@ -1,4 +1,4 @@
-// QUANT EXTREME AI V32 — email OTP auth, profile/portfolio, robot trade email alerts (Cloudflare Workers, free tier)
+// QUANT EXTREME AI V33 — email OTP auth, profile/portfolio, robot trade email alerts (Cloudflare Workers, free tier)
 // Secrets (never in code): RESEND_API_KEY, OTP_PEPPER, CMC_API_KEY  -> wrangler secret put
 // Vars: RESEND_FROM_EMAIL, ALLOWED_ORIGIN (optional override)
 // KV binding: OTP_KV
@@ -101,7 +101,7 @@ async function sendResendEmail(env, email, subject, text, html) {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: `QUANT EXTREME AI V32 <${from}>`, to: [email], subject, text, html }),
+    body: JSON.stringify({ from: `QUANT EXTREME AI V33 <${from}>`, to: [email], subject, text, html }),
   });
   return res.ok;
 }
@@ -419,7 +419,7 @@ async function handleTradeAlert(request, env) {
   ].filter(Boolean);
   const sent = await sendResendEmail(
     env, email,
-    `🤖 Robot ${side} ${symbol} — QUANT EXTREME AI V32 (paper)`,
+    `🤖 Robot ${side} ${symbol} — QUANT EXTREME AI V33 (paper)`,
     lines.join('\n'),
     '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>',
   );
@@ -447,10 +447,10 @@ async function handlePriceAlert(request, env) {
   const lines = [
     `Price alert triggered: ${symbol} is ${condition} your target.`,
     `Target: $${target} · Current price: $${current}`,
-    'QUANT EXTREME AI V32 · PAPER MODE · not financial advice.',
+    'QUANT EXTREME AI V33 · PAPER MODE · not financial advice.',
   ];
   const sent = await sendResendEmail(env, email,
-    `🔔 Price alert ${symbol} ${condition} $${target} — QUANT EXTREME AI V32`,
+    `🔔 Price alert ${symbol} ${condition} $${target} — QUANT EXTREME AI V33`,
     lines.join('\n'), '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>');
   if (!sent) return json(request, env, 502, { error: 'Could not send the alert email.' });
   return json(request, env, 200, { ok: true, message: 'Price alert email sent.' });
@@ -533,7 +533,7 @@ async function handleNews(request, env) {
   } catch { /* fall through to live fetch */ }
   for (const src of NEWS_SOURCES) {
     try {
-      const res = await fetch(src.url, { headers: { 'User-Agent': 'QUANT-EXTREME-AI-V32 news reader' } });
+      const res = await fetch(src.url, { headers: { 'User-Agent': 'QUANT-EXTREME-AI-V33 news reader' } });
       if (!res.ok) continue;
       const items = parseRss(await res.text(), src.name);
       if (!items.length) continue;
@@ -574,7 +574,7 @@ async function handleFearGreed(request, env) {
   }
 }
 
-// ---- V32: CoinMarketCap proxy (key only in Worker secret CMC_API_KEY, never in code) ----
+// ---- V33: CoinMarketCap proxy (key only in Worker secret CMC_API_KEY, never in code) ----
 const CMC_SYMBOLS = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'DOGE', 'SHIB'];
 const CMC_QUOTES_CACHE_TTL = 5 * 60; // 5 minutes
 const CMC_GLOBAL_CACHE_TTL = 10 * 60; // 10 minutes
@@ -692,7 +692,7 @@ export default {
     }
     if (request.method === 'POST' && url.pathname === '/auth/request-otp') return requestOtp(request, env);
     if (request.method === 'POST' && url.pathname === '/auth/verify-otp') return verifyOtp(request, env);
-    if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true, version: 'V32' });
+    if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true, version: 'V33' });
     if (request.method === 'GET' && url.pathname === '/auth/me') return handleMe(request, env);
     if (request.method === 'GET' && url.pathname === '/profile') return handleGetProfile(request, env);
     if (request.method === 'PUT' && url.pathname === '/profile') return handlePutProfile(request, env);

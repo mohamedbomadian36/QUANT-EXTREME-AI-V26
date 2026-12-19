@@ -11,8 +11,8 @@ const grab = (name) => {
   }
   throw new Error('unbalanced ' + name);
 };
-const code = ['ema','emaSeries','rsi','macd','signalForCandles','robotDecision','computeStats','runBacktest','priceAlertTriggered','clampScore','aiAnalysis','parseTags','csvCell','tradesToCsv','positionSize','tradeDayKey','dailyPnl','dailyLossGuardTriggered','mtfConsensus','allocationSlices','perCoinPnl','parseMiniTicker','parseKline','parseAggTrade','parseDepth','mergeKline','backoffDelay','priceDirection','liveStreamUrl','fmtCompactUsd','fmtSupply','cmcMetaLine'].map(grab).join('\n');
-const { signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis, parseTags, tradesToCsv, positionSize, dailyPnl, dailyLossGuardTriggered, mtfConsensus, allocationSlices, perCoinPnl, parseMiniTicker, parseKline, parseAggTrade, parseDepth, mergeKline, backoffDelay, priceDirection, liveStreamUrl, fmtCompactUsd, fmtSupply, cmcMetaLine } = new Function(code + '; return {signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis, parseTags, tradesToCsv, positionSize, dailyPnl, dailyLossGuardTriggered, mtfConsensus, allocationSlices, perCoinPnl, parseMiniTicker, parseKline, parseAggTrade, parseDepth, mergeKline, backoffDelay, priceDirection, liveStreamUrl, fmtCompactUsd, fmtSupply, cmcMetaLine};')();
+const code = ['ema','emaSeries','rsi','macd','signalForCandles','robotDecision','computeStats','runBacktest','priceAlertTriggered','clampScore','aiAnalysis','parseTags','csvCell','tradesToCsv','positionSize','tradeDayKey','dailyPnl','dailyLossGuardTriggered','mtfConsensus','allocationSlices','perCoinPnl','parseMiniTicker','parseKline','parseAggTrade','parseDepth','mergeKline','backoffDelay','priceDirection','liveStreamUrl','fmtCompactUsd','fmtSupply','cmcMetaLine','tradeTs','sortByTimeDesc','relativeTime','fmtTimestamp','parseRobotLogEntry','marketSessionAt'].map(grab).join('\n');
+const { signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis, parseTags, tradesToCsv, positionSize, dailyPnl, dailyLossGuardTriggered, mtfConsensus, allocationSlices, perCoinPnl, parseMiniTicker, parseKline, parseAggTrade, parseDepth, mergeKline, backoffDelay, priceDirection, liveStreamUrl, fmtCompactUsd, fmtSupply, cmcMetaLine, tradeTs, sortByTimeDesc, relativeTime, fmtTimestamp, parseRobotLogEntry, marketSessionAt } = new Function(code + '; return {tradeTs, sortByTimeDesc, relativeTime, fmtTimestamp, parseRobotLogEntry, marketSessionAt, signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis, parseTags, tradesToCsv, positionSize, dailyPnl, dailyLossGuardTriggered, mtfConsensus, allocationSlices, perCoinPnl, parseMiniTicker, parseKline, parseAggTrade, parseDepth, mergeKline, backoffDelay, priceDirection, liveStreamUrl, fmtCompactUsd, fmtSupply, cmcMetaLine};')();
 const assert = (c,m)=>{ if(!c){console.error('FAIL:',m);process.exit(1)} console.log('ok -',m); };
 const settings = { amount:100, stopLoss:2, takeProfit:4, maxPositions:2, assets:'BOTH' };
 
@@ -159,4 +159,16 @@ const meta = cmcMetaLine({ rank: 1, marketCap: 1980000000000, volume24h: 4500000
 assert(meta === '#1 · MCap $1.98T · Vol 24h $45.00B · Supply 19.80M BTC', 'cmcMetaLine rank/mcap/volume/supply');
 assert(cmcMetaLine(null, 'BTC') === '' && cmcMetaLine({}, 'BTC') === '', 'cmcMetaLine empty without quote');
 
-console.log('\nAll robot + V27 + V28 + V29 AI + V30 journal/risk/mtf/allocation + V31 live-stream + V32 CoinMarketCap helper tests passed.');
+
+// V33: time sorting + relative timestamps + market session + robot log entries
+const now33 = 1700000000000;
+assert(tradeTs({ts:now33}) === now33 && tradeTs({time:new Date(now33).toISOString()}) === now33 && tradeTs({}) === 0, 'V33 tradeTs prefers ts, parses legacy time, 0 for junk');
+const sorted33 = sortByTimeDesc([{ts:1,id:'a'},{ts:3,id:'b'},{ts:2,id:'c'},{id:'d'}], x=>x.ts||0);
+assert(sorted33.map(x=>x.id).join('') === 'bcad', 'V33 sortByTimeDesc newest first, undated last');
+assert(relativeTime(now33-5000,now33,'en') === 'just now' && relativeTime(now33-5*60000,now33,'en') === '5m ago' && relativeTime(now33-2*3600000,now33,'en') === '2h ago' && relativeTime(now33-3*86400000,now33,'en') === '3d ago', 'V33 relativeTime en buckets');
+assert(relativeTime(now33-5*60000,now33,'ar').includes('5') && relativeTime(0,now33,'en') === '', 'V33 relativeTime ar + invalid empty');
+assert(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(fmtTimestamp(now33)) && fmtTimestamp(0) === '', 'V33 fmtTimestamp format + invalid empty');
+assert(parseRobotLogEntry(now33+'|ROBOT BUY').ts === now33 && parseRobotLogEntry(now33+'|ROBOT BUY').text === 'ROBOT BUY' && parseRobotLogEntry('legacy entry').ts === 0, 'V33 parseRobotLogEntry new + legacy');
+assert(marketSessionAt(new Date(Date.UTC(2026,0,1,3,0))).key === 'asia' && marketSessionAt(new Date(Date.UTC(2026,0,1,10,0))).key === 'europe' && marketSessionAt(new Date(Date.UTC(2026,0,1,15,0))).key === 'europe-us' && marketSessionAt(new Date(Date.UTC(2026,0,1,19,0))).key === 'us' && marketSessionAt(new Date(Date.UTC(2026,0,1,23,0))).key === 'asia-pre', 'V33 marketSessionAt UTC sessions');
+
+console.log('\nAll robot + V27 + V28 + V29 AI + V30 journal/risk/mtf/allocation + V31 live-stream + V32 CoinMarketCap + V33 time/session helper tests passed.');

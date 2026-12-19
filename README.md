@@ -1,4 +1,4 @@
-# QUANT EXTREME AI V32
+# QUANT EXTREME AI V33
 
 A browser-based multi-coin market dashboard (BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB) with public Binance data, indicators, email OTP accounts, P/L statistics and an automated paper-trading robot.
 
@@ -13,7 +13,14 @@ A browser-based multi-coin market dashboard (BTC, ETH, SOL, BNB, XRP, ADA, DOGE,
 
 No API key is required. The dashboard reads public Binance Spot market endpoints from your browser. Internet access is required.
 
-## Included (V32)
+## Included (V33)
+- 3Commas-style terminal layout (V33): left sidebar navigation
+  (Dashboard, Market Live, Smart Trade, Bots/Robot, Portfolio, Journal,
+  Marketplace, News, Settings), top bar with paper balance + live clock +
+  market session, chart center with buy/sell order panel on the right and
+  positions/trades table at the bottom. Sidebar collapses off-canvas on
+  mobile. Trades, journal, alerts, news and robot log are sorted newest
+  first with relative timestamps ("5m ago") that refresh automatically
 - 8 coins: BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB — 24-hour tickers,
   clickable market-watch grid, selectable asset for chart/trading/robot
 - Advanced canvas candlestick chart (no external libraries): EMA 20/50
