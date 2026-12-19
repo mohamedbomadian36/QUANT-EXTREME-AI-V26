@@ -1,4 +1,21 @@
-# QUANT EXTREME AI V126
+# QUANT EXTREME AI V128
+
+## V128 — Final audit: every view, every button (fix/remove old + broken)
+
+- **Runtime audit (real DOM):** booted the terminal headlessly with stubbed Binance/Worker data, activated all 60 views and clicked 786 buttons. Boot errors and button errors found by the audit are fixed below; after the fixes boot is error-free. Static audit: 2,207 IDs, 0 duplicates; 60 views/nav/VIEWS parity; 500 static + 104 dynamic buttons, all typed; ARIA/label targets all resolve; no dead `#` links; frontend/worker route parity.
+- **Boot TDZ fixed:** `initView()` ran mid-file and `render()` touched later-declared V93 state (`busy93`, `lastReport93`), throwing a TDZ rejection on every boot and silently skipping smart-alert/rule checks. `initView128()` is now called from the end-of-file boot block.
+- **Backtest Lab form fixed:** `readV88Form` was defined twice; the Macro version overwrote the Lab reader, so Lab Apply/Run/Best read the Macro form. Renamed to `readV87Form`.
+- **Enter-key reloads fixed:** V82–V92 lab forms and voice/report settings had no submit handler, so Enter in a field implicitly submitted and reloaded the page. A document-level submit guard now prevents navigation (form `onsubmit` handlers still run first).
+- **Top-20 leftovers fixed:** Portfolio Risk stress shocks only covered the old 8 coins — the 12 newer coins produced NaN and crashed rendering (`null.toFixed`); unlisted coins now take the alt shock, and component metrics are null-guarded. Quantum `assets111()` and AI-agents `marketCtx110()` fallbacks likewise cover all 20 coins.
+- **Stale content updated:** all-features index and share-card bullets 49→60 views; global-settings copy now says real server backups (not simulated cloud); news copy lists all four RSS sources; Finale nav label and roadmap fallback text updated to V128; reality-map audit pill V124→V128; theme-editor preview button disabled and labelled preview-only instead of silently doing nothing.
+- Working simulated panels are kept and remain honestly labelled (reality map); broken/dead elements above were fixed or disabled rather than left as traps.
+- `/health` reports `V128`. Paper/demo only — no real orders, no exchange keys. Not deployed by this change.
+
+## V127 — Daily email digest + real browser notifications
+
+- **Daily digest (real):** opt-in `emailPrefs.dailyDigest` + `digestHourUtc` (0–23, default 07:00 UTC), saved to the account and sanitized server-side. The existing 5-minute cron (`runScheduledDailyDigest127`, after robot + price alerts, sequentially) sends at most one digest per UTC day per account at/after the chosen hour; the last-sent day is server-owned in KV (`digest:<email>`) so a stale device cannot reset it, a `digest-users` index limits cron work, and a failed send does not mark the day (next cron retries). Content is built from the stored paper portfolio + live Binance public 24h tickers: portfolio value vs $10,000, cash, last-24h trades + realized P/L, robot on/off, open positions with open P/L, active alerts, top gainers/losers, BTC/ETH. `POST /alerts/digest-preview` builds it without emailing; `POST /alerts/digest-now` sends immediately (auth, 3/hour rate limit).
+- **Browser notifications (real, local):** permission UI in Price Alerts, opt-in per device (`localStorage`), shown via the service worker (`registration.showNotification`) for price alerts and robot activity (hooked into the notifications center), with a `notificationclick` handler that focuses/opens the app at Price Alerts, plus enable/test/disable and honest status (unsupported/denied/default/on/off). This is **not** server Web Push — no push subscription exists; it fires while the app is open/backgrounded, and email alerts + the digest are the browser-closed channels. The old duplicate direct `Notification` in the price-alert check was removed.
+- `/health` reports `V127`. Paper/demo only — no real orders, no exchange keys. Not deployed by this change.
 
 ## V126 — Real settings sync + real server backups
 
