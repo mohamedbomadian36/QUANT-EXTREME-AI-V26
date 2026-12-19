@@ -4,15 +4,15 @@ const src = readFileSync(new URL('../../app.js', import.meta.url), 'utf8');
 const grab = (name) => {
   const start = src.indexOf(`function ${name}(`);
   if (start < 0) throw new Error('missing ' + name);
-  let depth = 0, i = src.indexOf('){', start) + 1; if (i <= 0) i = src.indexOf('}){', start) + 2;
+  let depth = 0, i = src.indexOf('{', src.indexOf(')', start));
   for (let j = i; j < src.length; j++) {
     if (src[j] === '{') depth++;
     if (src[j] === '}' && --depth === 0) return src.slice(start, j + 1);
   }
   throw new Error('unbalanced ' + name);
 };
-const code = ['ema','emaSeries','rsi','macd','signalForCandles','robotDecision','computeStats','runBacktest','priceAlertTriggered','clampScore','aiAnalysis','parseTags','csvCell','tradesToCsv','positionSize','tradeDayKey','dailyPnl','dailyLossGuardTriggered','mtfConsensus','allocationSlices','perCoinPnl','parseMiniTicker','parseKline','parseAggTrade','parseDepth','mergeKline','backoffDelay','priceDirection','liveStreamUrl','fmtCompactUsd','fmtSupply','cmcMetaLine','tradeTs','sortByTimeDesc','relativeTime','fmtTimestamp','parseRobotLogEntry','marketSessionAt','trendDetection','entryConfirmation','aiConfidenceScore','smartEntry','scanMarket','leveragePnl','liquidationPrice','cooldownRemaining','positionAmount','journalAnalysis'].map(grab).join('\n');
-const { signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis, parseTags, tradesToCsv, positionSize, dailyPnl, dailyLossGuardTriggered, mtfConsensus, allocationSlices, perCoinPnl, parseMiniTicker, parseKline, parseAggTrade, parseDepth, mergeKline, backoffDelay, priceDirection, liveStreamUrl, fmtCompactUsd, fmtSupply, cmcMetaLine, tradeTs, sortByTimeDesc, relativeTime, fmtTimestamp, parseRobotLogEntry, marketSessionAt, trendDetection, entryConfirmation, aiConfidenceScore, smartEntry, scanMarket, leveragePnl, liquidationPrice, cooldownRemaining, positionAmount, journalAnalysis } = new Function(code + '; return {tradeTs, sortByTimeDesc, relativeTime, fmtTimestamp, parseRobotLogEntry, marketSessionAt, signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis, parseTags, tradesToCsv, positionSize, dailyPnl, dailyLossGuardTriggered, mtfConsensus, allocationSlices, perCoinPnl, parseMiniTicker, parseKline, parseAggTrade, parseDepth, mergeKline, backoffDelay, priceDirection, liveStreamUrl, fmtCompactUsd, fmtSupply, cmcMetaLine, trendDetection, entryConfirmation, aiConfidenceScore, smartEntry, scanMarket, leveragePnl, liquidationPrice, cooldownRemaining, positionAmount, journalAnalysis};')();
+const code = ['ema','emaSeries','rsi','macd','signalForCandles','robotDecision','computeStats','runBacktest','priceAlertTriggered','clampScore','aiAnalysis','parseTags','csvCell','tradesToCsv','positionSize','tradeDayKey','dailyPnl','dailyLossGuardTriggered','mtfConsensus','allocationSlices','perCoinPnl','parseMiniTicker','parseKline','parseAggTrade','parseDepth','mergeKline','backoffDelay','priceDirection','liveStreamUrl','fmtCompactUsd','fmtSupply','cmcMetaLine','tradeTs','sortByTimeDesc','relativeTime','fmtTimestamp','parseRobotLogEntry','marketSessionAt','trendDetection','entryConfirmation','aiConfidenceScore','smartEntry','scanMarket','leveragePnl','liquidationPrice','cooldownRemaining','positionAmount','journalAnalysis','backtestMetrics','backtestMetrics','atr','adx','bollingerBands','volumeMomentum','marketRegime','drawdownPct','robotTradesToday','riskGateReason','strategyRiskRating'].map(grab).join('\n');
+const { signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis, parseTags, tradesToCsv, positionSize, dailyPnl, dailyLossGuardTriggered, mtfConsensus, allocationSlices, perCoinPnl, parseMiniTicker, parseKline, parseAggTrade, parseDepth, mergeKline, backoffDelay, priceDirection, liveStreamUrl, fmtCompactUsd, fmtSupply, cmcMetaLine, tradeTs, sortByTimeDesc, relativeTime, fmtTimestamp, parseRobotLogEntry, marketSessionAt, trendDetection, entryConfirmation, aiConfidenceScore, smartEntry, scanMarket, leveragePnl, liquidationPrice, cooldownRemaining, positionAmount, journalAnalysis, backtestMetrics, atr, adx, bollingerBands, volumeMomentum, marketRegime, drawdownPct, robotTradesToday, riskGateReason, strategyRiskRating } = new Function(code + '; return {backtestMetrics, atr, adx, bollingerBands, volumeMomentum, marketRegime, drawdownPct, robotTradesToday, riskGateReason, strategyRiskRating, tradeTs, sortByTimeDesc, relativeTime, fmtTimestamp, parseRobotLogEntry, marketSessionAt, signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis, parseTags, tradesToCsv, positionSize, dailyPnl, dailyLossGuardTriggered, mtfConsensus, allocationSlices, perCoinPnl, parseMiniTicker, parseKline, parseAggTrade, parseDepth, mergeKline, backoffDelay, priceDirection, liveStreamUrl, fmtCompactUsd, fmtSupply, cmcMetaLine, trendDetection, entryConfirmation, aiConfidenceScore, smartEntry, scanMarket, leveragePnl, liquidationPrice, cooldownRemaining, positionAmount, journalAnalysis};')();
 const assert = (c,m)=>{ if(!c){console.error('FAIL:',m);process.exit(1)} console.log('ok -',m); };
 const settings = { amount:100, stopLoss:2, takeProfit:4, maxPositions:2, assets:'BOTH' };
 
@@ -213,5 +213,35 @@ assert(robotDecision({signal:'BUY BIAS',price:100,entry:0,units:0,cash:1000,sett
 assert(robotDecision({signal:'BUY BIAS',price:100,entry:0,units:0,cash:1000,settings:eng,openPositions:0,confirmation:{confirmed:3}}).action === 'BUY', 'V34 robot buys when confirmed 3/3');
 assert(robotDecision({signal:'BUY BIAS',price:100,entry:99,units:1,cash:1000,settings:eng,openPositions:1,confirmation:{confirmed:3}}).action === 'HOLD', 'V34 DCA off: no add to open position');
 assert(robotDecision({signal:'BUY BIAS',price:100,entry:99,units:1,cash:1000,settings:{...eng,dcaEnabled:true},openPositions:1,confirmation:{confirmed:3}}).action === 'BUY', 'V34 DCA on: adds to open position');
+
+// ---- V34 full-spec ----
+const ohlcUp = Array.from({length:260},(_,i)=>{const c=100+i;return{t:i,o:c-0.5,h:c+1,l:c-1,c,v:1000}});
+assert(atr(ohlcUp) > 0 && adx(ohlcUp) > 50, 'V34 ATR + ADX strong trend');
+const bb = bollingerBands(ohlcUp.map(x=>x.c));
+assert(bb.upper > bb.mean && bb.mean > bb.lower && bb.percentB > 0.5, 'V34 Bollinger Bands');
+assert(volumeMomentum(ohlcUp).volumeRatio === 1, 'V34 volume momentum ratio');
+const regimeUp = marketRegime(ohlcUp);
+assert(regimeUp.regime === 'trending' && regimeUp.tradeable && regimeUp.ema200 > 0, 'V34 regime trending + EMA200');
+const ohlcDead = ohlcUp.map((x,i)=>({...x, v: i > 254 ? 10 : 1000}));
+assert(marketRegime(ohlcDead).tradeable === false, 'V34 poor liquidity gate blocks');
+const ohlcWild = Array.from({length:260},(_,i)=>{const c=100+(i%2?20:-20);return{t:i,o:c,h:c+15,l:c-15,c,v:1000}});
+assert(marketRegime(ohlcWild).regime === 'high-volatility', 'V34 high volatility regime');
+assert(drawdownPct(9000,10000) === 10, 'V34 drawdown pct');
+const now34 = Date.now();
+assert(robotTradesToday([{source:'robot',ts:now34},{source:'manual',ts:now34}],now34) === 1, 'V34 daily robot trade count');
+assert(riskGateReason({settings:{maxDrawdownPct:10,dailyTradeLimit:5},trades:[],currentValue:8900,peakValue:10000,now:now34}).includes('drawdown'), 'V34 drawdown gate');
+assert(riskGateReason({settings:{emergencyStop:true},trades:[],currentValue:10000,peakValue:10000,now:now34}).includes('emergency'), 'V34 emergency gate');
+assert(robotDecision({signal:'BUY BIAS',price:100,entry:0,units:0,cash:1000,settings:{...eng,minRiskReward:3},openPositions:0,confirmation:{confirmed:3}}).reason.includes('risk/reward'), 'V34 RR validation blocks');
+assert(robotDecision({signal:'BUY BIAS',price:100,entry:0,units:0,cash:1000,settings:eng,openPositions:0,confirmation:{confirmed:3},duplicate:true}).reason.includes('duplicate'), 'V34 duplicate signal avoided');
+assert(robotDecision({signal:'HOLD',price:108,entry:100,units:1,cash:0,settings:{...eng,trailingStopEnabled:true,trailingStopPct:1.5,takeProfit:50},openPositions:1,peakPrice:110}).reason === 'trailing stop', 'V34 trailing stop sells');
+const mtf6 = mtfConsensus({'1m':'BUY BIAS','5m':'BUY BIAS','15m':'BUY BIAS','1h':'BUY BIAS','4h':'BUY BIAS','1d':'BUY BIAS'});
+assert(mtf6.score === 100 && mtf6.buy === 6, 'V34 MTF 1m-1d consensus');
+const btFee = runBacktest(dip, {...settings,requireConfirmation:false}, 10000, {feePct:1,slippagePct:0.5});
+const btFree = runBacktest(dip, {...settings,requireConfirmation:false}, 10000, {});
+assert(btFee.feesPaid >= 0 && btFee.finalValue <= btFree.finalValue + 1e-9, 'V34 backtest fees/slippage reduce value');
+assert('profitFactor' in btFee && 'maxDrawdownPct' in btFee && 'expectancy' in btFee && 'sharpe' in btFee, 'V34 backtest advanced metrics present');
+const bm = backtestMetrics([{side:'SELL',pnl:100},{side:'SELL',pnl:-50}], [10000,10100,10050], 10000, 10050);
+assert(bm.profitFactor === 2 && bm.expectancy === 25 && bm.maxDrawdownPct > 0, 'V34 profit factor/expectancy/drawdown');
+assert(strategyRiskRating({maxDrawdownPct:20},{leverage:5,dcaEnabled:true}) === 'High' && strategyRiskRating({maxDrawdownPct:0},{leverage:1}) === 'Low', 'V34 strategy risk rating');
 
 console.log('\\nAll robot + V27 + V28 + V29 AI + V30 journal/risk/mtf/allocation + V31 live-stream + V32 CoinMarketCap + V33 time/session + V34 AI engine helper tests passed.');

@@ -116,7 +116,7 @@
   <p class="disclaimer" data-i18n="aiDisclaimer">Experimental indicator score, not a prediction and not financial advice. Paper mode only.</p>
  </article>
 <article class="panel" id="mtfPanel">
-  <div class="panelhead"><div><h2 data-i18n="mtfTitle">🧭 Multi-timeframe consensus</h2><p data-i18n="mtfSub">Signal for the selected coin on 15m / 1h / 4h / 1d, weighted into one score (higher timeframe = more weight).</p></div><button id="refreshMtf" type="button" data-i18n="refresh">Refresh</button></div>
+  <div class="panelhead"><div><h2 data-i18n="mtfTitle">🧭 Multi-timeframe consensus</h2><p data-i18n="mtfSub">Signal for the selected coin on 1m / 5m / 15m / 1h / 4h / 1d, weighted into one score (higher timeframe = more weight).</p></div><button id="refreshMtf" type="button" data-i18n="refresh">Refresh</button></div>
   <div class="aigauge"><div class="aigaugebar"><span id="mtfMarker"></span></div><div class="aigaugelabels"><span>🐻 Bearish</span><span>Neutral</span><span>Bullish 🐂</span></div></div>
   <div class="aiscore"><b id="mtfScore">—</b><span id="mtfVerdict">Waiting for data…</span></div>
   <div id="mtfRows" class="mtfrows"></div>
@@ -135,7 +135,7 @@
  <form id="backtestForm" class="profileform">
   <label><span data-i18n="coin">Coin</span><select id="btSymbol"><option>BTCUSDT</option><option>ETHUSDT</option><option>SOLUSDT</option><option>BNBUSDT</option><option>XRPUSDT</option><option>ADAUSDT</option><option>DOGEUSDT</option><option>SHIBUSDT</option></select></label>
   <label><span data-i18n="timeframe">Timeframe</span><select id="btTimeframe"><option>15m</option><option selected>1h</option><option>4h</option><option>1d</option></select></label>
-  <button id="runBacktest" type="submit" data-i18n="runBacktest">▶ Run backtest (500 candles)</button>
+  <label>Fee %<input id="btFee" type="number" min="0" max="5" step="0.01" value="0.1"></label><label>Slippage %<input id="btSlippage" type="number" min="0" max="5" step="0.01" value="0.05"></label><button id="runBacktest" type="submit" data-i18n="runBacktest">▶ Run backtest (500 candles)</button>
  </form>
  <p class="authmsg" id="btMsg" role="status"></p>
  <div class="dashgrid statsgrid">
@@ -144,7 +144,7 @@
   <div class="dashbox"><label data-i18n="btPnl">P/L</label><b id="btPnl">—</b><small data-i18n="btVs">vs $10,000 start</small></div>
   <div class="dashbox"><label data-i18n="btFinal">FINAL VALUE</label><b id="btFinal">—</b><small data-i18n="btMark">marked to last candle</small></div>
  </div>
- <canvas id="btChart" height="140"></canvas>
+ <canvas id="btChart" height="140"></canvas><div id="btCompare" class="tablewrap"></div>
  <ul id="btTradesList" class="robotlog"><li class="muted" data-i18n="btEmpty">No backtest run yet.</li></ul>
 </section>
 </section>
@@ -165,6 +165,12 @@
   <label class="checklabel"><input id="robotDca" type="checkbox"> <span data-i18n="dca">DCA (add to position)</span> — OFF by default</label>
   <label class="checklabel"><input id="robotEmailAlerts" type="checkbox"> Email alert on robot trade · تنبيه بالإيميل</label>
   <label class="checklabel"><input id="robotSoundAlerts" type="checkbox"> <span data-i18n="soundAlerts">🔊 Sound alerts (robot trades + price alerts)</span></label>
+  <label class="checklabel"><input id="robotTrailing" type="checkbox"> Trailing stop</label>
+  <label>Trailing stop %<input id="robotTrailingPct" type="number" min="0.1" max="50" step="0.1" value="1.5"></label>
+  <label>Max drawdown %<input id="robotMaxDrawdown" type="number" min="0.5" max="90" step="0.5" value="10"></label>
+  <label>Daily trade limit<input id="robotDailyLimit" type="number" min="1" max="100" step="1" value="5"></label>
+  <label>Min risk/reward<input id="robotMinRR" type="number" min="0" max="10" step="0.1" value="1.5"></label>
+  <button id="emergencyStop" type="button" class="sell">🛑 EMERGENCY STOP</button>
   <button id="robotToggle" type="button" class="buy">▶ Start robot · تشغيل الروبوت</button>
   <button id="robotSave" type="submit">Save robot settings</button>
  </form>
@@ -230,6 +236,11 @@
   <label>Stop-loss %<input id="engineStopLoss" type="number" min="0.1" step="0.1" value="2"></label>
   <label>Take-profit %<input id="engineTakeProfit" type="number" min="0.1" step="0.1" value="4"></label>
   <label class="checklabel"><input id="engineDca" type="checkbox"> <span data-i18n="dca">DCA (add to position)</span> — OFF by default</label>
+  <label class="checklabel"><input id="engineTrailing" type="checkbox"> Trailing stop</label>
+  <label>Trailing stop %<input id="engineTrailingPct" type="number" min="0.1" max="50" step="0.1" value="1.5"></label>
+  <label>Max drawdown %<input id="engineMaxDrawdown" type="number" min="0.5" max="90" step="0.5" value="10"></label>
+  <label>Daily trade limit<input id="engineDailyLimit" type="number" min="1" max="100" step="1" value="5"></label>
+  <label>Min risk/reward<input id="engineMinRR" type="number" min="0" max="10" step="0.1" value="1.5"></label>
   <button id="engineSave" type="submit">Save engine settings</button>
  </form>
  <p class="authmsg" id="engineMsg" role="status"></p>
@@ -272,7 +283,7 @@
 <section class="viewpanel" id="view-marketplace" data-view="marketplace" hidden>
 <section class="panel" id="leaderboardPanel">
  <div class="panelhead"><div><h2 data-i18n="leaderboardTitle">Leaderboard · الترتيب</h2><p data-i18n="leaderboardSub">Top 20 paper traders by P/L %. Opt-in only — username + P/L % shown, never email. Enable it in your profile.</p></div><button id="refreshLeaderboard" type="button" data-i18n="refresh">Refresh</button></div>
- <ol id="leaderboardList" class="leaderboard"><li class="muted" data-i18n="leaderboardEmpty">Loading leaderboard…</li></ol>
+ <p class="muted">Strategy marketplace: real paper stats from closed trades only — no fabricated performance. Tick up to 3 to compare.</p><ol id="leaderboardList" class="leaderboard"><li class="muted" data-i18n="leaderboardEmpty">Loading leaderboard…</li></ol><div id="strategyCompare" class="tablewrap"></div>
 </section>
 <section class="panel" id="copyPanel">
  <div class="panelhead"><div><h2 data-i18n="copyTitle">👥 Copy trading · نسخ الصفقات</h2><p data-i18n="copySub">Follow a top leaderboard trader: your robot mirrors their public robot settings. Paper money only — their trades are simulated, yours stay simulated.</p></div><span class="pill neutral">V34 · PAPER</span></div>

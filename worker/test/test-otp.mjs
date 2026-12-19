@@ -421,6 +421,12 @@ r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, robot: { levera
 saved = await r.json();
 assert(saved.portfolio.robot.leverage === 5 && saved.portfolio.robot.cooldownMin === 15 && saved.portfolio.robot.maxPositions === 1, 'V34 leverage/cooldown/maxPositions clamped to spec (x5, 15min, min 1)');
 
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9500, peakValue: 11000, trailingPeaks: { BTCUSDT: 120000, FAKEUSDT: 1 },
+  robot: { trailingStopEnabled: true, trailingStopPct: 99, maxDrawdownPct: 999, dailyTradeLimit: 0, minRiskReward: 99, emergencyStop: true } }), env);
+saved = await r.json();
+assert(saved.portfolio.peakValue === 11000 && saved.portfolio.trailingPeaks.BTCUSDT === 120000 && !('FAKEUSDT' in saved.portfolio.trailingPeaks), 'V34 peak/trailing persist, unknown dropped');
+assert(saved.portfolio.robot.trailingStopEnabled === true && saved.portfolio.robot.trailingStopPct === 50 && saved.portfolio.robot.maxDrawdownPct === 90 && saved.portfolio.robot.dailyTradeLimit === 1 && saved.portfolio.robot.minRiskReward === 10 && saved.portfolio.robot.emergencyStop === true, 'V34 advanced risk settings clamped');
+
 console.log('\nAll OTP + profile/portfolio + robot + username + avatar + V27 + V28 + V29 + V30 + V32 CoinMarketCap + V34 AI engine tests passed.');
 
 

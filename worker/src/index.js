@@ -193,7 +193,7 @@ async function verifyOtp(request, env) {
 const DEFAULT_PROFILE = { username: '', name: '', phone: '', country: '', avatar: '', leaderboardOptIn: false, copyTarget: '', copyEnabled: false };
 const STARTING_BALANCE_USD = 10000; // every new account starts with $10,000 paper balance
 const zeroSymbols = () => Object.fromEntries(SYMBOLS.map((sym) => [sym, 0]));
-const DEFAULT_PORTFOLIO = { cash: STARTING_BALANCE_USD, startingBalance: STARTING_BALANCE_USD, positions: zeroSymbols(), entries: zeroSymbols(), trades: [], equity: [], robot: { on: false, amount: 100, stopLoss: 2, takeProfit: 4, maxPositions: 1, assets: 'BOTH', emailAlerts: false, soundAlerts: false, leverage: 1, cooldownMin: 15, sizingMode: 'fixed', sizePct: 2, dcaEnabled: false, requireConfirmation: true }, margins: zeroSymbols(), leverageBy: zeroSymbols(), robotLog: [], priceAlerts: [], risk: { riskPct: 1, stopDistancePct: 2, maxDailyLoss: 200, maxDailyLossEnabled: true } };
+const DEFAULT_PORTFOLIO = { cash: STARTING_BALANCE_USD, startingBalance: STARTING_BALANCE_USD, positions: zeroSymbols(), entries: zeroSymbols(), trades: [], equity: [], robot: { on: false, amount: 100, stopLoss: 2, takeProfit: 4, maxPositions: 1, assets: 'BOTH', emailAlerts: false, soundAlerts: false, leverage: 1, cooldownMin: 15, sizingMode: 'fixed', sizePct: 2, dcaEnabled: false, requireConfirmation: true, trailingStopEnabled: false, trailingStopPct: 1.5, maxDrawdownPct: 10, dailyTradeLimit: 5, minRiskReward: 1.5, emergencyStop: false }, margins: zeroSymbols(), leverageBy: zeroSymbols(), robotLog: [], priceAlerts: [], risk: { riskPct: 1, stopDistancePct: 2, maxDailyLoss: 200, maxDailyLossEnabled: true }, peakValue: STARTING_BALANCE_USD, trailingPeaks: zeroSymbols() };
 
 async function requireAuth(request, env) {
   if (!env.OTP_PEPPER) return null;
@@ -317,6 +317,12 @@ function sanitizePortfolio(body) {
     sizePct: clamp(rb.sizePct, 0.1, 100, 2),
     dcaEnabled: rb.dcaEnabled === true,
     requireConfirmation: rb.requireConfirmation !== false,
+    trailingStopEnabled: rb.trailingStopEnabled === true,
+    trailingStopPct: clamp(rb.trailingStopPct, 0.1, 50, 1.5),
+    maxDrawdownPct: clamp(rb.maxDrawdownPct, 0.5, 90, 10),
+    dailyTradeLimit: Math.round(clamp(rb.dailyTradeLimit, 1, 100, 5)),
+    minRiskReward: clamp(rb.minRiskReward, 0, 10, 1.5),
+    emergencyStop: rb.emergencyStop === true,
   };
   const robotLog = Array.isArray(body.robotLog)
     ? body.robotLog.slice(0, 50).filter((x) => typeof x === 'string').map((x) => x.slice(0, 200))
@@ -347,7 +353,12 @@ function sanitizePortfolio(body) {
     maxDailyLoss: clamp(rk.maxDailyLoss, 10, 100000, 200),
     maxDailyLossEnabled: rk.maxDailyLossEnabled !== false,
   };
-  return { cash, startingBalance: STARTING_BALANCE_USD, positions, entries, margins, leverageBy, trades, equity, robot, robotLog, priceAlerts, risk };
+  const trailingPeaks = zeroSymbols();
+  if (body.trailingPeaks && typeof body.trailingPeaks === 'object') {
+    for (const sym of Object.keys(trailingPeaks)) trailingPeaks[sym] = cleanAmount(body.trailingPeaks[sym]) ?? 0;
+  }
+  const peakValue = cleanAmount(body.peakValue) ?? STARTING_BALANCE_USD;
+  return { cash, startingBalance: STARTING_BALANCE_USD, positions, entries, margins, leverageBy, trades, equity, robot, robotLog, priceAlerts, risk, peakValue, trailingPeaks };
 }
 
 async function loadJson(env, key, fallback) {
@@ -517,7 +528,19 @@ async function handleLeaderboard(request, env) {
     }
     if (!priced && pf.equity.length) value = pf.equity[pf.equity.length - 1].v;
     const pnlPct = Math.round(((value - STARTING_BALANCE_USD) / STARTING_BALANCE_USD) * 10000) / 100;
-    rows.push({ username: profile.username, pnlPct, robot: { amount: pf.robot.amount, stopLoss: pf.robot.stopLoss, takeProfit: pf.robot.takeProfit, maxPositions: pf.robot.maxPositions, assets: pf.robot.assets } });
+    const sells = pf.trades.filter((x) => x.side === 'SELL' && Number.isFinite(+x.pnl));
+    const wins = sells.filter((x) => +x.pnl > 0), losses = sells.filter((x) => +x.pnl < 0);
+    const grossWin = wins.reduce((a, x) => a + (+x.pnl), 0), grossLoss = Math.abs(losses.reduce((a, x) => a + (+x.pnl), 0));
+    let peak = STARTING_BALANCE_USD, maxDD = 0;
+    for (const pt of pf.equity) { peak = Math.max(peak, pt.v); if (peak > 0) maxDD = Math.max(maxDD, (peak - pt.v) / peak * 100); }
+    const stats = { closedTrades: sells.length, winRate: sells.length ? Math.round(wins.length / sells.length * 1000) / 10 : null,
+      profitFactor: grossLoss > 0 ? Math.round(grossWin / grossLoss * 100) / 100 : null,
+      expectancy: sells.length ? Math.round(sells.reduce((a, x) => a + (+x.pnl), 0) / sells.length * 100) / 100 : null,
+      maxDrawdownPct: Math.round(maxDD * 100) / 100 };
+    let riskScore = (pf.robot.leverage >= 5 ? 3 : pf.robot.leverage >= 4 ? 2 : pf.robot.leverage > 1 ? 1 : 0)
+      + (maxDD >= 15 ? 3 : maxDD >= 8 ? 2 : maxDD >= 4 ? 1 : 0) + (pf.robot.dcaEnabled ? 1 : 0);
+    rows.push({ username: profile.username, pnlPct, stats, riskRating: riskScore >= 5 ? 'High' : riskScore >= 3 ? 'Medium' : 'Low',
+      robot: { amount: pf.robot.amount, stopLoss: pf.robot.stopLoss, takeProfit: pf.robot.takeProfit, maxPositions: pf.robot.maxPositions, assets: pf.robot.assets } });
   }
   rows.sort((a, b) => b.pnlPct - a.pnlPct);
   return json(request, env, 200, { ok: true, leaderboard: rows.slice(0, 20) });

@@ -229,3 +229,10 @@ domain is included and no fake `CNAME` file is committed):
    `RESEND_FROM_EMAIL` to e.g. `login@yourdomain.com` and redeploy.
 7. Test: open `https://yourdomain.com`, confirm prices load, request an
    OTP code, log in, and check the dashboard/robot still save.
+
+## V34 full-spec additions
+- Multi-timeframe 1m/5m/15m/1h/4h/1d, EMA200, ATR, ADX, Bollinger Bands, volume/momentum, market regime (trending/ranging/high-volatility), poor-liquidity and abnormal-volatility entry gate.
+- Robot: trailing stop, duplicate-signal avoidance, max-drawdown auto-stop, daily trade limit, minimum risk/reward validation, emergency stop (blocks restart until cleared). Risk controls override AI signals; exits (SL/TP/trailing/liquidation) still run.
+- Advanced backtesting: configurable fees + slippage, profit factor, max drawdown, expectancy, Sharpe, equity curve, V33 legacy vs V34 comparison. Signals use only candles up to each bar (no look-ahead).
+- Marketplace: strategy profiles with real paper stats from closed trades only (win rate, profit factor, expectancy, max drawdown), risk rating, compare up to 3. No fabricated performance.
+- Paper trading only: no real-money execution, no exchange orders, no withdrawals. Leverage is simulated with margin-capped loss.
