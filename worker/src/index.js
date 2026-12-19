@@ -1,4 +1,4 @@
-// QUANT EXTREME AI V66 — email OTP auth, profile/portfolio, robot trade email alerts (Cloudflare Workers, free tier)
+// QUANT EXTREME AI V67 — email OTP auth, profile/portfolio, robot trade email alerts (Cloudflare Workers, free tier)
 // Secrets (never in code): RESEND_API_KEY, OTP_PEPPER, CMC_API_KEY  -> wrangler secret put
 // Vars: RESEND_FROM_EMAIL, ALLOWED_ORIGIN (optional override)
 // KV binding: OTP_KV
@@ -101,7 +101,7 @@ async function sendResendEmail(env, email, subject, text, html) {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: `QUANT EXTREME AI V66 <${from}>`, to: [email], subject, text, html }),
+    body: JSON.stringify({ from: `QUANT EXTREME AI V67 <${from}>`, to: [email], subject, text, html }),
   });
   return res.ok;
 }
@@ -193,7 +193,7 @@ async function verifyOtp(request, env) {
 const DEFAULT_PROFILE = { username: '', name: '', phone: '', country: '', avatar: '', leaderboardOptIn: false, copyTarget: '', copyEnabled: false };
 const STARTING_BALANCE_USD = 10000; // every new account starts with $10,000 paper balance
 const zeroSymbols = () => Object.fromEntries(SYMBOLS.map((sym) => [sym, 0]));
-const DEFAULT_PORTFOLIO = { cash: STARTING_BALANCE_USD, startingBalance: STARTING_BALANCE_USD, positions: zeroSymbols(), entries: zeroSymbols(), trades: [], equity: [], robot: { on: false, amount: 100, stopLoss: 2, takeProfit: 4, maxPositions: 1, assets: 'BOTH', emailAlerts: false, soundAlerts: false, leverage: 1, cooldownMin: 15, sizingMode: 'fixed', sizePct: 2, dcaEnabled: false, requireConfirmation: true, trailingStopEnabled: false, trailingStopPct: 1.5, maxDrawdownPct: 10, dailyTradeLimit: 5, minRiskReward: 1.5, emergencyStop: false }, margins: zeroSymbols(), leverageBy: zeroSymbols(), robotLog: [], priceAlerts: [], risk: { riskPct: 1, stopDistancePct: 2, maxDailyLoss: 200, maxDailyLossEnabled: true }, peakValue: STARTING_BALANCE_USD, trailingPeaks: zeroSymbols(), lab: { whaleThresholdUsd: 50000, whaleMultiplier: 8, ensembleWeights: null, ensembleStats: null, ensembleSamples: 0, ensembleTrainedAt: 0 }, qex: { points: 0, lifetimeEarned: 0, lifetimeSpent: 0, awardedIds: [] }, nfts: { ownedIds: [], mintedAt: {} } };
+const DEFAULT_PORTFOLIO = { cash: STARTING_BALANCE_USD, startingBalance: STARTING_BALANCE_USD, positions: zeroSymbols(), entries: zeroSymbols(), trades: [], equity: [], robot: { on: false, amount: 100, stopLoss: 2, takeProfit: 4, maxPositions: 1, assets: 'BOTH', emailAlerts: false, soundAlerts: false, leverage: 1, cooldownMin: 15, sizingMode: 'fixed', sizePct: 2, dcaEnabled: false, requireConfirmation: true, trailingStopEnabled: false, trailingStopPct: 1.5, maxDrawdownPct: 10, dailyTradeLimit: 5, minRiskReward: 1.5, emergencyStop: false }, margins: zeroSymbols(), leverageBy: zeroSymbols(), robotLog: [], priceAlerts: [], risk: { riskPct: 1, stopDistancePct: 2, maxDailyLoss: 200, maxDailyLossEnabled: true }, peakValue: STARTING_BALANCE_USD, trailingPeaks: zeroSymbols(), lab: { whaleThresholdUsd: 50000, whaleMultiplier: 8, ensembleWeights: null, ensembleStats: null, ensembleSamples: 0, ensembleTrainedAt: 0 }, qex: { points: 0, lifetimeEarned: 0, lifetimeSpent: 0, awardedIds: [] }, nfts: { ownedIds: [], mintedAt: {} }, v67: { strategies: [], following: [], achievements: {}, drawings: [], paperAccounts: [{ id: 'main', name: 'Main', snapshot: null }], activePaperAccount: 'main' } };
 
 async function requireAuth(request, env) {
   if (!env.OTP_PEPPER) return null;
@@ -358,7 +358,7 @@ function sanitizePortfolio(body) {
     for (const sym of Object.keys(trailingPeaks)) trailingPeaks[sym] = cleanAmount(body.trailingPeaks[sym]) ?? 0;
   }
   const peakValue = cleanAmount(body.peakValue) ?? STARTING_BALANCE_USD;
-  // V66 lab: whale settings + ensemble weights learned from backtest (paper only)
+  // V67 lab: whale settings + ensemble weights learned from backtest (paper only)
   const lb = body.lab && typeof body.lab === 'object' ? body.lab : {};
   const ENSEMBLE_KEYS = ['rsi', 'ema', 'macd', 'bollinger', 'adx', 'volume', 'momentum'];
   let ensembleWeights = null;
@@ -388,7 +388,7 @@ function sanitizePortfolio(body) {
     ensembleSamples: Math.round(clamp(lb.ensembleSamples, 0, 100000, 0)),
     ensembleTrainedAt: Number.isFinite(+lb.ensembleTrainedAt) && +lb.ensembleTrainedAt > 0 ? Math.round(+lb.ensembleTrainedAt) : 0,
   };
-  // V66 QEX paper points (not a real token) + simulated NFT collection (not on a blockchain)
+  // V67 QEX paper points (not a real token) + simulated NFT collection (not on a blockchain)
   const qx = body.qex && typeof body.qex === 'object' ? body.qex : {};
   const awardedIds = [];
   if (Array.isArray(qx.awardedIds)) for (const id of qx.awardedIds.slice(0, 400)) {
@@ -415,7 +415,71 @@ function sanitizePortfolio(body) {
     if (Number.isFinite(ts) && ts > 0) mintedAt[id] = Math.round(ts);
   }
   const nfts = { ownedIds, mintedAt };
-  return { cash, startingBalance: STARTING_BALANCE_USD, positions, entries, margins, leverageBy, trades, equity, robot, robotLog, priceAlerts, risk, peakValue, trailingPeaks, lab, qex, nfts };
+  // V67: strategies, following, achievements, drawings, multi-account paper portfolios
+  const v7 = body.v67 && typeof body.v67 === 'object' ? body.v67 : {};
+  const INDICATORS = ['rsi', 'emaSpread', 'macd', 'change24', 'momentum10', 'price'];
+  const strategies = [];
+  if (Array.isArray(v7.strategies)) for (const s of v7.strategies.slice(0, 20)) {
+    if (!s || typeof s !== 'object' || !SYMBOLS.includes(s.symbol)) continue;
+    const conditions = [];
+    if (Array.isArray(s.conditions)) for (const c of s.conditions.slice(0, 5)) {
+      if (!c || !INDICATORS.includes(c.indicator) || !['<', '>', '<=', '>='].includes(c.op) || !Number.isFinite(+c.value)) continue;
+      conditions.push({ indicator: c.indicator, op: c.op, value: Math.round(+c.value * 10000) / 10000 });
+    }
+    if (!conditions.length) continue;
+    strategies.push({ id: cleanText(s.id, 40) || ('st' + strategies.length), name: cleanText(s.name, 40) || 'My strategy',
+      symbol: s.symbol, action: ['BUY', 'SELL', 'ALERT'].includes(s.action) ? s.action : 'ALERT', conditions,
+      createdAt: Number.isFinite(+s.createdAt) ? Math.round(+s.createdAt) : 0 });
+  }
+  const following = [];
+  if (Array.isArray(v7.following)) for (const u of v7.following.slice(0, 50)) {
+    const clean = cleanText(u, 40);
+    if (clean && !following.includes(clean)) following.push(clean);
+  }
+  const achievements = {};
+  if (v7.achievements && typeof v7.achievements === 'object') for (const k of Object.keys(v7.achievements).slice(0, 30)) {
+    const ts = +v7.achievements[k];
+    if (/^[a-z0-9-]{1,40}$/.test(k) && Number.isFinite(ts) && ts > 0) achievements[k] = Math.round(ts);
+  }
+  const drawings = [];
+  if (Array.isArray(v7.drawings)) for (const d of v7.drawings.slice(0, 100)) {
+    if (!d || !SYMBOLS.includes(d.symbol) || !['trendline', 'hline', 'measure'].includes(d.type)) continue;
+    const y1 = cleanAmount(d.y1), y2 = cleanAmount(d.y2);
+    if (y1 === null || y2 === null) continue;
+    drawings.push({ id: cleanText(d.id, 40) || ('dr' + drawings.length), symbol: d.symbol, type: d.type,
+      t1: Number.isFinite(+d.t1) ? Math.round(+d.t1) : 0, y1, t2: Number.isFinite(+d.t2) ? Math.round(+d.t2) : 0, y2 });
+  }
+  const cleanSnapshot = (snap) => {
+    if (!snap || typeof snap !== 'object') return null;
+    const map = (src) => { const out = zeroSymbols(); if (src && typeof src === 'object') for (const sym of SYMBOLS) out[sym] = cleanAmount(src[sym]) ?? 0; return out; };
+    const snapTrades = [];
+    if (Array.isArray(snap.trades)) for (const tr of snap.trades.slice(0, 100)) {
+      if (!tr || !SYMBOLS.includes(tr.s)) continue;
+      const amount = cleanAmount(tr.amount), price = cleanAmount(tr.price);
+      if (amount === null || price === null) continue;
+      snapTrades.push({ id: cleanText(tr.id, 40) || ('t' + snapTrades.length), ts: Number.isFinite(+tr.ts) ? Math.round(+tr.ts) : 0,
+        time: cleanText(tr.time, 40), s: tr.s, side: tr.side === 'SELL' ? 'SELL' : 'BUY', amount, price,
+        pnl: Number.isFinite(+tr.pnl) && tr.pnl !== null && tr.pnl !== undefined ? Math.round(+tr.pnl * 100) / 100 : null,
+        source: tr.source === 'robot' ? 'robot' : 'manual', note: cleanText(tr.note, 280),
+        tags: Array.isArray(tr.tags) ? tr.tags.slice(0, 5).map((x) => cleanText(x, 24)).filter(Boolean) : [],
+        leverage: Math.min(5, Math.max(1, Math.round(+tr.leverage) || 1)), notional: cleanAmount(tr.notional) ?? amount, margin: cleanAmount(tr.margin) ?? amount });
+    }
+    return { cash: cleanAmount(snap.cash) ?? STARTING_BALANCE_USD, units: map(snap.units), entries: map(snap.entries),
+      margins: map(snap.margins), leverageBy: map(snap.leverageBy), trades: snapTrades,
+      equity: Array.isArray(snap.equity) ? snap.equity.slice(-200).filter((pt) => pt && Number.isFinite(+pt.v)).map((pt) => ({ t: +pt.t || 0, v: Math.round(+pt.v * 100) / 100 })) : [],
+      peakValue: cleanAmount(snap.peakValue) ?? STARTING_BALANCE_USD };
+  };
+  let paperAccounts = [];
+  if (Array.isArray(v7.paperAccounts)) for (const a of v7.paperAccounts.slice(0, 6)) {
+    if (!a || typeof a !== 'object') continue;
+    const id = cleanText(a.id, 40);
+    if (!id || paperAccounts.some((x) => x.id === id)) continue;
+    paperAccounts.push({ id, name: cleanText(a.name, 24) || 'Account', snapshot: cleanSnapshot(a.snapshot) });
+  }
+  if (!paperAccounts.length) paperAccounts = [{ id: 'main', name: 'Main', snapshot: null }];
+  const activePaperAccount = paperAccounts.some((a) => a.id === v7.activePaperAccount) ? v7.activePaperAccount : paperAccounts[0].id;
+  const v67 = { strategies, following, achievements, drawings, paperAccounts, activePaperAccount };
+  return { cash, startingBalance: STARTING_BALANCE_USD, positions, entries, margins, leverageBy, trades, equity, robot, robotLog, priceAlerts, risk, peakValue, trailingPeaks, lab, qex, nfts, v67 };
 }
 
 async function loadJson(env, key, fallback) {
@@ -512,7 +576,7 @@ async function handleTradeAlert(request, env) {
   ].filter(Boolean);
   const sent = await sendResendEmail(
     env, email,
-    `🤖 Robot ${side} ${symbol} — QUANT EXTREME AI V66 (paper)`,
+    `🤖 Robot ${side} ${symbol} — QUANT EXTREME AI V67 (paper)`,
     lines.join('\n'),
     '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>',
   );
@@ -540,10 +604,10 @@ async function handlePriceAlert(request, env) {
   const lines = [
     `Price alert triggered: ${symbol} is ${condition} your target.`,
     `Target: $${target} · Current price: $${current}`,
-    'QUANT EXTREME AI V66 · PAPER MODE · not financial advice.',
+    'QUANT EXTREME AI V67 · PAPER MODE · not financial advice.',
   ];
   const sent = await sendResendEmail(env, email,
-    `🔔 Price alert ${symbol} ${condition} $${target} — QUANT EXTREME AI V66`,
+    `🔔 Price alert ${symbol} ${condition} $${target} — QUANT EXTREME AI V67`,
     lines.join('\n'), '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>');
   if (!sent) return json(request, env, 502, { error: 'Could not send the alert email.' });
   return json(request, env, 200, { ok: true, message: 'Price alert email sent.' });
@@ -579,7 +643,7 @@ async function handleLeaderboard(request, env) {
         if (prices[sym] > 0) {
           const entry = pf.entries[sym] || 0;
           const margin = pf.margins && pf.margins[sym] > 0 ? pf.margins[sym] : entry * units;
-          value += Math.max(0, margin + (prices[sym] - entry) * units); // V66 paper leverage: equity, not notional
+          value += Math.max(0, margin + (prices[sym] - entry) * units); // V67 paper leverage: equity, not notional
         } else priced = false;
       }
     }
@@ -641,7 +705,7 @@ async function handleNews(request, env) {
   } catch { /* fall through to live fetch */ }
   for (const src of NEWS_SOURCES) {
     try {
-      const res = await fetch(src.url, { headers: { 'User-Agent': 'QUANT-EXTREME-AI-V66 news reader' } });
+      const res = await fetch(src.url, { headers: { 'User-Agent': 'QUANT-EXTREME-AI-V67 news reader' } });
       if (!res.ok) continue;
       const items = parseRss(await res.text(), src.name);
       if (!items.length) continue;
@@ -682,7 +746,7 @@ async function handleFearGreed(request, env) {
   }
 }
 
-// ---- V66: CoinMarketCap proxy (key only in Worker secret CMC_API_KEY, never in code) ----
+// ---- V67: CoinMarketCap proxy (key only in Worker secret CMC_API_KEY, never in code) ----
 const CMC_SYMBOLS = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'DOGE', 'SHIB'];
 const CMC_QUOTES_CACHE_TTL = 5 * 60; // 5 minutes
 const CMC_GLOBAL_CACHE_TTL = 10 * 60; // 10 minutes
@@ -800,7 +864,7 @@ export default {
     }
     if (request.method === 'POST' && url.pathname === '/auth/request-otp') return requestOtp(request, env);
     if (request.method === 'POST' && url.pathname === '/auth/verify-otp') return verifyOtp(request, env);
-    if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true, version: 'V66' });
+    if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true, version: 'V67' });
     if (request.method === 'GET' && url.pathname === '/auth/me') return handleMe(request, env);
     if (request.method === 'GET' && url.pathname === '/profile') return handleGetProfile(request, env);
     if (request.method === 'PUT' && url.pathname === '/profile') return handlePutProfile(request, env);

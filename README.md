@@ -1,4 +1,4 @@
-# QUANT EXTREME AI V66
+# QUANT EXTREME AI V67
 
 A browser-based multi-coin market dashboard (BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB) with public Binance data, indicators, email OTP accounts, P/L statistics and an automated paper-trading robot.
 
@@ -13,8 +13,8 @@ A browser-based multi-coin market dashboard (BTC, ETH, SOL, BNB, XRP, ADA, DOGE,
 
 No API key is required. The dashboard reads public Binance Spot market endpoints from your browser. Internet access is required.
 
-## Included (V66)
-- V66 Lab: AI ensemble voting (RSI, EMA, MACD, Bollinger, ADX, volume,
+## Included (V67)
+- V67 Lab: AI ensemble voting (RSI, EMA, MACD, Bollinger, ADX, volume,
   momentum) with weights learned from 500-candle backtest forward returns
   (in-sample, can overfit), strategy optimizer grid-searching
   stop-loss × take-profit × cooldown (48 combos, fees/slippage, apply-best
@@ -31,7 +31,7 @@ No API key is required. The dashboard reads public Binance Spot market endpoints
   rarity + owned filters and token search, detail modal, simulated mint
   with QEX (random 100, chosen 50/120/300/777 by rarity), owned collection
   persisted per account. **Simulated only — not on a blockchain, no sale.**
-- Roadmap page: V26 → V34 → V66 phases, progress, future plans, and the
+- Roadmap page: V26 → V34 → V67 phases, progress, future plans, and the
   safety boundary (real-money execution stays off).
 - Everything from V34 below
 
@@ -258,3 +258,13 @@ domain is included and no fake `CNAME` file is committed):
 - Advanced backtesting: configurable fees + slippage, profit factor, max drawdown, expectancy, Sharpe, equity curve, V33 legacy vs V34 comparison. Signals use only candles up to each bar (no look-ahead).
 - Marketplace: strategy profiles with real paper stats from closed trades only (win rate, profit factor, expectancy, max drawdown), risk rating, compare up to 3. No fabricated performance.
 - Paper trading only: no real-money execution, no exchange orders, no withdrawals. Leverage is simulated with margin-capped loss.
+
+## V67 — AI chat, strategy builder, social, badges, drawings, multi-account
+
+- **💬 AI chat assistant**: rule-based answers (EN/AR) about coin prices, signal/RSI, portfolio, robot, risk, QEX, NFTs and badges, using live terminal data. Not financial advice.
+- **🧩 Strategy builder**: visual IF condition blocks (RSI, EMA spread, MACD %, 24-bar change, momentum, price; up to 5, AND logic) → THEN BUY/SELL/ALERT (paper). Save up to 20 strategies per account, check live match, test on 500 historical candles ($1,000/trade simulation).
+- **👥 Social feed**: posts generated from leaderboard traders' real paper statistics (P/L %, closed trades, win rate, risk rating) — clearly labelled as generated, not their own words. Follow/unfollow, followed traders pinned first.
+- **🏅 Achievements**: 12 badges from real paper activity (trades, wins, +10% value, robot, journal, QEX, NFTs, strategies, following) with progress bars and unlock timestamps.
+- **✏️ Chart drawing tools**: trendline, horizontal line and measure (% move) on the Smart Trade chart, stored by candle time + price per coin, persisted per account, clear per coin.
+- **👛 Multi-account paper portfolios**: up to 6 separate paper accounts, each starting at $10,000 virtual with its own cash/positions/trades; switching saves the current account first; reset active account.
+- Worker persists/sanitizes `v67` (strategies, following, achievements, drawings, paperAccounts) with clamps and invalid-entry dropping. `/health` reports `V67`. Paper only throughout — no real trading, no token sale.

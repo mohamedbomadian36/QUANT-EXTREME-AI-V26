@@ -224,7 +224,7 @@ assert(r.status === 200 && prof.profile.avatar === '', 'avatar removal (empty) s
 // ---- V27/V28: 8 coins, robot ALL/emailAlerts, equity, trade email alerts ----
 r = await worker.fetch(new Request('https://worker.test/health'), env);
 let health = await r.json();
-assert(r.status === 200 && health.version === 'V66', 'GET /health reports V66');
+assert(r.status === 200 && health.version === 'V67', 'GET /health reports V67');
 r = await worker.fetch(authed('/portfolio', 'PUT', {
   cash: 8000,
   positions: { BTCUSDT: 0.01, SOLUSDT: 2, SHIBUSDT: 1000000, FAKEUSDT: 5 },
@@ -446,6 +446,29 @@ r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, qex: { points: 
 saved = await r.json();
 assert(saved.portfolio.qex.points === 0 && saved.portfolio.nfts.ownedIds.length === 0, 'V66 QEX/NFT invalid values safe');
 
-console.log('\nAll OTP + V66 lab/QEX/NFT + profile/portfolio + robot + username + avatar + V27 + V28 + V29 + V30 + V32 CoinMarketCap + V34 AI engine tests passed.');
+
+// ---- V67: strategies/following/badges/drawings/multi-account persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v67: {
+  strategies: [{ id: 'st1', name: 'Dip buy', symbol: 'BTCUSDT', action: 'BUY', conditions: [{ indicator: 'rsi', op: '<', value: 35 }, { indicator: 'fake', op: '<', value: 1 }], createdAt: 1700000000000 },
+               { id: 'bad', name: 'Bad', symbol: 'FAKEUSDT', action: 'BUY', conditions: [{ indicator: 'rsi', op: '<', value: 35 }] }],
+  following: ['alice', 'alice', 'bob'],
+  achievements: { 'first-win': 1700000000000, 'BAD KEY!': 123 },
+  drawings: [{ id: 'dr1', symbol: 'BTCUSDT', type: 'trendline', t1: 1, y1: 100, t2: 2, y2: 110 },
+             { id: 'dr2', symbol: 'FAKEUSDT', type: 'hline', t1: 1, y1: 1, t2: 1, y2: 1 }],
+  paperAccounts: [{ id: 'main', name: 'Main', snapshot: { cash: 8000, units: { BTCUSDT: 0.01, FAKEUSDT: 5 }, trades: [{ id: 't1', s: 'BTCUSDT', side: 'BUY', amount: 100, price: 100000 }] } },
+                  { id: 'scalp', name: 'Scalping', snapshot: null }],
+  activePaperAccount: 'scalp',
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v67.strategies.length === 1 && saved.portfolio.v67.strategies[0].conditions.length === 1, 'V67 strategies persist, invalid dropped');
+assert(JSON.stringify(saved.portfolio.v67.following) === '["alice","bob"]', 'V67 following deduped');
+assert(saved.portfolio.v67.achievements['first-win'] === 1700000000000 && !('BAD KEY!' in saved.portfolio.v67.achievements), 'V67 achievements persist, bad keys dropped');
+assert(saved.portfolio.v67.drawings.length === 1 && saved.portfolio.v67.drawings[0].type === 'trendline', 'V67 drawings persist, invalid dropped');
+assert(saved.portfolio.v67.paperAccounts.length === 2 && saved.portfolio.v67.activePaperAccount === 'scalp' && saved.portfolio.v67.paperAccounts[0].snapshot.cash === 8000 && !('FAKEUSDT' in saved.portfolio.v67.paperAccounts[0].snapshot.units), 'V67 multi-account persist + sanitize');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v67: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v67.paperAccounts.length === 1 && saved.portfolio.v67.activePaperAccount === 'main', 'V67 invalid v67 safe defaults');
+
+console.log('\nAll OTP + V67 strategies/social/badges/drawings/multi-account + V66 lab/QEX/NFT + profile/portfolio + robot + username + avatar + V27 + V28 + V29 + V30 + V32 CoinMarketCap + V34 AI engine tests passed.');
 
 

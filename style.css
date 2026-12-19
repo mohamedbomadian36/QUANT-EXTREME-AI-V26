@@ -597,7 +597,7 @@ footer{padding:18px 4px 26px;color:var(--muted);font-size:10.5px;letter-spacing:
   .hero h1{font-size:23px}
 }
 
-/* ---- V66 AI Trading Engine ---- */
+/* ---- V67 AI Trading Engine ---- */
 .scannertable td small{display:block;color:var(--muted,#72869c);font-size:11px;margin-top:2px}
 .scanrow{cursor:pointer}
 .scanrow:hover{background:rgba(56,225,255,.06)}
@@ -608,12 +608,12 @@ footer{padding:18px 4px 26px;color:var(--muted);font-size:10.5px;letter-spacing:
 .confirmcheck li{padding:8px 10px;border-radius:10px;background:rgba(122,160,196,.08)}
 .confirmcheck li.ok{color:#a7f36b}
 .confirmcheck li.no{color:var(--muted,#72869c)}
-.v66layout{align-items:start}
+.v67layout{align-items:start}
 #leveragePreview{grid-column:1/-1}
 @media(max-width:700px){.scannertable{font-size:12px}.confbar{min-width:56px}}
 
-/* ---- V66 Lab, QEX, Roadmap, NFT marketplace ---- */
-.v66layout{align-items:start}
+/* ---- V67 Lab, QEX, Roadmap, NFT marketplace ---- */
+.v67layout{align-items:start}
 .heatmap{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .heattile{flex:1 1 90px;min-width:84px;border:1px solid var(--border);border-radius:14px;padding:12px 10px;display:grid;gap:3px;text-align:start;color:var(--text);background:var(--surface);font:inherit}
 button.heattile{cursor:pointer}
@@ -664,3 +664,30 @@ button.heattile{cursor:pointer}
 .nftmodalart svg{width:100%;height:auto;display:block;border-radius:16px}
 @media(max-width:700px){.qexhero{grid-template-columns:1fr}.roadmap li{grid-template-columns:70px 1fr}.roadver{width:70px}.roadmap li:before{inset-inline-start:34px}.nftgrid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}}
 @media(prefers-reduced-motion:reduce){.nftcard{transition:none}.nftcard:hover{transform:none}}
+
+/* V67: AI chat, builder, social, badges, drawings, multi-account */
+.drawbar{align-items:center;gap:6px;flex-wrap:wrap}.drawbtn.active{background:var(--accent,#a7f36b);color:#06130a;font-weight:700}
+#chart{cursor:crosshair;touch-action:manipulation}
+.chatchips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.chatchip{border-radius:999px}
+.chatlog{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto;padding:12px;border:1px solid var(--border,#223);border-radius:14px;background:rgba(0,0,0,.18)}
+.chatmsg{max-width:86%;padding:10px 12px;border-radius:14px;line-height:1.45;white-space:pre-wrap}
+.chatmsg.user{align-self:flex-end;background:rgba(167,243,107,.16)}
+.chatmsg.ai{align-self:flex-start;background:rgba(56,225,255,.12)}
+.chatform{display:flex;gap:8px;margin-top:10px}.chatform input{flex:1}
+.builderblocks{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.builderblock{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px;border:1px solid var(--border,#223);border-radius:12px;background:rgba(56,225,255,.06)}
+.builderblock.actionblock{background:rgba(167,243,107,.10)}
+.blocktag{font-weight:800;letter-spacing:.06em;color:#38e1ff;min-width:44px}
+.savedstrategies{display:flex;flex-direction:column;gap:8px}
+.savedstrat{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px;border:1px solid var(--border,#223);border-radius:12px}
+.savedstrat small{flex:1;opacity:.8}
+.badgegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.badgecard{display:flex;flex-direction:column;gap:4px;padding:14px;border:1px solid var(--border,#223);border-radius:14px;opacity:.55}
+.badgecard.unlocked{opacity:1;border-color:rgba(236,217,143,.7);background:rgba(236,217,143,.08)}
+.badgeicon{font-size:28px}.badgebar{height:8px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+.badgebar span{display:block;height:100%;background:linear-gradient(90deg,#38e1ff,#a7f36b)}
+.socialfeed{display:flex;flex-direction:column;gap:10px}
+.socialpost{padding:14px;border:1px solid var(--border,#223);border-radius:14px;background:rgba(255,255,255,.03)}
+.socialhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.socialhead .followbtn{margin-inline-start:auto}
+.dashbox.activeacct{outline:2px solid rgba(167,243,107,.7)}
+@media(max-width:700px){.chatmsg{max-width:96%}.builderblock>*{flex:1}}
