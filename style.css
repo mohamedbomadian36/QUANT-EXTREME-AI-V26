@@ -596,3 +596,18 @@ footer{padding:18px 4px 26px;color:var(--muted);font-size:10.5px;letter-spacing:
   main{padding-top:16px}
   .hero h1{font-size:23px}
 }
+
+/* ---- V34 AI Trading Engine ---- */
+.scannertable td small{display:block;color:var(--muted,#72869c);font-size:11px;margin-top:2px}
+.scanrow{cursor:pointer}
+.scanrow:hover{background:rgba(56,225,255,.06)}
+.scanrow.selected{background:rgba(167,243,107,.08)}
+.confbar{height:8px;min-width:90px;border-radius:99px;background:rgba(122,160,196,.18);overflow:hidden}
+.confbar span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#38e1ff,#a7f36b)}
+.confirmcheck{list-style:none;padding:0;margin:10px 0;display:grid;gap:6px}
+.confirmcheck li{padding:8px 10px;border-radius:10px;background:rgba(122,160,196,.08)}
+.confirmcheck li.ok{color:#a7f36b}
+.confirmcheck li.no{color:var(--muted,#72869c)}
+.v34layout{align-items:start}
+#leveragePreview{grid-column:1/-1}
+@media(max-width:700px){.scannertable{font-size:12px}.confbar{min-width:56px}}

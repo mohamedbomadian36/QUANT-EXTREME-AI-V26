@@ -1,4 +1,4 @@
-# QUANT EXTREME AI V33
+# QUANT EXTREME AI V34
 
 A browser-based multi-coin market dashboard (BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB) with public Binance data, indicators, email OTP accounts, P/L statistics and an automated paper-trading robot.
 
@@ -13,7 +13,22 @@ A browser-based multi-coin market dashboard (BTC, ETH, SOL, BNB, XRP, ADA, DOGE,
 
 No API key is required. The dashboard reads public Binance Spot market endpoints from your browser. Internet access is required.
 
-## Included (V33)
+## Included (V34)
+- AI Trading Engine (V34, demo/paper only): AI Market Scanner ranking all
+  8 coins by multi-indicator score with trend detection (bullish / bearish /
+  sideways), RSI + EMA + MACD entry confirmation (robot waits for 2/3 when
+  confirmation is required), Smart Entry suggestion (pullback toward EMA20
+  with stop-loss / take-profit / risk-reward), and an AI Confidence Score
+  (indicator score only — **not a profit guarantee**; test in Demo and
+  Backtesting before any real money, real execution stays disabled)
+- Engine discipline (V34): manual leverage ×1–×5 (paper margin accounting,
+  loss capped at margin, simulated liquidation guard), cooldown setting
+  15–30 minutes per asset, max open positions default 1, fixed-amount or
+  %-of-account position sizing, DCA toggle **off by default**, stop-loss /
+  take-profit risk management, daily-loss guard from V30
+- Journal analysis (V34): expectancy per trade, average win/loss, win rate,
+  best/worst coin, robot vs manual P/L from closed paper trades
+- Everything from V33 below
 - 3Commas-style terminal layout (V33): left sidebar navigation
   (Dashboard, Market Live, Smart Trade, Bots/Robot, Portfolio, Journal,
   Marketplace, News, Settings), top bar with paper balance + live clock +

@@ -11,8 +11,8 @@ const grab = (name) => {
   }
   throw new Error('unbalanced ' + name);
 };
-const code = ['ema','emaSeries','rsi','macd','signalForCandles','robotDecision','computeStats','runBacktest','priceAlertTriggered','clampScore','aiAnalysis','parseTags','csvCell','tradesToCsv','positionSize','tradeDayKey','dailyPnl','dailyLossGuardTriggered','mtfConsensus','allocationSlices','perCoinPnl','parseMiniTicker','parseKline','parseAggTrade','parseDepth','mergeKline','backoffDelay','priceDirection','liveStreamUrl','fmtCompactUsd','fmtSupply','cmcMetaLine','tradeTs','sortByTimeDesc','relativeTime','fmtTimestamp','parseRobotLogEntry','marketSessionAt'].map(grab).join('\n');
-const { signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis, parseTags, tradesToCsv, positionSize, dailyPnl, dailyLossGuardTriggered, mtfConsensus, allocationSlices, perCoinPnl, parseMiniTicker, parseKline, parseAggTrade, parseDepth, mergeKline, backoffDelay, priceDirection, liveStreamUrl, fmtCompactUsd, fmtSupply, cmcMetaLine, tradeTs, sortByTimeDesc, relativeTime, fmtTimestamp, parseRobotLogEntry, marketSessionAt } = new Function(code + '; return {tradeTs, sortByTimeDesc, relativeTime, fmtTimestamp, parseRobotLogEntry, marketSessionAt, signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis, parseTags, tradesToCsv, positionSize, dailyPnl, dailyLossGuardTriggered, mtfConsensus, allocationSlices, perCoinPnl, parseMiniTicker, parseKline, parseAggTrade, parseDepth, mergeKline, backoffDelay, priceDirection, liveStreamUrl, fmtCompactUsd, fmtSupply, cmcMetaLine};')();
+const code = ['ema','emaSeries','rsi','macd','signalForCandles','robotDecision','computeStats','runBacktest','priceAlertTriggered','clampScore','aiAnalysis','parseTags','csvCell','tradesToCsv','positionSize','tradeDayKey','dailyPnl','dailyLossGuardTriggered','mtfConsensus','allocationSlices','perCoinPnl','parseMiniTicker','parseKline','parseAggTrade','parseDepth','mergeKline','backoffDelay','priceDirection','liveStreamUrl','fmtCompactUsd','fmtSupply','cmcMetaLine','tradeTs','sortByTimeDesc','relativeTime','fmtTimestamp','parseRobotLogEntry','marketSessionAt','trendDetection','entryConfirmation','aiConfidenceScore','smartEntry','scanMarket','leveragePnl','liquidationPrice','cooldownRemaining','positionAmount','journalAnalysis'].map(grab).join('\n');
+const { signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis, parseTags, tradesToCsv, positionSize, dailyPnl, dailyLossGuardTriggered, mtfConsensus, allocationSlices, perCoinPnl, parseMiniTicker, parseKline, parseAggTrade, parseDepth, mergeKline, backoffDelay, priceDirection, liveStreamUrl, fmtCompactUsd, fmtSupply, cmcMetaLine, tradeTs, sortByTimeDesc, relativeTime, fmtTimestamp, parseRobotLogEntry, marketSessionAt, trendDetection, entryConfirmation, aiConfidenceScore, smartEntry, scanMarket, leveragePnl, liquidationPrice, cooldownRemaining, positionAmount, journalAnalysis } = new Function(code + '; return {tradeTs, sortByTimeDesc, relativeTime, fmtTimestamp, parseRobotLogEntry, marketSessionAt, signalForCandles, robotDecision, emaSeries, computeStats, runBacktest, priceAlertTriggered, aiAnalysis, parseTags, tradesToCsv, positionSize, dailyPnl, dailyLossGuardTriggered, mtfConsensus, allocationSlices, perCoinPnl, parseMiniTicker, parseKline, parseAggTrade, parseDepth, mergeKline, backoffDelay, priceDirection, liveStreamUrl, fmtCompactUsd, fmtSupply, cmcMetaLine, trendDetection, entryConfirmation, aiConfidenceScore, smartEntry, scanMarket, leveragePnl, liquidationPrice, cooldownRemaining, positionAmount, journalAnalysis};')();
 const assert = (c,m)=>{ if(!c){console.error('FAIL:',m);process.exit(1)} console.log('ok -',m); };
 const settings = { amount:100, stopLoss:2, takeProfit:4, maxPositions:2, assets:'BOTH' };
 
@@ -171,4 +171,47 @@ assert(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(fmtTimestamp(now33)) && fmtT
 assert(parseRobotLogEntry(now33+'|ROBOT BUY').ts === now33 && parseRobotLogEntry(now33+'|ROBOT BUY').text === 'ROBOT BUY' && parseRobotLogEntry('legacy entry').ts === 0, 'V33 parseRobotLogEntry new + legacy');
 assert(marketSessionAt(new Date(Date.UTC(2026,0,1,3,0))).key === 'asia' && marketSessionAt(new Date(Date.UTC(2026,0,1,10,0))).key === 'europe' && marketSessionAt(new Date(Date.UTC(2026,0,1,15,0))).key === 'europe-us' && marketSessionAt(new Date(Date.UTC(2026,0,1,19,0))).key === 'us' && marketSessionAt(new Date(Date.UTC(2026,0,1,23,0))).key === 'asia-pre', 'V33 marketSessionAt UTC sessions');
 
-console.log('\nAll robot + V27 + V28 + V29 AI + V30 journal/risk/mtf/allocation + V31 live-stream + V32 CoinMarketCap + V33 time/session helper tests passed.');
+// V34: AI Trading Engine helpers
+const up34 = Array.from({length:90},(_,i)=>100+i*1.5);
+const down34 = Array.from({length:90},(_,i)=>240-i*1.5);
+assert(trendDetection(up34).trend === 'bullish' && trendDetection(down34).trend === 'bearish', 'V34 trendDetection bullish/bearish');
+assert(trendDetection([1,2,3]).trend === 'sideways', 'V34 trendDetection short data sideways');
+const confUp = entryConfirmation(up34);
+assert(confUp.emaOk && confUp.macdOk && confUp.confirmed >= 2, 'V34 entryConfirmation EMA+MACD confirm uptrend');
+assert(entryConfirmation([1,2,3]).confirmed === 0, 'V34 entryConfirmation short data 0/3');
+const confScore = aiConfidenceScore({score:60}, {confirmed:3}, {trend:'bullish'});
+assert(confScore > aiConfidenceScore({score:60}, {confirmed:0}, {trend:'bearish'}) && confScore <= 97, 'V34 aiConfidenceScore rewards confirmation+trend alignment, capped');
+assert(aiConfidenceScore(null, null, null) === 0, 'V34 aiConfidenceScore null analysis 0');
+const se = smartEntry({price:120, closes:up34, stopLoss:2, takeProfit:4});
+assert(se && se.entry <= 120 && se.stop < se.entry && se.target > se.entry && se.riskReward === 2, 'V34 smartEntry pullback entry + SL/TP + RR 1:2');
+assert(smartEntry({price:0, closes:up34}) === null, 'V34 smartEntry invalid price null');
+const scan = scanMarket([
+ {symbol:'BTCUSDT', closes:up34, volumes:up34.map(()=>100), price:233, change:2},
+ {symbol:'ETHUSDT', closes:down34, volumes:down34.map(()=>100), price:106, change:-2},
+]);
+assert(scan.length === 2 && scan[0].rank === 1 && scan[0].symbol === 'BTCUSDT' && scan[0].confidence >= scan[1].confidence, 'V34 scanMarket ranks bullish coin first with confidence');
+const lev = leveragePnl({entry:100, exit:110, margin:100, leverage:5});
+assert(lev.notional === 500 && lev.pnl === 50 && lev.roePct === 50 && !lev.liquidated, 'V34 leveragePnl x5 +10% move = +50% ROE on margin');
+const levLoss = leveragePnl({entry:100, exit:70, margin:100, leverage:5});
+assert(levLoss.pnl === -100 && levLoss.liquidated, 'V34 leveragePnl loss capped at margin (liquidated)');
+assert(leveragePnl({entry:100, exit:110, margin:100, leverage:99}).leverage === 5, 'V34 leverage clamped to x5');
+assert(Math.abs(liquidationPrice(100,5) - 80.5) < 1e-9 && liquidationPrice(100,1) === 0, 'V34 liquidationPrice x5 approx, none at x1');
+assert(cooldownRemaining(1000000, 15, 1000000) === 15*60000 && cooldownRemaining(1000000, 30, 1000000+31*60000) === 0, 'V34 cooldownRemaining 15-30min window');
+assert(cooldownRemaining(1000000, 2, 1000000) === 15*60000 && cooldownRemaining(1000000, 90, 1000000) === 30*60000, 'V34 cooldown clamped 15-30');
+assert(positionAmount({sizingMode:'fixed', amount:250}, 10000) === 250 && positionAmount({sizingMode:'percent', sizePct:2}, 10000) === 200, 'V34 positionAmount fixed vs percent sizing');
+const ja = journalAnalysis([
+ {side:'SELL', s:'BTCUSDT', pnl:100, source:'robot'},
+ {side:'SELL', s:'BTCUSDT', pnl:-40, source:'manual'},
+ {side:'SELL', s:'ETHUSDT', pnl:70, source:'robot'},
+ {side:'BUY', s:'BTCUSDT', pnl:null, source:'manual'},
+]);
+assert(ja.closed === 3 && ja.expectancy === 43.33 && ja.avgWin === 85 && ja.avgLoss === -40 && ja.bestSymbol.symbol === 'ETHUSDT' && ja.robotPnl === 170 && ja.manualPnl === -40, 'V34 journalAnalysis expectancy/avg/best/robot-vs-manual');
+assert(journalAnalysis([]).closed === 0 && journalAnalysis([]).expectancy === null, 'V34 journalAnalysis empty safe');
+// V34 robotDecision: confirmation gate + DCA off/on
+const eng = {amount:100, stopLoss:2, takeProfit:4, maxPositions:1, assets:'ALL', requireConfirmation:true, dcaEnabled:false};
+assert(robotDecision({signal:'BUY BIAS',price:100,entry:0,units:0,cash:1000,settings:eng,openPositions:0,confirmation:{confirmed:1}}).action === 'HOLD', 'V34 robot waits for 2/3 confirmation');
+assert(robotDecision({signal:'BUY BIAS',price:100,entry:0,units:0,cash:1000,settings:eng,openPositions:0,confirmation:{confirmed:3}}).action === 'BUY', 'V34 robot buys when confirmed 3/3');
+assert(robotDecision({signal:'BUY BIAS',price:100,entry:99,units:1,cash:1000,settings:eng,openPositions:1,confirmation:{confirmed:3}}).action === 'HOLD', 'V34 DCA off: no add to open position');
+assert(robotDecision({signal:'BUY BIAS',price:100,entry:99,units:1,cash:1000,settings:{...eng,dcaEnabled:true},openPositions:1,confirmation:{confirmed:3}}).action === 'BUY', 'V34 DCA on: adds to open position');
+
+console.log('\\nAll robot + V27 + V28 + V29 AI + V30 journal/risk/mtf/allocation + V31 live-stream + V32 CoinMarketCap + V33 time/session + V34 AI engine helper tests passed.');

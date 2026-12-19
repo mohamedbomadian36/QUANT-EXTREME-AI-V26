@@ -224,7 +224,7 @@ assert(r.status === 200 && prof.profile.avatar === '', 'avatar removal (empty) s
 // ---- V27/V28: 8 coins, robot ALL/emailAlerts, equity, trade email alerts ----
 r = await worker.fetch(new Request('https://worker.test/health'), env);
 let health = await r.json();
-assert(r.status === 200 && health.version === 'V33', 'GET /health reports V33');
+assert(r.status === 200 && health.version === 'V34', 'GET /health reports V34');
 r = await worker.fetch(authed('/portfolio', 'PUT', {
   cash: 8000,
   positions: { BTCUSDT: 0.01, SOLUSDT: 2, SHIBUSDT: 1000000, FAKEUSDT: 5 },
@@ -405,6 +405,22 @@ cmc = await r.json();
 assert(r.status === 200 && cmc.ok === false && cmc.global === null, 'V32 global upstream CMC error graceful fallback');
 cmcFail = false;
 
-console.log('\nAll OTP + profile/portfolio + robot + username + avatar + V27 + V28 + V29 + V30 + V32 CoinMarketCap tests passed.');
+// ---- V34: AI engine settings + paper leverage margins persist, clamped ----
+r = await worker.fetch(authed('/portfolio', 'PUT', {
+  cash: 9900, positions: { BTCUSDT: 0.005 }, entries: { BTCUSDT: 100000 },
+  margins: { BTCUSDT: 100, FAKEUSDT: 999 }, leverageBy: { BTCUSDT: 5, ETHUSDT: 99 },
+  trades: [{ id: 't34', ts: 1700000000000, time: 't', s: 'BTCUSDT', side: 'BUY', amount: 100, price: 100000, pnl: null, source: 'robot', leverage: 5, notional: 500, margin: 100 }],
+  robot: { on: true, amount: 100, stopLoss: 2, takeProfit: 4, maxPositions: 1, assets: 'ALL', leverage: 5, cooldownMin: 30, sizingMode: 'percent', sizePct: 2, dcaEnabled: false },
+  robotLog: [], priceAlerts: [], equity: [],
+}), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.robot.leverage === 5 && saved.portfolio.robot.cooldownMin === 30 && saved.portfolio.robot.sizingMode === 'percent' && saved.portfolio.robot.dcaEnabled === false, 'V34 engine settings persist (leverage/cooldown/sizing/DCA off)');
+assert(saved.portfolio.margins.BTCUSDT === 100 && !('FAKEUSDT' in saved.portfolio.margins) && saved.portfolio.leverageBy.BTCUSDT === 5 && saved.portfolio.leverageBy.ETHUSDT === 5, 'V34 margins persist, unknown symbol dropped, leverage clamped x5');
+assert(saved.portfolio.trades[0].leverage === 5 && saved.portfolio.trades[0].notional === 500 && saved.portfolio.trades[0].margin === 100, 'V34 trade leverage/notional/margin persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, robot: { leverage: 99, cooldownMin: 2, maxPositions: 0 } }), env);
+saved = await r.json();
+assert(saved.portfolio.robot.leverage === 5 && saved.portfolio.robot.cooldownMin === 15 && saved.portfolio.robot.maxPositions === 1, 'V34 leverage/cooldown/maxPositions clamped to spec (x5, 15min, min 1)');
+
+console.log('\nAll OTP + profile/portfolio + robot + username + avatar + V27 + V28 + V29 + V30 + V32 CoinMarketCap + V34 AI engine tests passed.');
 
 
