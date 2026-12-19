@@ -40,7 +40,7 @@
 
 /* ---------- 2. Base ---------- */
 *,*::before,*::after{box-sizing:border-box}
-html{scroll-behavior:smooth}
+html{scroll-behavior:auto} /* V129: no implicit smooth glide on load/nav */
 body{
   margin:0;min-height:100dvh;
   background:var(--bg);
@@ -1299,4 +1299,16 @@ button:disabled,input:disabled,select:disabled,textarea:disabled{cursor:not-allo
 @media (prefers-reduced-motion:reduce){
  html{scroll-behavior:auto!important}
  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
+/* ===== V129 dashboard immediately on load (compact mobile hero) ===== */
+@media(max-width:860px){
+ .landinghero{margin-bottom:10px;gap:8px}
+ .landinghero h1{font-size:22px;margin:6px 0 4px}
+ .landingSub{font-size:.92rem;line-height:1.4}
+ .landingCtas{margin:10px 0 8px;gap:8px}
+ .landingCta{flex:1 1 30%!important;padding:10px 8px;font-size:13px}
+ .landingStats{gap:4px 12px;font-size:12px}
+ .landingCards{display:none} /* duplicate nav highlights pushed dashboard below fold */
+ .landinghero .stamp{display:none}
 }

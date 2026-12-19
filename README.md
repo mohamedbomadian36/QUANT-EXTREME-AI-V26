@@ -1,4 +1,10 @@
-# QUANT EXTREME AI V128
+# QUANT EXTREME AI V129
+
+## V129 — Dashboard on load, no forced scroll
+
+- **Root cause:** `initView128()` restored the last view from `localStorage quant_view` / `#view=` hash at end-of-file boot, and the browser restored the previous scroll position — so the site opened scrolled down on the last view; only pressing Dashboard (which called `scrollTo` top) brought it back. The mobile landing hero (3 full-width CTAs + stats + highlight cards) also pushed My dashboard far below the fold.
+- **Fix:** every load opens instantly at the top on Dashboard (`initialView129()`/`initView129()`); `history.scrollRestoration='manual'` set by an inline head guard before paint and again at boot; stored-view restore and `quant_view` writes removed; nav `scrollTo` is instant (`behavior:'auto'`), global `scroll-behavior:smooth` removed; mobile hero compacted and duplicate highlight cards hidden ≤860px so balance/dashboard show immediately. Trade-off: `#view=` deep links / PWA shortcuts also land on Dashboard.
+- `/health` reports `V129`. Paper/demo only — no real orders, no exchange keys. Not deployed by this change.
 
 ## V128 — Final audit: every view, every button (fix/remove old + broken)
 
