@@ -1,7 +1,7 @@
 {
-  "name": "QUANT EXTREME AI V132",
+  "name": "QUANT EXTREME AI V133",
   "short_name": "QUANT AI",
-  "description": "Paper-trading terminal: live prices, AI scanner, server robot, real server backtest, V132 stronger paper robot (trend filter, pullback entries), dashboard on load. Virtual money only.",
+  "description": "Paper-trading terminal: live prices, AI scanner, server robot, real server backtest, V133 stronger paper robot (trend filter, pullback entries), dashboard on load. Virtual money only.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "./index.html",

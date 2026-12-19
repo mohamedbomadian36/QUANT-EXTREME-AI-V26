@@ -1335,3 +1335,11 @@ canvas{touch-action:pan-y pinch-zoom}
  .panel{content-visibility:visible;contain-intrinsic-size:none}
  body{background-attachment:scroll}
 }
+
+/* V133 Punkz HD procedural preview (inline SVG, no external image) */
+.punkzgrid133{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:14px 0}
+.punkzcat133{margin:0}
+.punkzcat133 svg{width:100%;height:auto;display:block;border-radius:12px}
+.punkzcat133 figcaption{text-align:center;font-size:11px;color:var(--muted);margin-top:4px}
+@media(max-width:900px){.punkzgrid133{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:560px){.punkzgrid133{grid-template-columns:repeat(3,1fr);gap:7px}}

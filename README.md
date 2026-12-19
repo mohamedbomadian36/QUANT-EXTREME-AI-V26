@@ -1,11 +1,24 @@
-# QUANT EXTREME AI V132
+# QUANT EXTREME AI V133
+
+## V133 — Punkz HD preview fixed (procedural, no external image)
+
+- The V132 Marketplace preview pointed at `punkz-hd/preview-sheet.jpg`, a
+  binary file that cannot be pushed through the text-only GitHub push path,
+  so the image was broken (404) on the live site.
+- V133 generates the 24-cat preview **in the browser as inline SVG**
+  (`punkzCatSvg133` / `renderPunkzHd133` in `app.js`), deterministic per
+  token id — mohawks, piercings, chains, laser/star/heart eyes. No external
+  image file; the JPG was removed from the repo folder.
+- Still **simulated preview only — no real mint**, no wallet connect, no
+  sale, no monetary value. Shibarium mint remains planned only.
 
 ## V132 — Punkz HD: 777 modern punk cats (1024×1024 HD)
 
 - New Marketplace collection **Punkz HD**: 777 unique modern punk cats,
   generated locally at **1024×1024 HD** with traits, rarity ranks and
-  ERC-721-style metadata (`~/workspace/punkcats777/`); preview sheet served
-  from `punkz-hd/preview-sheet.jpg`.
+  ERC-721-style metadata (`~/workspace/punkcats777/`). The in-site
+  preview is generated procedurally in the browser since V133 (the original
+  JPG preview sheet could not be pushed and was removed).
 - **Simulated preview only — no real mint now**, no wallet connect, no sale,
   no monetary value.
 - Roadmap: a future **Shibarium mint is planned only**; it would need explicit
