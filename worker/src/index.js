@@ -5,6 +5,7 @@
 
 const ALLOWED_ORIGINS = new Set([
   'https://mohamedbomadian36.github.io',
+  'https://quant-extreme.pages.dev',
   'http://localhost:8000',
   'http://127.0.0.1:8000',
 ]);
