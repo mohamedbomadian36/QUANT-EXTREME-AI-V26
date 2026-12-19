@@ -1,4 +1,4 @@
-# QUANT EXTREME AI V34
+# QUANT EXTREME AI V66
 
 A browser-based multi-coin market dashboard (BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB) with public Binance data, indicators, email OTP accounts, P/L statistics and an automated paper-trading robot.
 
@@ -12,6 +12,28 @@ A browser-based multi-coin market dashboard (BTC, ETH, SOL, BNB, XRP, ADA, DOGE,
 5. Open `http://localhost:8000` in your browser.
 
 No API key is required. The dashboard reads public Binance Spot market endpoints from your browser. Internet access is required.
+
+## Included (V66)
+- V66 Lab: AI ensemble voting (RSI, EMA, MACD, Bollinger, ADX, volume,
+  momentum) with weights learned from 500-candle backtest forward returns
+  (in-sample, can overfit), strategy optimizer grid-searching
+  stop-loss × take-profit × cooldown (48 combos, fees/slippage, apply-best
+  button), portfolio + market heatmaps, 8-coin correlation matrix, and
+  whale/volume alerts on live aggregated trades. Paper only.
+- QEX paper points: earn +25 for a winning closed paper trade, +10 for any
+  other closed paper trade, +5 for a journal note/tags (once per trade),
+  claim in the QEX view, balance persisted per account in the Worker.
+  **QEX is not a real token**: no blockchain, no monetary value, no sale,
+  no transfer or withdrawal.
+- Robot Mechanic NFT collection (Marketplace): 777 procedurally generated
+  SVG robot-mechanic variants, deterministic seed/traits per token #1–#777,
+  rarity tiers common 466 / rare 218 / epic 78 / legendary 15, gallery with
+  rarity + owned filters and token search, detail modal, simulated mint
+  with QEX (random 100, chosen 50/120/300/777 by rarity), owned collection
+  persisted per account. **Simulated only — not on a blockchain, no sale.**
+- Roadmap page: V26 → V34 → V66 phases, progress, future plans, and the
+  safety boundary (real-money execution stays off).
+- Everything from V34 below
 
 ## Included (V34)
 - AI Trading Engine (V34, demo/paper only): AI Market Scanner ranking all

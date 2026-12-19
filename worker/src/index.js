@@ -1,4 +1,4 @@
-// QUANT EXTREME AI V34 — email OTP auth, profile/portfolio, robot trade email alerts (Cloudflare Workers, free tier)
+// QUANT EXTREME AI V66 — email OTP auth, profile/portfolio, robot trade email alerts (Cloudflare Workers, free tier)
 // Secrets (never in code): RESEND_API_KEY, OTP_PEPPER, CMC_API_KEY  -> wrangler secret put
 // Vars: RESEND_FROM_EMAIL, ALLOWED_ORIGIN (optional override)
 // KV binding: OTP_KV
@@ -101,7 +101,7 @@ async function sendResendEmail(env, email, subject, text, html) {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: `QUANT EXTREME AI V34 <${from}>`, to: [email], subject, text, html }),
+    body: JSON.stringify({ from: `QUANT EXTREME AI V66 <${from}>`, to: [email], subject, text, html }),
   });
   return res.ok;
 }
@@ -193,7 +193,7 @@ async function verifyOtp(request, env) {
 const DEFAULT_PROFILE = { username: '', name: '', phone: '', country: '', avatar: '', leaderboardOptIn: false, copyTarget: '', copyEnabled: false };
 const STARTING_BALANCE_USD = 10000; // every new account starts with $10,000 paper balance
 const zeroSymbols = () => Object.fromEntries(SYMBOLS.map((sym) => [sym, 0]));
-const DEFAULT_PORTFOLIO = { cash: STARTING_BALANCE_USD, startingBalance: STARTING_BALANCE_USD, positions: zeroSymbols(), entries: zeroSymbols(), trades: [], equity: [], robot: { on: false, amount: 100, stopLoss: 2, takeProfit: 4, maxPositions: 1, assets: 'BOTH', emailAlerts: false, soundAlerts: false, leverage: 1, cooldownMin: 15, sizingMode: 'fixed', sizePct: 2, dcaEnabled: false, requireConfirmation: true, trailingStopEnabled: false, trailingStopPct: 1.5, maxDrawdownPct: 10, dailyTradeLimit: 5, minRiskReward: 1.5, emergencyStop: false }, margins: zeroSymbols(), leverageBy: zeroSymbols(), robotLog: [], priceAlerts: [], risk: { riskPct: 1, stopDistancePct: 2, maxDailyLoss: 200, maxDailyLossEnabled: true }, peakValue: STARTING_BALANCE_USD, trailingPeaks: zeroSymbols() };
+const DEFAULT_PORTFOLIO = { cash: STARTING_BALANCE_USD, startingBalance: STARTING_BALANCE_USD, positions: zeroSymbols(), entries: zeroSymbols(), trades: [], equity: [], robot: { on: false, amount: 100, stopLoss: 2, takeProfit: 4, maxPositions: 1, assets: 'BOTH', emailAlerts: false, soundAlerts: false, leverage: 1, cooldownMin: 15, sizingMode: 'fixed', sizePct: 2, dcaEnabled: false, requireConfirmation: true, trailingStopEnabled: false, trailingStopPct: 1.5, maxDrawdownPct: 10, dailyTradeLimit: 5, minRiskReward: 1.5, emergencyStop: false }, margins: zeroSymbols(), leverageBy: zeroSymbols(), robotLog: [], priceAlerts: [], risk: { riskPct: 1, stopDistancePct: 2, maxDailyLoss: 200, maxDailyLossEnabled: true }, peakValue: STARTING_BALANCE_USD, trailingPeaks: zeroSymbols(), lab: { whaleThresholdUsd: 50000, whaleMultiplier: 8, ensembleWeights: null, ensembleStats: null, ensembleSamples: 0, ensembleTrainedAt: 0 }, qex: { points: 0, lifetimeEarned: 0, lifetimeSpent: 0, awardedIds: [] }, nfts: { ownedIds: [], mintedAt: {} } };
 
 async function requireAuth(request, env) {
   if (!env.OTP_PEPPER) return null;
@@ -358,7 +358,64 @@ function sanitizePortfolio(body) {
     for (const sym of Object.keys(trailingPeaks)) trailingPeaks[sym] = cleanAmount(body.trailingPeaks[sym]) ?? 0;
   }
   const peakValue = cleanAmount(body.peakValue) ?? STARTING_BALANCE_USD;
-  return { cash, startingBalance: STARTING_BALANCE_USD, positions, entries, margins, leverageBy, trades, equity, robot, robotLog, priceAlerts, risk, peakValue, trailingPeaks };
+  // V66 lab: whale settings + ensemble weights learned from backtest (paper only)
+  const lb = body.lab && typeof body.lab === 'object' ? body.lab : {};
+  const ENSEMBLE_KEYS = ['rsi', 'ema', 'macd', 'bollinger', 'adx', 'volume', 'momentum'];
+  let ensembleWeights = null;
+  if (lb.ensembleWeights && typeof lb.ensembleWeights === 'object') {
+    const raw = ENSEMBLE_KEYS.map((k) => clamp(lb.ensembleWeights[k], 0, 1, 0));
+    const sum = raw.reduce((x, y) => x + y, 0);
+    if (sum > 0) { ensembleWeights = {}; ENSEMBLE_KEYS.forEach((k, i) => { ensembleWeights[k] = Math.round(raw[i] / sum * 10000) / 10000; }); }
+  }
+  let ensembleStats = null;
+  if (lb.ensembleStats && typeof lb.ensembleStats === 'object') {
+    ensembleStats = {};
+    for (const k of ENSEMBLE_KEYS) {
+      const st = lb.ensembleStats[k];
+      if (st && typeof st === 'object') ensembleStats[k] = {
+        samples: Math.round(clamp(st.samples, 0, 100000, 0)),
+        hitRate: st.hitRate === null || st.hitRate === undefined ? null : clamp(st.hitRate, 0, 100, 0),
+        avgSignedReturnPct: clamp(st.avgSignedReturnPct, -100, 100, 0),
+        weight: clamp(st.weight, 0, 1, 0),
+      };
+    }
+    if (!Object.keys(ensembleStats).length) ensembleStats = null;
+  }
+  const lab = {
+    whaleThresholdUsd: clamp(lb.whaleThresholdUsd, 1000, 10000000, 50000),
+    whaleMultiplier: clamp(lb.whaleMultiplier, 2, 50, 8),
+    ensembleWeights, ensembleStats,
+    ensembleSamples: Math.round(clamp(lb.ensembleSamples, 0, 100000, 0)),
+    ensembleTrainedAt: Number.isFinite(+lb.ensembleTrainedAt) && +lb.ensembleTrainedAt > 0 ? Math.round(+lb.ensembleTrainedAt) : 0,
+  };
+  // V66 QEX paper points (not a real token) + simulated NFT collection (not on a blockchain)
+  const qx = body.qex && typeof body.qex === 'object' ? body.qex : {};
+  const awardedIds = [];
+  if (Array.isArray(qx.awardedIds)) for (const id of qx.awardedIds.slice(0, 400)) {
+    const clean = cleanText(id, 60);
+    if (clean && !awardedIds.includes(clean)) awardedIds.push(clean);
+    if (awardedIds.length >= 200) break;
+  }
+  const qex = {
+    points: Math.round(clamp(qx.points, 0, 10000000, 0) * 100) / 100,
+    lifetimeEarned: Math.round(clamp(qx.lifetimeEarned, 0, 10000000, 0) * 100) / 100,
+    lifetimeSpent: Math.round(clamp(qx.lifetimeSpent, 0, 10000000, 0) * 100) / 100,
+    awardedIds,
+  };
+  const nf = body.nfts && typeof body.nfts === 'object' ? body.nfts : {};
+  const ownedIds = [];
+  if (Array.isArray(nf.ownedIds)) for (const v of nf.ownedIds.slice(0, 777)) {
+    const id = Math.round(+v);
+    if (id >= 1 && id <= 777 && !ownedIds.includes(id)) ownedIds.push(id);
+  }
+  ownedIds.sort((x, y) => x - y);
+  const mintedAt = {};
+  if (nf.mintedAt && typeof nf.mintedAt === 'object') for (const id of ownedIds) {
+    const ts = +nf.mintedAt[id];
+    if (Number.isFinite(ts) && ts > 0) mintedAt[id] = Math.round(ts);
+  }
+  const nfts = { ownedIds, mintedAt };
+  return { cash, startingBalance: STARTING_BALANCE_USD, positions, entries, margins, leverageBy, trades, equity, robot, robotLog, priceAlerts, risk, peakValue, trailingPeaks, lab, qex, nfts };
 }
 
 async function loadJson(env, key, fallback) {
@@ -455,7 +512,7 @@ async function handleTradeAlert(request, env) {
   ].filter(Boolean);
   const sent = await sendResendEmail(
     env, email,
-    `🤖 Robot ${side} ${symbol} — QUANT EXTREME AI V34 (paper)`,
+    `🤖 Robot ${side} ${symbol} — QUANT EXTREME AI V66 (paper)`,
     lines.join('\n'),
     '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>',
   );
@@ -483,10 +540,10 @@ async function handlePriceAlert(request, env) {
   const lines = [
     `Price alert triggered: ${symbol} is ${condition} your target.`,
     `Target: $${target} · Current price: $${current}`,
-    'QUANT EXTREME AI V34 · PAPER MODE · not financial advice.',
+    'QUANT EXTREME AI V66 · PAPER MODE · not financial advice.',
   ];
   const sent = await sendResendEmail(env, email,
-    `🔔 Price alert ${symbol} ${condition} $${target} — QUANT EXTREME AI V34`,
+    `🔔 Price alert ${symbol} ${condition} $${target} — QUANT EXTREME AI V66`,
     lines.join('\n'), '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>');
   if (!sent) return json(request, env, 502, { error: 'Could not send the alert email.' });
   return json(request, env, 200, { ok: true, message: 'Price alert email sent.' });
@@ -522,7 +579,7 @@ async function handleLeaderboard(request, env) {
         if (prices[sym] > 0) {
           const entry = pf.entries[sym] || 0;
           const margin = pf.margins && pf.margins[sym] > 0 ? pf.margins[sym] : entry * units;
-          value += Math.max(0, margin + (prices[sym] - entry) * units); // V34 paper leverage: equity, not notional
+          value += Math.max(0, margin + (prices[sym] - entry) * units); // V66 paper leverage: equity, not notional
         } else priced = false;
       }
     }
@@ -584,7 +641,7 @@ async function handleNews(request, env) {
   } catch { /* fall through to live fetch */ }
   for (const src of NEWS_SOURCES) {
     try {
-      const res = await fetch(src.url, { headers: { 'User-Agent': 'QUANT-EXTREME-AI-V34 news reader' } });
+      const res = await fetch(src.url, { headers: { 'User-Agent': 'QUANT-EXTREME-AI-V66 news reader' } });
       if (!res.ok) continue;
       const items = parseRss(await res.text(), src.name);
       if (!items.length) continue;
@@ -625,7 +682,7 @@ async function handleFearGreed(request, env) {
   }
 }
 
-// ---- V34: CoinMarketCap proxy (key only in Worker secret CMC_API_KEY, never in code) ----
+// ---- V66: CoinMarketCap proxy (key only in Worker secret CMC_API_KEY, never in code) ----
 const CMC_SYMBOLS = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'DOGE', 'SHIB'];
 const CMC_QUOTES_CACHE_TTL = 5 * 60; // 5 minutes
 const CMC_GLOBAL_CACHE_TTL = 10 * 60; // 10 minutes
@@ -743,7 +800,7 @@ export default {
     }
     if (request.method === 'POST' && url.pathname === '/auth/request-otp') return requestOtp(request, env);
     if (request.method === 'POST' && url.pathname === '/auth/verify-otp') return verifyOtp(request, env);
-    if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true, version: 'V34' });
+    if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true, version: 'V66' });
     if (request.method === 'GET' && url.pathname === '/auth/me') return handleMe(request, env);
     if (request.method === 'GET' && url.pathname === '/profile') return handleGetProfile(request, env);
     if (request.method === 'PUT' && url.pathname === '/profile') return handlePutProfile(request, env);

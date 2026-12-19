@@ -224,7 +224,7 @@ assert(r.status === 200 && prof.profile.avatar === '', 'avatar removal (empty) s
 // ---- V27/V28: 8 coins, robot ALL/emailAlerts, equity, trade email alerts ----
 r = await worker.fetch(new Request('https://worker.test/health'), env);
 let health = await r.json();
-assert(r.status === 200 && health.version === 'V34', 'GET /health reports V34');
+assert(r.status === 200 && health.version === 'V66', 'GET /health reports V66');
 r = await worker.fetch(authed('/portfolio', 'PUT', {
   cash: 8000,
   positions: { BTCUSDT: 0.01, SOLUSDT: 2, SHIBUSDT: 1000000, FAKEUSDT: 5 },
@@ -427,6 +427,25 @@ saved = await r.json();
 assert(saved.portfolio.peakValue === 11000 && saved.portfolio.trailingPeaks.BTCUSDT === 120000 && !('FAKEUSDT' in saved.portfolio.trailingPeaks), 'V34 peak/trailing persist, unknown dropped');
 assert(saved.portfolio.robot.trailingStopEnabled === true && saved.portfolio.robot.trailingStopPct === 50 && saved.portfolio.robot.maxDrawdownPct === 90 && saved.portfolio.robot.dailyTradeLimit === 1 && saved.portfolio.robot.minRiskReward === 10 && saved.portfolio.robot.emergencyStop === true, 'V34 advanced risk settings clamped');
 
-console.log('\nAll OTP + profile/portfolio + robot + username + avatar + V27 + V28 + V29 + V30 + V32 CoinMarketCap + V34 AI engine tests passed.');
+
+// ---- V66: lab settings, QEX points, simulated NFT collection persist + clamp ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000,
+  lab: { whaleThresholdUsd: 5, whaleMultiplier: 999, ensembleWeights: { rsi: 2, ema: 2, macd: 0, bollinger: 0, adx: 0, volume: 0, momentum: 0, fake: 9 },
+    ensembleStats: { rsi: { samples: 40, hitRate: 150, avgSignedReturnPct: 0.5, weight: 0.5 }, fake: { samples: 1 } },
+    ensembleSamples: 123, ensembleTrainedAt: 1700000000000 },
+  qex: { points: 250, lifetimeEarned: 400, lifetimeSpent: 150, awardedIds: ['close:a', 'close:a', 'journal:a'] },
+  nfts: { ownedIds: [42, 42, 777, 778, 0, 7], mintedAt: { 42: 1700000000000, 999: 1700000000000 } },
+}), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.lab.whaleThresholdUsd === 1000 && saved.portfolio.lab.whaleMultiplier === 50, 'V66 whale settings clamped');
+assert(Math.abs(saved.portfolio.lab.ensembleWeights.rsi - 0.5) < 0.001 && !('fake' in saved.portfolio.lab.ensembleWeights) && saved.portfolio.lab.ensembleSamples === 123, 'V66 ensemble weights normalized, unknown dropped');
+assert(saved.portfolio.lab.ensembleStats.rsi.hitRate === 100 && !('fake' in saved.portfolio.lab.ensembleStats), 'V66 ensemble stats clamped');
+assert(saved.portfolio.qex.points === 250 && saved.portfolio.qex.awardedIds.length === 2, 'V66 QEX points persist, award ids deduped');
+assert(JSON.stringify(saved.portfolio.nfts.ownedIds) === '[7,42,777]' && saved.portfolio.nfts.mintedAt[42] === 1700000000000 && !(999 in saved.portfolio.nfts.mintedAt), 'V66 NFT owned ids persist, invalid dropped');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, qex: { points: -50 }, nfts: { ownedIds: 'nope' } }), env);
+saved = await r.json();
+assert(saved.portfolio.qex.points === 0 && saved.portfolio.nfts.ownedIds.length === 0, 'V66 QEX/NFT invalid values safe');
+
+console.log('\nAll OTP + V66 lab/QEX/NFT + profile/portfolio + robot + username + avatar + V27 + V28 + V29 + V30 + V32 CoinMarketCap + V34 AI engine tests passed.');
 
 

@@ -597,7 +597,7 @@ footer{padding:18px 4px 26px;color:var(--muted);font-size:10.5px;letter-spacing:
   .hero h1{font-size:23px}
 }
 
-/* ---- V34 AI Trading Engine ---- */
+/* ---- V66 AI Trading Engine ---- */
 .scannertable td small{display:block;color:var(--muted,#72869c);font-size:11px;margin-top:2px}
 .scanrow{cursor:pointer}
 .scanrow:hover{background:rgba(56,225,255,.06)}
@@ -608,6 +608,59 @@ footer{padding:18px 4px 26px;color:var(--muted);font-size:10.5px;letter-spacing:
 .confirmcheck li{padding:8px 10px;border-radius:10px;background:rgba(122,160,196,.08)}
 .confirmcheck li.ok{color:#a7f36b}
 .confirmcheck li.no{color:var(--muted,#72869c)}
-.v34layout{align-items:start}
+.v66layout{align-items:start}
 #leveragePreview{grid-column:1/-1}
 @media(max-width:700px){.scannertable{font-size:12px}.confbar{min-width:56px}}
+
+/* ---- V66 Lab, QEX, Roadmap, NFT marketplace ---- */
+.v66layout{align-items:start}
+.heatmap{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.heattile{flex:1 1 90px;min-width:84px;border:1px solid var(--border);border-radius:14px;padding:12px 10px;display:grid;gap:3px;text-align:start;color:var(--text);background:var(--surface);font:inherit}
+button.heattile{cursor:pointer}
+.heattile b{font-size:14px}.heattile span{font-size:17px;font-weight:800}.heattile small{color:var(--muted);font-size:11px}
+.heattile.strong-up{background:rgba(74,222,128,.34)}.heattile.up{background:rgba(74,222,128,.16)}
+.heattile.flat{background:rgba(122,160,196,.13)}.heattile.down{background:rgba(255,122,138,.16)}
+.heattile.strong-down{background:rgba(255,122,138,.34)}
+.marketheat .heattile{flex:1 1 100px}
+.corrtable td,.corrtable th{text-align:center;font-variant-numeric:tabular-nums}
+.qexhero{display:grid;grid-template-columns:150px 1fr;gap:18px;align-items:center;margin:16px 0}
+.qexcoin{width:140px;height:140px;border-radius:50%;display:grid;place-items:center;margin:auto;
+ background:radial-gradient(circle at 32% 28%,#fff3b0,#ffd968 42%,#c99312 78%,#8a5f08);
+ border:6px solid rgba(255,217,104,.55);box-shadow:0 14px 36px rgba(255,190,40,.28),inset 0 -12px 24px rgba(120,72,0,.35)}
+.qexcoin span{font-size:34px;font-weight:900;letter-spacing:.06em;color:#5c3d02}
+.qexstats{margin-bottom:0}
+.roadprogress{display:grid;gap:8px;margin:14px 0 20px}.roadbar{height:14px}
+.roadmap{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.roadmap li{display:grid;grid-template-columns:92px 1fr;gap:16px;position:relative;padding:0 0 22px 0}
+.roadmap li:before{content:"";position:absolute;inset-inline-start:45px;top:44px;bottom:-2px;width:3px;background:rgba(122,160,196,.25)}
+.roadmap li:last-child:before{display:none}
+.roadver{width:92px;height:44px;border-radius:14px;display:grid;place-items:center;text-align:center;font-weight:900;font-size:13px;
+ background:rgba(122,160,196,.14);border:1px solid var(--border);position:relative;z-index:1;padding:4px}
+.roadmap li.done .roadver{background:rgba(74,222,128,.2);color:#a7f36b}
+.roadmap li.current .roadver{background:linear-gradient(135deg,#38e1ff,#a7f36b);color:#06202b}
+.roadmap li div{border:1px solid var(--border);border-radius:14px;padding:13px 15px;background:var(--surface)}
+.roadmap p{color:var(--muted);margin:5px 0;line-height:1.55}.roadmap small{font-weight:800}
+.nfttools{align-items:end;flex-wrap:wrap}
+.nftgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:14px 0}
+.nftcard{border:1px solid var(--border);border-radius:16px;padding:8px;background:var(--surface);color:var(--text);
+ display:grid;gap:7px;text-align:start;cursor:pointer;font:inherit;transition:transform .15s ease,border-color .15s ease}
+.nftcard:hover{transform:translateY(-3px);border-color:var(--accent)}
+.nftcard.owned{outline:2px solid #ffd968}
+.nftart svg{width:100%;height:auto;display:block;border-radius:11px}
+.nftmeta{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.nftcard small{color:var(--muted);font-size:11px}
+.raritybadge{font-style:normal;font-size:10px;font-weight:900;letter-spacing:.05em;padding:3px 7px;border-radius:99px;background:rgba(122,160,196,.2)}
+.raritybadge.rare{background:rgba(56,225,255,.25);color:#8ee9ff}
+.raritybadge.epic{background:rgba(195,155,255,.3);color:#dcc4ff}
+.raritybadge.legendary{background:rgba(255,217,104,.35);color:#ffe08a}
+.nftcard.rarity-legendary{border-color:rgba(255,217,104,.75)}
+.nftcard.rarity-epic{border-color:rgba(195,155,255,.6)}
+.nftmodal{position:fixed;inset:0;background:rgba(2,6,12,.72);z-index:80;display:grid;place-items:center;padding:18px}
+.nftmodal[hidden]{display:none}
+.nftmodalcard{position:relative;width:min(430px,100%);max-height:92vh;overflow:auto;border:1px solid var(--border);
+ border-radius:20px;background:var(--bg,#0a1420);padding:18px;display:grid;gap:12px}
+.nftmodalcard h3{margin:0}
+#nftModalClose{position:absolute;top:12px;inset-inline-end:12px;width:36px;height:36px;border-radius:50%}
+.nftmodalart svg{width:100%;height:auto;display:block;border-radius:16px}
+@media(max-width:700px){.qexhero{grid-template-columns:1fr}.roadmap li{grid-template-columns:70px 1fr}.roadver{width:70px}.roadmap li:before{inset-inline-start:34px}.nftgrid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}}
+@media(prefers-reduced-motion:reduce){.nftcard{transition:none}.nftcard:hover{transform:none}}
