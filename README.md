@@ -1,6 +1,12 @@
-# QUANT EXTREME AI V113
+# QUANT EXTREME AI V114
 
 A browser-based multi-coin market dashboard (BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB) with public Binance data, indicators, email OTP accounts, P/L statistics and an automated paper-trading robot.
+
+## V114 audit fix (paper / simulation)
+- Headless audit of all 60 views, 928 buttons and 641 inputs in guest, logged-in and network-failure modes: 0 JS errors.
+- Honest market-data failure status (unreachable/retrying, not stuck Connecting); order book + live trades seed retry with honest text.
+- Worker leaderboard prices via data-api.binance.vision; copy-trader profiles refresh when the leaderboard loads or fails.
+- Logout resets v101-v111 state and margins; guest avatar, stale Arabic/V100 text and mobile floor/treasure grids fixed.
 
 ## V113 runtime fix (paper / simulation)
 - Fixed a startup crash (TDZ) that killed nav, language switcher, clock, menu and status wiring; boot now runs at end of app.js with guards.

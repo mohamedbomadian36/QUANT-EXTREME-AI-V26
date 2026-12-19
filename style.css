@@ -1210,3 +1210,14 @@ img,canvas,svg,video{max-width:100%}
  .topbalance b{font-size:15px}
  .accounttext small{display:none}
 }
+
+/* ===== V114 audit fixes: mobile grids/overflow ===== */
+.xpbar106{max-width:100%}
+pre{overflow-x:auto;max-width:100%}
+@media(max-width:860px){
+ .floor106{grid-template-columns:repeat(4,1fr)!important}
+ .treasuregrid91{grid-template-columns:repeat(5,1fr)!important}
+ .topright{gap:4px}
+ .accounttext{display:none}
+ .copilotfab96{width:48px;height:48px}
+}
