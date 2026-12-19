@@ -1,6 +1,10 @@
 // QUANT EXTREME AI V34 — 3Commas-style terminal: sidebar, top bar, smart trade, time-sorted lists
 // Auth API (Cloudflare Worker). No secrets belong here.
 const AUTH_API_BASE='https://quant-extreme-ai-auth.mbomadian23.workers.dev';
+const auth={token:localStorage.getItem('quant_token')||'',email:localStorage.getItem('quant_email')||''};
+let profile={username:'',name:'',phone:'',country:'',avatar:'',leaderboardOptIn:false,copyTarget:'',copyEnabled:false};
+function sessionFromStorage(store){const token=(store&&store.getItem('quant_token'))||'',email=(store&&store.getItem('quant_email'))||'';return{token,email,loggedIn:Boolean(token&&email)}}
+function syncAuthFromStorage(){try{const s=sessionFromStorage(localStorage);auth.token=s.token;auth.email=s.email;return s.loggedIn}catch(e){return Boolean(auth.token&&auth.email)}}
 const $=id=>document.getElementById(id);
 const COINS=[
  {s:'BTCUSDT',name:'Bitcoin',short:'BTC'},{s:'ETHUSDT',name:'Ethereum',short:'ETH'},
@@ -484,7 +488,7 @@ function checkLiquidations(){
  }
 }
 function trade(side){
- if(!localStorage.getItem('quant_token')){alert('Login with email OTP first.');return}
+ if(!syncAuthFromStorage()){alert('Login with email OTP first.');return}
  const s=$('asset').value,amount=+$('amount').value,price=state.prices[s];
  if(!price||!Number.isFinite(amount)||amount<10){alert('Enter at least 10 USDT and wait for live prices.');return}
  if(side==='BUY'&&amount>state.cash){alert('Not enough virtual cash for this margin.');return}
@@ -774,8 +778,6 @@ window.addEventListener('resize',()=>{drawChart();drawEquity();try{drawAllocatio
 load();connectLive();setInterval(load,30000);
 
 // ---- Email OTP login + persistent session, profile & portfolio ----
-const auth={token:localStorage.getItem('quant_token')||'',email:localStorage.getItem('quant_email')||''};
-let profile={username:'',name:'',phone:'',country:'',avatar:'',leaderboardOptIn:false,copyTarget:'',copyEnabled:false};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function authMsg(t){$('authMsg').textContent=t}
 function dashMsg(t){const el=$('dashMsg');if(el)el.textContent=t}
@@ -927,6 +929,7 @@ function renderAuth(){
  $('authState').textContent=loggedIn?'LOGGED IN':'LOGGED OUT';
  $('buy').disabled=!loggedIn;$('sell').disabled=!loggedIn;
  $('buy').title=loggedIn?'':'Login with email OTP first';$('sell').title=loggedIn?'':'Login with email OTP first';
+ if(loggedIn)for(const id of ['robotMsg','engineMsg','riskMsg','alertMsg','copyMsg','journalMsg']){const el=$(id);if(el&&/^Login with email OTP first/.test(el.textContent))el.textContent=''}
  renderDashboard();renderAccount();
 }
 async function apiFetch(path,opts={}){
@@ -1010,12 +1013,12 @@ $('profileForm').onsubmit=async(ev)=>{
 };
 $('robotForm').onsubmit=async(ev)=>{
  ev.preventDefault();readRobotSettings();renderRobot();
- if(!auth.token){$('robotMsg').textContent='Login with email OTP first — settings shown here only.';return}
+ if(!syncAuthFromStorage()){$('robotMsg').textContent='Login with email OTP first — settings shown here only.';return}
  $('robotMsg').textContent='Saving robot settings…';await savePortfolio();
  $('robotMsg').textContent='Robot settings saved to your account.';
 };
 $('robotToggle').onclick=async()=>{
- if(!auth.token){alert('Login with email OTP first.');return}
+ if(!syncAuthFromStorage()){alert('Login with email OTP first.');activateView('settings',{scroll:true});return}
  readRobotSettings();
  if(state.robot.emergencyStop&&!state.robot.on){$('robotMsg').textContent='Emergency stop is active — clear it first.';return}
  state.robot.on=!state.robot.on;
@@ -1158,6 +1161,7 @@ renderAlerts();loadLeaderboard();
 
 renderRobot();
 restoreSession();
+window.addEventListener('storage',e=>{if(e.key==='quant_token'||e.key==='quant_email'){if(syncAuthFromStorage())restoreSession();else renderAuth()}});
 
 // ---- V30: AI analysis, news, Fear & Greed, copy trading, PWA ----
 function clampScore(v){return Math.max(-100,Math.min(100,Math.round(v)))}
@@ -1874,7 +1878,7 @@ document.querySelectorAll('.sidenavbtn').forEach(b=>b.onclick=()=>activateView(b
 const engineFormEl=$('engineForm');
 if(engineFormEl)engineFormEl.onsubmit=async ev=>{
  ev.preventDefault();readEngineSettings();renderRobot();renderEngine();
- if(!auth.token){$('engineMsg').textContent='Login with email OTP first — settings shown here only.';return}
+ if(!syncAuthFromStorage()){$('engineMsg').textContent='Login with email OTP first — settings shown here only.';return}
  await savePortfolio();
  $('engineMsg').textContent='Engine discipline saved: x'+state.robot.leverage+' leverage, '+state.robot.cooldownMin+' min cooldown, max '+state.robot.maxPositions+' position(s), DCA '+(state.robot.dcaEnabled?'ON':'OFF')+' — paper only.';
 };
