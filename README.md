@@ -1,4 +1,11 @@
-# QUANT EXTREME AI V129
+# QUANT EXTREME AI V130
+
+## V130 — Normal vertical scroll restored
+
+- **Bug:** on phones the page would not scroll down to see below the fold.
+- **Root causes:** `html,body{overflow-x:hidden}` (V113) creates a body scroll container that can lock vertical touch scrolling in mobile browsers/WebViews; `body{overscroll-behavior-y:none}` (V119); the mobile menu set `document.body.style.overflow='hidden'` and a desynced open state (resize/rotate, bottom-nav More) could leave that lock on with no visible menu; the closed off-canvas sidebar / hidden overlays could still intercept touches; `background-attachment:fixed` and panel `content-visibility` scroll anchoring on phones.
+- **Fix:** `overflow-x:clip` on `html` only, body overflow visible + `touch-action:pan-x pan-y pinch-zoom`; overscroll restored to `auto`; menu scroll-lock only while the mobile menu is visibly open, cleared on resize >860px, boot and every view change; `[hidden]` and closed mobile sidebar get `pointer-events:none` (+ `visibility:hidden`); chart/canvas `touch-action:pan-y` so a vertical swipe over the chart scrolls the page; mobile panels `content-visibility:visible`, background scrolls. V129 kept: every load still opens at the top on Dashboard.
+- `/health` reports `V130`. Paper/demo only — no real orders, no exchange keys. Not deployed by this change.
 
 ## V129 — Dashboard on load, no forced scroll
 
