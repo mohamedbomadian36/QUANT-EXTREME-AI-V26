@@ -1,4 +1,4 @@
-// QUANT EXTREME AI V133 — Punkz HD marketplace preview (future Shibarium mint planned only, no real mint) on V131 stronger paper robot (trend filter, pullback entries, ATR stops, out-of-sample backtest validation), paper only, no wallet/API keys/real orders; on V130 dashboard on load / no forced scroll, on V128 final audit (all views/buttons; frontend fixes) on V127 daily email digest + real browser notifications on V126 settings-sync/server-backups / accessibility/keyboard/screen-reader frontend on V124 performance/code-split / real chart/order-book on V120 audit / V119 mobile/PWA/offline on V118 real server backtest + real cached leaderboard + security hardening on V117 real data / V116 server robot (Cloudflare Workers, free tier)
+// QUANT EXTREME AI V134 — Punkz HD marketplace preview (future Shibarium mint planned only, no real mint) on V131 stronger paper robot (trend filter, pullback entries, ATR stops, out-of-sample backtest validation), paper only, no wallet/API keys/real orders; on V130 dashboard on load / no forced scroll, on V128 final audit (all views/buttons; frontend fixes) on V127 daily email digest + real browser notifications on V126 settings-sync/server-backups / accessibility/keyboard/screen-reader frontend on V124 performance/code-split / real chart/order-book on V120 audit / V119 mobile/PWA/offline on V118 real server backtest + real cached leaderboard + security hardening on V117 real data / V116 server robot (Cloudflare Workers, free tier)
 // Secrets (never in code): RESEND_API_KEY, OTP_PEPPER, CMC_API_KEY  -> wrangler secret put
 // Vars: RESEND_FROM_EMAIL, ALLOWED_ORIGIN (optional override)
 // KV binding: OTP_KV
@@ -145,7 +145,7 @@ async function sendResendEmail(env, email, subject, text, html) {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: `QUANT EXTREME AI V133 <${from}>`, to: [email], subject, text, html }),
+    body: JSON.stringify({ from: `QUANT EXTREME AI V134 <${from}>`, to: [email], subject, text, html }),
   });
   return res.ok;
 }
@@ -2477,11 +2477,11 @@ async function handleTradeAlert(request, env) {
     pnl !== null ? `Realized P/L: ${pnl >= 0 ? '+' : '-'}${money(Math.abs(pnl))}` : null,
     reason ? `Reason: ${reason}` : null,
     balance !== null ? `Paper balance: ${money(balance)}` : null,
-    'Server-verified paper trade · QUANT EXTREME AI V133 · simulated, no real money was used.',
+    'Server-verified paper trade · QUANT EXTREME AI V134 · simulated, no real money was used.',
   ].filter(Boolean);
   const sent = await sendResendEmail(
     env, email,
-    `🤖 Robot ${side} ${symbol} — QUANT EXTREME AI V133 (paper)`,
+    `🤖 Robot ${side} ${symbol} — QUANT EXTREME AI V134 (paper)`,
     lines.join('\n'),
     '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>',
   );
@@ -2526,10 +2526,10 @@ async function sendPriceAlertEmail115(env, email, alert, current) {
   const lines = [
     `Price alert triggered: ${alert.symbol} is ${alert.condition} your target.`,
     `Target: $${alert.price} · Current price: $${current}`,
-    'Checked server-side by QUANT EXTREME AI V133 · PAPER MODE · not financial advice.',
+    'Checked server-side by QUANT EXTREME AI V134 · PAPER MODE · not financial advice.',
   ];
   return sendResendEmail(env, email,
-    `🔔 Price alert ${alert.symbol} ${alert.condition} $${alert.price} — QUANT EXTREME AI V133`,
+    `🔔 Price alert ${alert.symbol} ${alert.condition} $${alert.price} — QUANT EXTREME AI V134`,
     lines.join('\n'), '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>');
 }
 async function priceAlertRateLimited115(env, email) {
@@ -2596,7 +2596,7 @@ async function handleTestAlertEmail(request, env) {
   if (!env.RESEND_API_KEY) return json(request, env, 500, { error: 'Server not configured.' });
   if (await priceAlertRateLimited115(env, email)) return json(request, env, 429, { error: 'Too many alert emails. Try again later.' });
   const sent = await sendResendEmail(env, email,
-    '✅ QUANT EXTREME AI V133 — test alert email',
+    '✅ QUANT EXTREME AI V134 — test alert email',
     'Your QUANT EXTREME AI price-alert email works. Alerts are checked server-side every 5 minutes, even with the browser closed. PAPER MODE only.',
     '<p>Your <b>QUANT EXTREME AI</b> price-alert email works.</p><p>Alerts are checked server-side every 5 minutes, even with the browser closed. PAPER MODE only.</p>');
   if (!sent) return json(request, env, 502, { error: 'Could not send. Check the Resend sender: onboarding@resend.dev only delivers to the Resend account owner until a domain is verified.' });
@@ -2678,9 +2678,9 @@ export function buildDailyDigest127(portfolio, market, now = Date.now()) {
     lines.push(`Top 24h losers: ${bottom}`);
   }
   if (prices.BTCUSDT > 0) lines.push(`BTC ${money127(prices.BTCUSDT)} (${pct127(changes.BTCUSDT)} 24h)` + (prices.ETHUSDT > 0 ? ` · ETH ${money127(prices.ETHUSDT)} (${pct127(changes.ETHUSDT)} 24h)` : ''));
-  lines.push('Sent server-side by QUANT EXTREME AI V133 · PAPER MODE · virtual money only, not financial advice. Turn it off in Price Alerts → Email preferences.');
+  lines.push('Sent server-side by QUANT EXTREME AI V134 · PAPER MODE · virtual money only, not financial advice. Turn it off in Price Alerts → Email preferences.');
   return {
-    subject: `🗞 Daily digest ${money127(value)} (${pct127(pnl / STARTING_BALANCE_USD * 100)}) — QUANT EXTREME AI V133 (paper)`,
+    subject: `🗞 Daily digest ${money127(value)} (${pct127(pnl / STARTING_BALANCE_USD * 100)}) — QUANT EXTREME AI V134 (paper)`,
     text: lines.join('\n'),
     summary: { value: Math.round(value * 100) / 100, cash: Math.round((+pf.cash || 0) * 100) / 100,
       pnlPct: Math.round(pnl / STARTING_BALANCE_USD * 10000) / 100, openPositions: open.length,
@@ -3133,10 +3133,10 @@ export async function sendRobotDigestEmail116(env, email, trades, balance, note)
     (t.reason ? ` · ${t.reason}` : ''));
   if (note) lines.push(note);
   if (Number.isFinite(balance)) lines.push(`Paper balance: ${money116(balance)}`);
-  lines.push('Executed server-side by QUANT EXTREME AI V133 · PAPER MODE · simulated trades, no real money, not financial advice.');
+  lines.push('Executed server-side by QUANT EXTREME AI V134 · PAPER MODE · simulated trades, no real money, not financial advice.');
   const subject = trades.length
-    ? `🤖 Robot ${trades.map((t) => t.side + ' ' + t.s).join(', ')} — QUANT EXTREME AI V133 (paper)`
-    : '🤖 Robot stopped — QUANT EXTREME AI V133 (paper)';
+    ? `🤖 Robot ${trades.map((t) => t.side + ' ' + t.s).join(', ')} — QUANT EXTREME AI V134 (paper)`
+    : '🤖 Robot stopped — QUANT EXTREME AI V134 (paper)';
   return sendResendEmail(env, email, subject, lines.join('\n'),
     '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>');
 }
@@ -3632,7 +3632,7 @@ async function handleNews(request, env) {
   } catch { /* fall through to live fetch */ }
   const results = await Promise.all(NEWS_SOURCES.map(async (src) => {
     try {
-      const res = await fetch(src.url, { headers: { 'User-Agent': 'QUANT-EXTREME-AI-V133 news reader' } });
+      const res = await fetch(src.url, { headers: { 'User-Agent': 'QUANT-EXTREME-AI-V134 news reader' } });
       if (!res.ok) return null;
       const items = parseRss(await res.text(), src.name, 15);
       return items.length ? { name: src.name, items } : null;
@@ -3839,7 +3839,7 @@ export default {
     }
     if (request.method === 'POST' && url.pathname === '/auth/request-otp') return requestOtp(request, env);
     if (request.method === 'POST' && url.pathname === '/auth/verify-otp') return verifyOtp(request, env);
-    if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true, version: 'V133' });
+    if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true, version: 'V134' });
     if (request.method === 'GET' && url.pathname === '/auth/me') return handleMe(request, env);
     if (request.method === 'GET' && url.pathname === '/profile') return handleGetProfile(request, env);
     if (request.method === 'PUT' && url.pathname === '/profile') return handlePutProfile(request, env);

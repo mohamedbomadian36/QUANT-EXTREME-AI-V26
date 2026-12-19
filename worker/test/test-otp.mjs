@@ -257,7 +257,7 @@ assert(r.status === 200 && prof.profile.avatar === '', 'avatar removal (empty) s
 // ---- V27/V28: 8 coins, robot ALL/emailAlerts, equity, trade email alerts ----
 r = await worker.fetch(new Request('https://worker.test/health'), env);
 let health = await r.json();
-assert(r.status === 200 && health.version === 'V133', 'GET /health reports V89');
+assert(r.status === 200 && health.version === 'V134', 'GET /health reports V89');
 r = await worker.fetch(authed('/portfolio', 'PUT', {
   cash: 8000,
   positions: { BTCUSDT: 0.01, SOLUSDT: 2, SHIBUSDT: 1000000, FAKEUSDT: 5 },
@@ -948,7 +948,7 @@ assert(saved.portfolio.v86.lookback === 120 && saved.portfolio.v86.confidence ==
 const lb86 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb86.includes('v86') && !lb86.includes('crypto-crash'), 'V86 leaderboard leaks no portfolio-risk state');
 const health86 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health86.ok === true && health86.version === 'V133', 'V87 health version (via V86 block)');
+assert(health86.ok === true && health86.version === 'V134', 'V87 health version (via V86 block)');
 
 
 
@@ -976,7 +976,7 @@ assert(saved.portfolio.v87.folds === 4 && saved.portfolio.v87.mode === 'anchored
 const lb87 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb87.includes('v87') && !lb87.includes('overfit'), 'V87 leaderboard leaks no backtest-lab state');
 const health87 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health87.ok === true && health87.version === 'V133', 'V87 health version');
+assert(health87.ok === true && health87.version === 'V134', 'V87 health version');
 
 
 
@@ -1002,7 +1002,7 @@ assert(saved.portfolio.v88.region === 'US' && saved.portfolio.v88.scenario === '
 const lb88 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb88.includes('v88') && !lb88.includes('Contraction risk'), 'V88 leaderboard leaks no macro state');
 const health88 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health88.ok === true && health88.version === 'V133', 'V88 health version');
+assert(health88.ok === true && health88.version === 'V134', 'V88 health version');
 
 
 
@@ -1027,7 +1027,7 @@ assert(saved.portfolio.v89.platform === 'all' && saved.portfolio.v89.riskFilter 
 const lb89 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb89.includes('v89') && !lb89.includes('MOONCAT'), 'V89 leaderboard leaks no buzz state');
 const health89 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health89.ok === true && health89.version === 'V133', 'V89 health version');
+assert(health89.ok === true && health89.version === 'V134', 'V89 health version');
 
 
 
@@ -1052,7 +1052,7 @@ assert(saved.portfolio.v90.profile === 'balanced' && saved.portfolio.v90.capital
 const lb90 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb90.includes('v90') && !lb90.includes('retirementFv'), 'V90 leaderboard leaks no wealth state');
 const health90 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health90.ok === true && health90.version === 'V133', 'V90 health version');
+assert(health90.ok === true && health90.version === 'V134', 'V90 health version');
 
 
 // ---- V91: game center state persist + sanitize ----
@@ -1084,7 +1084,7 @@ assert(saved.portfolio.v91.chips === 1000 && saved.portfolio.v91.seed === 91 && 
 const lb91 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb91.includes('v91') && !lb91.includes('claimedChallenges'), 'V91 leaderboard leaks no game state');
 const health91 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health91.ok === true && health91.version === 'V133', 'V91 health version');
+assert(health91.ok === true && health91.version === 'V134', 'V91 health version');
 
 
 // ---- V92: NFT Lab state persist + sanitize ----
@@ -1125,7 +1125,7 @@ assert(saved.portfolio.v92.seed === 92 && saved.portfolio.v92.avatar.style === '
 const lb92 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb92.includes('v92') && !lb92.includes('totalStakedClaimed'), 'V92 leaderboard leaks no NFT Lab state');
 const health92 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health92.ok === true && health92.version === 'V133', 'V92 health version');
+assert(health92.ok === true && health92.version === 'V134', 'V92 health version');
 
 // ---- V93: automation center state persist + sanitize ----
 r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v93: {
@@ -1159,7 +1159,7 @@ assert(saved.portfolio.v93.seed === 93 && saved.portfolio.v93.voice.lang === 'en
 const lb93 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb93.includes('v93') && !lb93.includes('smartAlerts') && !lb93.includes('QuantExtremeBot'), 'V93 leaderboard leaks no automation state');
 const health93 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health93.ok === true && health93.version === 'V133', 'V93 health version');
+assert(health93.ok === true && health93.version === 'V134', 'V93 health version');
 
 // ---- V94: global settings state persist + sanitize ----
 r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v94: {
@@ -1186,7 +1186,7 @@ assert(saved.portfolio.v94.seed === 94 && saved.portfolio.v94.lang === 'en' && s
 const lb94 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb94.includes('v94') && !lb94.includes('backupSlots') && !lb94.includes('Africa/Casablanca'), 'V94 leaderboard leaks no global settings');
 const health94 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health94.ok === true && health94.version === 'V133', 'V94 health version');
+assert(health94.ok === true && health94.version === 'V134', 'V94 health version');
 
 
 // ---- V95: polish state persist + sanitize ----
@@ -1203,7 +1203,7 @@ assert(saved.portfolio.v95.seed === 95 && saved.portfolio.v95.filter === 'all', 
 const lb95 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb95.includes('v95') && !lb95.includes('auditRuns'), 'V95 leaderboard leaks no polish state');
 const health95 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health95.ok === true && health95.version === 'V133', 'V95 health version');
+assert(health95.ok === true && health95.version === 'V134', 'V95 health version');
 
 // ---- V96: copilot/workspace state persist + sanitize ----
 r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v96: {
@@ -1233,7 +1233,7 @@ assert(saved.portfolio.v96.seed === 96 && saved.portfolio.v96.layout === 'classi
 const lb96 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb96.includes('v96') && !lb96.includes('copilotLog') && !lb96.includes('favorites'), 'V96 leaderboard leaks no workspace state');
 const health96 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health96.ok === true && health96.version === 'V133', 'V96 health version');
+assert(health96.ok === true && health96.version === 'V134', 'V96 health version');
 
 
 
@@ -1260,7 +1260,7 @@ assert(saved.portfolio.v97.seed === 97 && saved.portfolio.v97.tvLayout === 'sing
 const lb97 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb97.includes('v97') && !lb97.includes('apiLog') && !lb97.includes('embedType'), 'V97 leaderboard leaks no studio state');
 const health97 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health97.ok === true && health97.version === 'V133', 'V97 health version');
+assert(health97.ok === true && health97.version === 'V134', 'V97 health version');
 
 // ---- V98: trust center state persist + sanitize ----
 r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v98: {
@@ -1285,7 +1285,7 @@ assert(saved.portfolio.v98.seed === 98 && saved.portfolio.v98.consent.essential 
 const lb98 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb98.includes('v98') && !lb98.includes('consent') && !lb98.includes('deletion') && !lb98.includes('SIM-DEL'), 'V98 leaderboard leaks no trust state');
 const health98 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health98.ok === true && health98.version === 'V133', 'V98 health version');
+assert(health98.ok === true && health98.version === 'V134', 'V98 health version');
 
 
 // ---- V99: launch kit state persist + sanitize ----
@@ -1310,7 +1310,7 @@ assert(saved.portfolio.v99.seed === 99 && saved.portfolio.v99.tourStep === 0 && 
 const lb99 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb99.includes('v99') && !lb99.includes('checklistDone') && !lb99.includes('SIM-FB') && !lb99.includes('Robot button'), 'V99 leaderboard leaks no launch/feedback state');
 const health99 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health99.ok === true && health99.version === 'V133', 'V99 health version');
+assert(health99.ok === true && health99.version === 'V134', 'V99 health version');
 
 
 // ---- V100: grand-finale state persist + sanitize ----
@@ -1331,7 +1331,7 @@ assert(saved.portfolio.v100.seed === 100 && saved.portfolio.v100.guideSection ==
 const lb100 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb100.includes('v100') && !lb100.includes('qaDone') && !lb100.includes('celebratedAt'), 'V100 leaderboard leaks no finale state');
 const health100 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health100.ok === true && health100.version === 'V133', 'V100 health version (now V101)');
+assert(health100.ok === true && health100.version === 'V134', 'V100 health version (now V101)');
 
 
 
@@ -1362,7 +1362,7 @@ assert(saved.portfolio.v101.seed === 101 && saved.portfolio.v101.notes.length ==
 const lb101 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb101.includes('v101') && !lb101.includes('hypotheses') && !lb101.includes('dqLast'), 'V101 leaderboard leaks no research state');
 const health101 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health101.ok === true && health101.version === 'V133', 'V101 health version');
+assert(health101.ok === true && health101.version === 'V134', 'V101 health version');
 
 // ---- V102 verified record state ----
 r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v102: {
@@ -1389,7 +1389,7 @@ assert(saved.portfolio.v102.anchor === null && saved.portfolio.v102.certs.length
 const lb102 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb102.includes('v102') && !lb102.includes('anchor') && !lb102.includes('CERT-'), 'V102 leaderboard leaks no verified-record state');
 const health102 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health102.ok === true && health102.version === 'V133', 'V102 health version');
+assert(health102.ok === true && health102.version === 'V134', 'V102 health version');
 
 
 // ---- V103 product polish state ----
@@ -1420,7 +1420,7 @@ assert(saved.portfolio.v103.onboarding.done === false && saved.portfolio.v103.pr
 const lb103 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb103.includes('v103') && !lb103.includes('onboarding') && !lb103.includes('toastLog'), 'V103 leaderboard leaks no polish state');
 const health103 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health103.ok === true && health103.version === 'V133', 'V103 health version');
+assert(health103.ok === true && health103.version === 'V134', 'V103 health version');
 
 
 
@@ -1455,7 +1455,7 @@ assert(saved.portfolio.v104.seed === 104 && saved.portfolio.v104.agent.agents ==
 const lb104 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb104.includes('v104') && !lb104.includes('cascade') && !lb104.includes('spoofPct'), 'V104 leaderboard leaks no simulation state');
 const health104 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health104.ok === true && health104.version === 'V133', 'V104 health version');
+assert(health104.ok === true && health104.version === 'V134', 'V104 health version');
 
 
 
@@ -1495,7 +1495,7 @@ assert(saved.portfolio.v105.seed === 105 && saved.portfolio.v105.tier === 'free'
 const lb105 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb105.includes('v105') && !lb105.includes('strategyNfts') && !lb105.includes('credits'), 'V105 leaderboard leaks no signal-market state');
 const health105 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health105.ok === true && health105.version === 'V133', 'V105 health version');
+assert(health105.ok === true && health105.version === 'V134', 'V105 health version');
 
 
 // ---- V106 metaverse state ----
@@ -1530,7 +1530,7 @@ assert(saved.portfolio.v106.seed === 106 && saved.portfolio.v106.zone === 'BTCUS
 const lb106 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb106.includes('v106') && !lb106.includes('avatar') && !lb106.includes('spatial'), 'V106 leaderboard leaks no metaverse state');
 const health106 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health106.ok === true && health106.version === 'V133', 'V106 health version');
+assert(health106.ok === true && health106.version === 'V134', 'V106 health version');
 
 // ---- V107 hedge fund state ----
 r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v107: {
@@ -1569,7 +1569,7 @@ assert(saved.portfolio.v107.seed === 107 && saved.portfolio.v107.fund.navPerShar
 const lb107 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb107.includes('v107') && !lb107.includes('highWaterMark') && !lb107.includes('investors'), 'V107 leaderboard leaks no hedge-fund state');
 const health107 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health107.ok === true && health107.version === 'V133', 'V107 health version');
+assert(health107.ok === true && health107.version === 'V134', 'V107 health version');
 
 // ---- V108 exchange state ----
 r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v108: {
@@ -1611,7 +1611,7 @@ assert(saved.portfolio.v108.seed === 108 && saved.portfolio.v108.book.orders.len
 const lb108 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb108.includes('v108') && !lb108.includes('matching') && !lb108.includes('ieo'), 'V108 leaderboard leaks no exchange state');
 const health108 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health108.ok === true && health108.version === 'V133', 'V108 health version');
+assert(health108.ok === true && health108.version === 'V134', 'V108 health version');
 
 
 // ---- V109 blockchain state ----
@@ -1650,7 +1650,7 @@ assert(saved.portfolio.v109.seed === 109 && saved.portfolio.v109.chain.height ==
 const lb109 = JSON.stringify(await (await worker.fetch(new Request('http://worker/leaderboard'), env)).json());
 assert(!lb109.includes('v109') && !lb109.includes('mempool') && !lb109.includes('consensus'), 'V109 leaderboard leaks no blockchain state');
 const health109 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health109.ok === true && health109.version === 'V133', 'V109 health version');
+assert(health109.ok === true && health109.version === 'V134', 'V109 health version');
 
 
 // ---- V110 AI-agent state ----
@@ -1700,7 +1700,7 @@ assert(saved.portfolio.v110.seed === 110 && saved.portfolio.v110.swarm.cash === 
 const lb110 = JSON.stringify(await (await worker.fetch(new Request('http://worker/leaderboard'), env)).json());
 assert(!lb110.includes('v110') && !lb110.includes('guardrails') && !lb110.includes('entryVotes'), 'V110 leaderboard leaks no agent state');
 const health110 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health110.ok === true && health110.version === 'V133', 'V110 health version');
+assert(health110.ok === true && health110.version === 'V134', 'V110 health version');
 
 
 // ---- V111 quantum-lab state ----
@@ -1751,7 +1751,7 @@ assert(saved.portfolio.v111.seed === 111 && saved.portfolio.v111.qubit.cash === 
 const lb111 = JSON.stringify(await (await worker.fetch(new Request('http://worker/leaderboard'), env)).json());
 assert(!lb111.includes('v111') && !lb111.includes('qubit') && !lb111.includes('entanglement'), 'V111 leaderboard leaks no quantum state');
 const health111 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health111.ok === true && health111.version === 'V133', 'V111 health version');
+assert(health111.ok === true && health111.version === 'V134', 'V111 health version');
 
 
 // ---- V115: portfolio revisions, robot runtime, server price-alert cron ----
@@ -1817,7 +1817,7 @@ r = await worker.fetch(authed('/alerts/test-email', 'POST', {}), env);
 assert(r.status === 200 && sentEmail.body.subject.includes('test alert'), 'V115 test-email sends to session email');
 
 const health115 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health115.ok === true && health115.version === 'V133', 'V115 health version');
+assert(health115.ok === true && health115.version === 'V134', 'V115 health version');
 
 
 // ---- V116: server robot tick (cron) + real email trade alerts ----
@@ -1850,7 +1850,7 @@ assert(tick116.trades.length === 1 && tick116.trades[0].side === 'BUY' && tick11
 assert(stored116('robot116@example.com').cash === 9900 && stored116('robot116@example.com').positions.BTCUSDT > 0, 'V116 server BUY saved to portfolio');
 assert(stored116('robot116@example.com').trades[0].source === 'robot' && stored116('robot116@example.com').trades[0].note === 'server cron', 'V116 server trade labelled robot/server cron');
 assert(stored116('robot116@example.com').robotRuntime.lastTickAt === NOW116, 'V116 lastTickAt persisted');
-assert(tick116.emailed === true && sentEmail.body.to[0] === 'robot116@example.com' && sentEmail.body.subject.includes('V133') && sentEmail.body.text.includes('PAPER'), 'V116 digest email to account owner only');
+assert(tick116.emailed === true && sentEmail.body.to[0] === 'robot116@example.com' && sentEmail.body.subject.includes('V134') && sentEmail.body.text.includes('PAPER'), 'V116 digest email to account owner only');
 assert(JSON.parse(store.get('robot-users') || '[]').includes('robot116@example.com'), 'V116 robot-users index maintained on save');
 
 // Browser-active skip prevents double trades; force overrides for manual tick
@@ -1948,7 +1948,7 @@ assert(r.status === 429, 'V116 manual server tick rate limit 12/hour');
 await worker.fetch(authed('/robot', 'PUT', { robot: { on: false } }), env);
 
 const health116 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health116.ok === true && health116.version === 'V133', 'V120 health version');
+assert(health116.ok === true && health116.version === 'V134', 'V120 health version');
 
 
 // ---- V117: top-20 coins, merged news, FG history, richer CMC ----
@@ -1962,7 +1962,7 @@ r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, positions: { TR
 saved = await r.json();
 assert(saved.portfolio.positions.TRXUSDT === 100 && saved.portfolio.positions.PEPEUSDT === 1000000 && !('FAKEUSDT' in saved.portfolio.positions) && saved.portfolio.robot.maxPositions === 20, 'V117 portfolio keeps top-20 positions, maxPositions 20');
 const health117 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health117.ok === true && health117.version === 'V133', 'V120 health version');
+assert(health117.ok === true && health117.version === 'V134', 'V120 health version');
 
 
 // ---- V118: real server backtest + real leaderboard + security hardening ----
@@ -2041,10 +2041,10 @@ assert(![...store.keys()].some((k) => k.includes('203.0.113.7')), 'V118 client I
   assert(await verifySessionToken(env, 'a.b.c') === null && await verifySessionToken(env, '') === null, 'V118 malformed session tokens rejected');
 }
 const health118 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health118.ok === true && health118.version === 'V133', 'V120 health version');
+assert(health118.ok === true && health118.version === 'V134', 'V120 health version');
 
 const health119 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health119.ok === true && health119.version === 'V133', 'V120 health version');
+assert(health119.ok === true && health119.version === 'V134', 'V120 health version');
 
 // ---- V123: repeat/expiry/paused alerts + server-enforced email preferences ----
 const now123 = Date.now();
@@ -2085,7 +2085,7 @@ r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 10000, trades: [], pr
 pf123 = (await r.json()).portfolio;
 assert(pf123.priceAlerts[0].repeatHours === 0 && pf123.priceAlerts[0].expiresAt === 0 && pf123.priceAlerts[0].note.length === 80, 'V123 sanitize clamps repeat/expiry/note');
 const health123 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health123.ok === true && health123.version === 'V133', 'V123 health version');
+assert(health123.ok === true && health123.version === 'V134', 'V123 health version');
 
 
 // ---- V126: real settings sync + real server backups ----
@@ -2141,7 +2141,7 @@ for (let i = 0; i < 6; i++) { r = await worker.fetch(authed('/backups', 'POST', 
 bk126 = await r.json();
 assert(bk126.backups.length === 5 && bk126.backups[0].name === 'B5', 'V126 backups capped at 5 newest first');
 const health126 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health126.ok === true && health126.version === 'V133', 'V126 health version');
+assert(health126.ok === true && health126.version === 'V134', 'V126 health version');
 
 
 // ---- V127: daily email digest (server cron, deduped, opt-in) ----
@@ -2158,7 +2158,7 @@ const digest127 = buildDailyDigest127(
     robot: { on: true }, priceAlerts: [{ symbol: 'ETHUSDT', condition: 'above', price: 4000, active: true }, { symbol: 'SOLUSDT', condition: 'below', price: 100, active: false }] },
   { prices: { BTCUSDT: 100000, ETHUSDT: 3000, SOLUSDT: 200 }, changes: { BTCUSDT: 2.5, ETHUSDT: -1.25, SOLUSDT: 5 } }, now127);
 assert(digest127.summary.value === 10000 && digest127.summary.openPositions === 1 && digest127.summary.trades24h === 1 && digest127.summary.realized24h === 50 && digest127.summary.activeAlerts === 1 && digest127.summary.robotOn === true, 'V127 digest summary math (value/positions/24h/alerts/robot)');
-assert(digest127.subject.includes('V133') && digest127.text.includes('BTCUSDT') && digest127.text.includes('Top 24h gainers') && digest127.text.includes('PAPER MODE'), 'V127 digest text has positions, movers, paper label');
+assert(digest127.subject.includes('V134') && digest127.text.includes('BTCUSDT') && digest127.text.includes('Top 24h gainers') && digest127.text.includes('PAPER MODE'), 'V127 digest text has positions, movers, paper label');
 // Seed opted-in account; cron sends once, dedupes, failure does not mark day
 store.set('portfolio:digest127@example.com', JSON.stringify({ portfolio: { cash: 10000, positions: {}, entries: {}, trades: [], robot: { on: false }, priceAlerts: [], emailPrefs: { priceAlerts: true, robotTrades: false, dailyDigest: true, digestHourUtc: 7 } }, revision: 1, updatedAt: 0 }));
 store.set('digest-users', JSON.stringify(['digest127@example.com']));
@@ -2193,7 +2193,7 @@ const pf127 = (await r.json()).portfolio;
 assert(pf127.emailPrefs.dailyDigest === true && pf127.emailPrefs.digestHourUtc === 7, 'V127 digest prefs persisted + hour clamped');
 assert(JSON.parse(store.get('digest-users') || '[]').includes('user@example.com'), 'V127 digest-users index maintained on save');
 const health127 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health127.ok === true && health127.version === 'V133', 'V127 health version');
+assert(health127.ok === true && health127.version === 'V134', 'V127 health version');
 
 
 console.log('\nAll OTP + V127 daily-digest/browser-notifications + V126 settings-sync/server-backups + V123 alerts-management/email-prefs + V122 portfolio-analytics/CSV-export + V121 chart/order-book + V120 finale-audit/reality-map + V119 mobile/PWA/offline + V118 server-backtest/leaderboard/security + V117 real-data top20/news/FG/CMC + V116 server-robot-tick/email-alerts + V115 server-alerts/robot-runtime/revisions + V111 quantum-lab-state + V110 AI-agent-state + V109 blockchain-state + V108 exchange-state + V107 hedge-fund-state + V106 metaverse-state + V105 signal-market-state + V104 deeper-simulation-state + V103 product-polish-state + V102 verified-record-state + V101 research-lab-state + V100 grand-finale-state + V99 launch-kit-state + V98 trust-center-state + V97 studio-state + V96 copilot/workspace-state + V95 final-polish changelog/audit-state + V94 global-settings lang/rtl/currency/timezone/refresh/backup-slots + V93 automation-center voice/report/smart-alerts/rules/webhook/telegram + V92 NFT-Lab avatar/fusion/staking/reminders/log + V91 game-center state/log + V90 wealth-planner settings/log + V89 social-buzz settings/log + V88 macro-desk settings/log + V87 backtest-lab settings/log + V86 portfolio-risk settings/log + V85 options settings/log + V84 market-structure settings/pairs-log + V83 order-flow/spread-history/execution-quality + V82 indicator overlay prefs + V81 a11y/bottom-nav/FAQ prefs + V80 AI-coach habits/reviews/benchmark/export + V79 DeFi-sim wallet/pools/bridge/swap/sniper/gas + V78 quant-ML settings + V77 patterns settings + V76 charts-pro settings + V75 notifications/watchlists/screener/calendar/recent-commands + V74 academy/scenario/FX/risk-calc + V73 goals/compound/report + V72 derivs/watchlist + V71 pro-orders/margin/prediction/launchpad/referral/security + V70 advisor/competition/theme + V69 rebalance/staking/lending/NFT-market/tournaments/API + V68 grid/DCA/options/futures/tax + V67 strategies/social/badges/drawings/multi-account + V66 lab/QEX/NFT + profile/portfolio + robot + username + avatar + V27 + V28 + V29 + V30 + V32 CoinMarketCap + V34 AI engine tests passed.');
@@ -2219,6 +2219,6 @@ console.log('\nAll OTP + V127 daily-digest/browser-notifications + V126 settings
   const val131 = backtestValidation131(candles131, sanitizeBacktestParams118({ symbol: 'BTCUSDT', settings: set131 }));
   assert(['validated out-of-sample', 'weak', 'failed validation', 'insufficient trades'].includes(val131.verdict), 'V131 server out-of-sample validation verdict');
   const health131 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-  assert(health131.ok === true && health131.version === 'V133', 'V131 health version');
+  assert(health131.ok === true && health131.version === 'V134', 'V131 health version');
 }
-console.log('V131 server robot tests passed.');
+console.log('V134 health + V131 server robot tests passed.');

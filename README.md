@@ -1,4 +1,17 @@
-# QUANT EXTREME AI V133
+# QUANT EXTREME AI V134
+
+## V134 — Marketplace easy to find
+
+- Problem: Marketplace sat at position 16 in the sidebar and was not in
+  the mobile bottom bar at all, so on a phone only **Market Live** (live
+  prices) was visible and Punkz HD looked missing.
+- Fix: Marketplace is now **third in the sidebar**, right under Market
+  Live, highlighted with a `Punkz HD 🐱` badge; the mobile bottom bar
+  shows **🛒 Shop** (Marketplace) next to More (Help moved into the full
+  menu); the Dashboard hero has a big **🛒 Marketplace · Punkz HD**
+  button plus a Marketplace highlight card.
+- Market Live = live prices. Marketplace = Punkz HD / Robot Mechanic
+  NFTs / QEX — still **simulated preview only, no real mint**.
 
 ## V133 — Punkz HD preview fixed (procedural, no external image)
 

@@ -9019,7 +9019,7 @@ function offlineState81(online,lastOnlineAt,now){
  return{online:false,label:'📴 Offline',banner:true,offlineForSec:last?Math.max(0,Math.round((t-last)/1000)):0,canSave:false,canLive:false};
 }
 function bottomNavItems81(active){
- return[{view:'dashboard',icon:'▦',label:'Home'},{view:'market',icon:'⚡',label:'Market'},{view:'trade',icon:'⇄',label:'Trade'},{view:'bots',icon:'⬢',label:'Robot'},{view:'help',icon:'❓',label:'Help'}]
+ return[{view:'dashboard',icon:'▦',label:'Home'},{view:'market',icon:'⚡',label:'Market'},{view:'trade',icon:'⇄',label:'Trade'},{view:'bots',icon:'⬢',label:'Robot'},{view:'marketplace',icon:'🛒',label:'Shop'}]
   .map(i=>({...i,active:i.view===active}));
 }
 function lazyPlan81(view,rendered){
@@ -9040,7 +9040,7 @@ function faqItems81(){
   {id:'nft',cat:'sim',q:'Are the 777 NFTs real?',a:'No. They are procedurally generated simulated collectibles minted with QEX points inside the Marketplace. Not on a blockchain, no real sale or transfer.'},
   {id:'offline',cat:'mobile',q:'What happens offline?',a:'The offline banner appears, live prices pause and saving waits. Last loaded paper data stays visible. When connection returns, data and saving resume automatically.'},
   {id:'install',cat:'mobile',q:'How do I install the app?',a:'Settings → Mobile app install guide. On Android Chrome tap Install app; on iPhone Safari use Share → Add to Home Screen.'},
-  {id:'bottomnav',cat:'mobile',q:'Where is the full menu on mobile?',a:'Use the bottom navigation for Home, Market, Trade, Robot and Help, or tap More (☰) for every view. You can hide the bottom bar in Help → Accessibility.'},
+  {id:'bottomnav',cat:'mobile',q:'Where is the full menu on mobile?',a:'Use the bottom navigation for Home, Market, Trade, Robot and Shop (🛒 Marketplace — Punkz HD and NFTs), or tap More (☰) for every view including Help. You can hide the bottom bar in Help → Accessibility.'},
   {id:'data',cat:'account',q:'How do I export my data?',a:'AI Coach → Export all data (JSON/CSV), or Journal → Export trades CSV. Exports contain paper data only, never passwords or keys.'},
   {id:'a11y',cat:'mobile',q:'Accessibility options?',a:'Help → Accessibility: large text, reduced motion, high contrast and bottom-nav toggle. Keyboard: Tab to move, Alt+H opens Help, Ctrl+K opens the command palette.'},
   {id:'print',cat:'account',q:'Can I print a report?',a:'Yes. Help → Print this view, or your browser print. Print styles hide navigation and buttons and show the active view in black on white.'}
