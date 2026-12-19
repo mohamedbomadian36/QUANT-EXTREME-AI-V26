@@ -1,5 +1,5 @@
-// QUANT EXTREME AI V67 service worker: cache static shell, offline fallback.
-const CACHE = 'quant-extreme-ai-v67';
+// QUANT EXTREME AI V111 service worker: cache static shell, offline fallback.
+const CACHE = 'quant-extreme-ai-v111';
 const ASSETS = ['./', './index.html', './style.css', './app.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

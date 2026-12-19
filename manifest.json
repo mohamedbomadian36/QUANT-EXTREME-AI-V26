@@ -1,7 +1,7 @@
 {
-  "name": "QUANT EXTREME AI V67",
+  "name": "QUANT EXTREME AI V111",
   "short_name": "QUANT AI",
-  "description": "Multi-coin market intelligence terminal with AI analysis, news, Fear & Greed, copy trading and paper-trading robot.",
+  "description": "Paper-trading terminal: live prices, AI scanner, V111 quantum lab (simulated circuit simulator, QAOA optimization, entanglement, qubit portfolio), V110 AI agents, V109 blockchain, V108 exchange, V107 hedge fund, robot simulator, backtesting and risk analytics. Virtual money only.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "./index.html",
@@ -11,8 +11,23 @@
   "background_color": "#060b12",
   "theme_color": "#060b12",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

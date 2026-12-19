@@ -224,7 +224,7 @@ assert(r.status === 200 && prof.profile.avatar === '', 'avatar removal (empty) s
 // ---- V27/V28: 8 coins, robot ALL/emailAlerts, equity, trade email alerts ----
 r = await worker.fetch(new Request('https://worker.test/health'), env);
 let health = await r.json();
-assert(r.status === 200 && health.version === 'V67', 'GET /health reports V67');
+assert(r.status === 200 && health.version === 'V111', 'GET /health reports V89');
 r = await worker.fetch(authed('/portfolio', 'PUT', {
   cash: 8000,
   positions: { BTCUSDT: 0.01, SOLUSDT: 2, SHIBUSDT: 1000000, FAKEUSDT: 5 },
@@ -469,6 +469,1238 @@ r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v67: 'nope' }),
 saved = await r.json();
 assert(saved.portfolio.v67.paperAccounts.length === 1 && saved.portfolio.v67.activePaperAccount === 'main', 'V67 invalid v67 safe defaults');
 
-console.log('\nAll OTP + V67 strategies/social/badges/drawings/multi-account + V66 lab/QEX/NFT + profile/portfolio + robot + username + avatar + V27 + V28 + V29 + V30 + V32 CoinMarketCap + V34 AI engine tests passed.');
+
+// ---- V68: grid/DCA/options/futures/tax persist + clamp + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v68: {
+  grid: { on: true, symbol: 'ETHUSDT', lower: 2000, upper: 4000, levels: 999, amountPerGrid: 5, mode: 'geometric', lastPrice: 3000,
+    held: [{ level: 3000, price: 3000, units: 0.03, cost: 100, ts: 1700000000000 }, { price: -1, units: 1, cost: 1 }],
+    fills: [{ side: 'BUY', symbol: 'ETHUSDT', level: 3000, price: 3000, amount: 100, units: 0.03, pnl: null, ts: 1700000000000 },
+            { side: 'BUY', symbol: 'FAKEUSDT', price: 1, amount: 1 }],
+    realizedPnl: 12.345, startedAt: 1700000000000 },
+  dca: { on: true, symbol: 'BTCUSDT', amount: 100, intervalHours: 9999, dropPct: 99, maxOrders: 0,
+    orders: [{ side: 'BUY', symbol: 'BTCUSDT', price: 100000, amount: 100, units: 0.001, reason: 'schedule', ts: 1700000000000 }],
+    lastAt: 1700000000000, totalInvested: 100, units: 0.001, avgEntry: 100000 },
+  options: [{ id: 'opt1', symbol: 'BTCUSDT', type: 'put', strike: 90000, premium: 1000, contracts: 0.01, expiryDays: 30, volPct: 60, spotAtOpen: 100000, openedAt: 1700000000000, status: 'open' },
+            { id: 'bad', symbol: 'FAKEUSDT', type: 'call', strike: 1 }],
+  futures: [{ id: 'fut1', symbol: 'ETHUSDT', side: 'short', margin: 100, leverage: 99, entry: 3000, fundingRatePct: 5, openedAt: 1700000000000, lastFundingAt: 1700000000000, fundingCashflow: -1.5, status: 'open' },
+            { id: 'bad2', symbol: 'BTCUSDT', side: 'long', margin: 0, entry: 100 }],
+  taxYear: 2025,
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v68.grid.on === true && saved.portfolio.v68.grid.levels === 50 && saved.portfolio.v68.grid.amountPerGrid === 10 && saved.portfolio.v68.grid.mode === 'geometric', 'V68 grid persist + clamp');
+assert(saved.portfolio.v68.grid.held.length === 1 && saved.portfolio.v68.grid.fills.length === 1 && saved.portfolio.v68.grid.realizedPnl === 12.35, 'V68 grid held/fills sanitize, invalid dropped');
+assert(saved.portfolio.v68.dca.intervalHours === 720 && saved.portfolio.v68.dca.dropPct === 50 && saved.portfolio.v68.dca.maxOrders === 1 && saved.portfolio.v68.dca.orders.length === 1, 'V68 DCA persist + clamp');
+assert(saved.portfolio.v68.options.length === 1 && saved.portfolio.v68.options[0].type === 'put' && saved.portfolio.v68.futures.length === 1 && saved.portfolio.v68.futures[0].leverage === 20 && saved.portfolio.v68.futures[0].fundingRatePct === 1, 'V68 options/futures persist, invalid dropped, leverage/funding clamped');
+assert(saved.portfolio.v68.taxYear === 2025 && !JSON.stringify(saved.portfolio.v68).includes('FAKEUSDT'), 'V68 tax year persist, unknown symbols dropped');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v68: { grid: { on: true, lower: 4000, upper: 2000 }, options: 'nope', futures: null, taxYear: 1800 } }), env);
+saved = await r.json();
+assert(saved.portfolio.v68.grid.on === false && saved.portfolio.v68.options.length === 0 && saved.portfolio.v68.futures.length === 0 && saved.portfolio.v68.taxYear === 2020, 'V68 invalid range forces grid off, safe defaults');
+r = await worker.fetch(new Request('https://worker.test/leaderboard'), env);
+const lb68 = await r.json();
+assert(!JSON.stringify(lb68).includes('v68') && !JSON.stringify(lb68).includes('grid'), 'V68 leaderboard leaks no bot/derivatives state');
+
+// ---- V69: rebalance/staking/lending/NFT market/tournaments/API persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v69: {
+  rebalance: { targets: { CASH: 10, BTCUSDT: 60, ETHUSDT: 30, FAKEUSDT: 99 }, thresholdPct: 99, lastAt: 123 },
+  staking: [{ id:'stk1', symbol:'ETHUSDT', amount:500, apyPct:150, lockDays:30, startedAt:1000, lastClaimAt:1000, claimed:5, status:'open' },
+            { id:'bad', symbol:'FAKEUSDT', amount:500, apyPct:5, status:'open' }],
+  lending: [{ id:'lend1', kind:'borrow', symbol:'BTCUSDT', amount:300, apyPct:8, startedAt:1000, status:'open' }],
+  nftListings: [{ id:'lst1', tokenId:7, priceQex:200, status:'listed', listedAt:1000 },
+                { id:'bad', tokenId:9999, priceQex:200, status:'listed' }],
+  nftSales: [{ tokenId:7, side:'SELL', priceQex:200, fee:5, ts:2000 }],
+  tournaments: { 'weekly-sprint': { joinedAt:1000, startValue:10000, claimed:true }, 'fake-cup': { joinedAt:1, startValue:1 } },
+  apiKeys: [{ id:'key1', name:'my-bot', prefix:'qex_sim_abcdef01', createdAt:1000, revoked:false },
+            { id:'bad', name:'x', prefix:'real-secret-key', createdAt:1000 }],
+  webhooks: [{ id:'wh1', event:'ping', url:'https://example.com/hook', status:'simulated 200 OK', ts:3000 }],
+  webhookUrl: 'https://example.com/hook',
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v69.rebalance.targets.BTCUSDT === 60 && saved.portfolio.v69.rebalance.thresholdPct === 50 && !JSON.stringify(saved.portfolio.v69).includes('FAKEUSDT'), 'V69 rebalance persist + clamp, unknown dropped');
+assert(saved.portfolio.v69.staking.length === 1 && saved.portfolio.v69.staking[0].apyPct === 100 && saved.portfolio.v69.lending[0].kind === 'borrow', 'V69 staking/lending persist + clamp, invalid dropped');
+assert(saved.portfolio.v69.nftListings.length === 1 && saved.portfolio.v69.nftSales[0].fee === 5, 'V69 NFT listings/sales persist, invalid token dropped');
+assert(saved.portfolio.v69.tournaments['weekly-sprint'].claimed === true && !saved.portfolio.v69.tournaments['fake-cup'], 'V69 tournaments persist, unknown dropped');
+assert(saved.portfolio.v69.apiKeys.length === 1 && saved.portfolio.v69.apiKeys[0].prefix === 'qex_sim_abcdef01' && saved.portfolio.v69.webhooks.length === 1, 'V69 API prefix/webhooks persist, non-simulated key dropped');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v69: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v69.staking.length === 0 && saved.portfolio.v69.rebalance.targets.BTCUSDT === 0, 'V69 invalid state safe defaults');
+r = await worker.fetch(new Request('https://worker.test/leaderboard'), env);
+const lb69 = await r.json();
+assert(!JSON.stringify(lb69).includes('v69') && !JSON.stringify(lb69).includes('qex_sim_'), 'V69 leaderboard leaks no earn/API state');
+
+
+// ---- V70: advisor profile / competition / theme persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v70: {
+  riskProfile: 'aggressive', goal: 'income',
+  competition: { joinedAt: 123, startValue: 11000, claimed: true },
+  theme: { preset: 'custom', accent: '#FF0000', bg: 'evil', surface: '#112233', text: '#ffffff', radius: 99 },
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v70.riskProfile === 'aggressive' && saved.portfolio.v70.goal === 'income', 'V70 advisor profile persist');
+assert(saved.portfolio.v70.competition.claimed === true && saved.portfolio.v70.competition.startValue === 11000, 'V70 competition persist');
+assert(saved.portfolio.v70.theme.accent === '#ff0000' && saved.portfolio.v70.theme.bg === '#060b12' && saved.portfolio.v70.theme.radius === 28, 'V70 theme sanitize/clamp, invalid colour dropped');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v70: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v70.riskProfile === 'balanced' && saved.portfolio.v70.theme.preset === 'dark', 'V70 invalid state safe defaults');
+const lb70 = JSON.stringify(await (await worker.fetch(new Request('https://worker.test/leaderboard'), env)).json());
+assert(!lb70.includes('v70') && !lb70.includes('#ff0000'), 'V70 leaderboard leaks no advisor/theme state');
+
+// ---- V71: pro orders / margin / prediction / launchpad / referral / security persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v71: {
+  orders: [{ id:'ord1', symbol:'BTCUSDT', type:'oco', side:'BUY', amountUsd:100, filledUsd:0, tpPrice:110000, slPrice:90000, status:'open', createdAt:1000 },
+           { id:'bad', symbol:'FAKEUSDT', type:'limit', amountUsd:100, status:'open' }],
+  margin: { balance: 9500, positions: [{ id:'mg1', symbol:'ETHUSDT', side:'short', mode:'cross', margin:100, leverage:99, entry:3000, status:'open', openedAt:1000 }] },
+  predictions: [{ id:'pred1', symbol:'BTCUSDT', side:'YES', strike:100000, sharePrice:5, shares:200, costQex:100, expiresAt:9999, status:'open' }],
+  launchpad: [{ id:'launch1', projectId:'mechachain', costQex:100, tokens:50, claimedTokens:0, boughtAt:1000 },
+              { id:'bad', projectId:'real-token-sale', costQex:100, tokens:1 }],
+  referral: { code:'QEX-ABC123', referredBy:'QEX-XYZ789', bonusClaimed:true, invites:4, earnedQex:100 },
+  security: { sessions:[{ id:'sess1', device:'Test Browser', startedAt:1000, lastSeenAt:2000, current:true }],
+              checklist:{ twoFaGuideRead:true, emailSecured:true, codesPrivate:false }, twoFaGuideRead:true },
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v71.orders.length === 1 && saved.portfolio.v71.orders[0].side === 'SELL', 'V71 orders persist, OCO forced sell, unknown symbol dropped');
+assert(saved.portfolio.v71.margin.balance === 9500 && saved.portfolio.v71.margin.positions[0].leverage === 10 && saved.portfolio.v71.margin.positions[0].mode === 'cross', 'V71 margin persist + leverage clamp');
+assert(saved.portfolio.v71.predictions[0].sharePrice === 0.99 && saved.portfolio.v71.predictions[0].shares === 200, 'V71 prediction persist + share price clamp');
+assert(saved.portfolio.v71.launchpad.length === 1 && saved.portfolio.v71.launchpad[0].simulated === true, 'V71 launchpad persist, unknown project dropped');
+assert(saved.portfolio.v71.referral.code === 'QEX-ABC123' && saved.portfolio.v71.referral.bonusClaimed === true, 'V71 referral persist');
+assert(saved.portfolio.v71.security.sessions.length === 1 && saved.portfolio.v71.security.twoFaGuideRead === true, 'V71 security sessions/checklist persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v71: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v71.margin.balance === 10000 && saved.portfolio.v71.orders.length === 0 && saved.portfolio.v71.referral.code === '', 'V71 invalid state safe defaults');
+const lb71 = JSON.stringify(await (await worker.fetch(new Request('https://worker.test/leaderboard'), env)).json());
+assert(!lb71.includes('v71') && !lb71.includes('QEX-ABC123') && !lb71.includes('Test Browser'), 'V71 leaderboard leaks no pro/security state');
+
+// ---- V72: derivatives-data settings + whale watchlist persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v72: {
+  symbol: 'ETHUSDT', horizon: 72,
+  watchlist: ['whale-ETH-1', 'whale-BTC-3', 'whale-ETH-1', 'real-wallet-0xabc', 42],
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v72.symbol === 'ETHUSDT' && saved.portfolio.v72.horizon === 72, 'V72 derivs settings persist');
+assert(JSON.stringify(saved.portfolio.v72.watchlist) === JSON.stringify(['whale-ETH-1', 'whale-BTC-3']), 'V72 watchlist deduped, invalid dropped');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v72: { symbol: 'FAKEUSDT', horizon: 999, watchlist: 'nope' } }), env);
+saved = await r.json();
+assert(saved.portfolio.v72.symbol === 'BTCUSDT' && saved.portfolio.v72.horizon === 24 && saved.portfolio.v72.watchlist.length === 0, 'V72 invalid state safe defaults');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v72: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v72.symbol === 'BTCUSDT' && saved.portfolio.v72.horizon === 24, 'V72 non-object safe defaults');
+const lb72 = JSON.stringify(await (await worker.fetch(new Request('https://worker.test/leaderboard'), env)).json());
+assert(!lb72.includes('v72') && !lb72.includes('whale-ETH-1'), 'V72 leaderboard leaks no derivs/watchlist state');
+
+
+// ---- V73: goals / compound / report period / selected trader persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v73: {
+  goals: [{ id:'goal1', name:'New laptop', target:5000, saved:1000, monthly:500, deadline:1893456000000, createdAt:1000 },
+          { id:'bad', name:'', target:100 }, { id:'bad2', name:'Zero', target:0 }],
+  compound: { principal:20000, monthly:300, annualRatePct:250, years:99, compoundsPerYear:7 },
+  reportPeriod: 'weekly', selectedTrader: 'alpha_1',
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v73.goals.length === 1 && saved.portfolio.v73.goals[0].name === 'New laptop', 'V73 goals persist, invalid dropped');
+assert(saved.portfolio.v73.compound.annualRatePct === 100 && saved.portfolio.v73.compound.years === 50 && saved.portfolio.v73.compound.compoundsPerYear === 12, 'V73 compound clamps');
+assert(saved.portfolio.v73.reportPeriod === 'weekly' && saved.portfolio.v73.selectedTrader === 'alpha_1', 'V73 report period + selected trader persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v73: { goals:'nope', compound:'nope', reportPeriod:'yearly', selectedTrader:'bad name!' } }), env);
+saved = await r.json();
+assert(saved.portfolio.v73.goals.length === 0 && saved.portfolio.v73.compound.principal === 10000 && saved.portfolio.v73.reportPeriod === 'daily' && saved.portfolio.v73.selectedTrader === '', 'V73 invalid state safe defaults');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v73: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v73.compound.years === 10 && saved.portfolio.v73.goals.length === 0, 'V73 non-object safe defaults');
+const lb73 = JSON.stringify(await (await worker.fetch(new Request('https://worker.test/leaderboard'), env)).json());
+assert(!lb73.includes('v73') && !lb73.includes('New laptop'), 'V73 leaderboard leaks no goals/report state');
+
+// ---- V74: academy progress / scenario / FX / risk calc persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v74: {
+  completedLessons: ['rsi','leverage','bogus-lesson','rsi'],
+  quizBest: { rsi: true, leverage: false, hacker: true },
+  scenario: 'bull', fxFrom: 'MAD', fxTo: 'BTC', fxAmount: 500,
+  riskCalc: { account: 20000, riskPct: 250, entry: 100, stop: 95, target: 115, leverage: 500, winRate: 55, avgWin: 150, avgLoss: 100 },
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && JSON.stringify(saved.portfolio.v74.completedLessons) === JSON.stringify(['rsi','leverage']), 'V74 lessons persist, unknown/dupes dropped');
+assert(saved.portfolio.v74.quizBest.rsi === true && !('leverage' in saved.portfolio.v74.quizBest) && !('hacker' in saved.portfolio.v74.quizBest), 'V74 quizBest whitelist true-only');
+assert(saved.portfolio.v74.scenario === 'bull' && saved.portfolio.v74.fxFrom === 'MAD' && saved.portfolio.v74.fxTo === 'BTC' && saved.portfolio.v74.fxAmount === 500, 'V74 scenario + FX pair persist');
+assert(saved.portfolio.v74.riskCalc.riskPct === 100 && saved.portfolio.v74.riskCalc.leverage === 100, 'V74 risk calc clamps');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v74: { completedLessons:'nope', quizBest:'nope', scenario:'moon', fxFrom:'XXX', fxTo:'', fxAmount:-5, riskCalc:'nope' } }), env);
+saved = await r.json();
+assert(saved.portfolio.v74.completedLessons.length === 0 && saved.portfolio.v74.scenario === 'crash' && saved.portfolio.v74.fxFrom === 'USD' && saved.portfolio.v74.fxTo === 'EUR' && saved.portfolio.v74.riskCalc.account === 10000, 'V74 invalid state safe defaults');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v74: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v74.fxAmount === 100 && saved.portfolio.v74.riskCalc.entry === 100, 'V74 non-object safe defaults');
+const lb74 = JSON.stringify(await (await worker.fetch(new Request('https://worker.test/leaderboard'), env)).json());
+assert(!lb74.includes('v74') && !lb74.includes('completedLessons'), 'V74 leaderboard leaks no academy state');
+
+// ---- V75: notifications / watchlists / screener / calendar / recent commands persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v75: {
+  notifications: [{ id:'n1', ts:2000, kind:'price', title:'BTC alert', body:'above 100k', read:false },
+                  { id:'n1', ts:3000, kind:'robot', title:'dupe', body:'x', read:true },
+                  { id:'n2', ts:1000, kind:'bogus', title:'', body:'y' }, { id:'', ts:5, title:'no id' }],
+  notifFilter: 'price',
+  watchlists: [{ id:'Main!', name:'Majors', symbols:['BTCUSDT','FAKEUSDT','BTCUSDT'] },
+               { id:'main', name:'Dupe id', symbols:['ETHUSDT'] },
+               { id:'dip-watch', name:'Dip watch', symbols:['SOLUSDT'] }],
+  activeWatchlist: 'dip-watch',
+  screener: { minChange:-5, maxChange:500, minRsi:-10, maxRsi:80, signal:'BUY BIAS', sort:'rsiAsc', onlyWatchlist:true },
+  calendarCategory: 'macro',
+  recentCommands: ['view:academy','coin:BTCUSDT','view:academy','bad command!','action:export'],
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v75.notifications.length === 2 && saved.portfolio.v75.notifications[0].id === 'n1', 'V75 notifications persist, deduped, newest first');
+assert(saved.portfolio.v75.notifications[1].kind === 'system' && saved.portfolio.v75.notifications[1].title === 'Notification', 'V75 notification kind/title guards');
+assert(saved.portfolio.v75.notifFilter === 'price' && saved.portfolio.v75.calendarCategory === 'macro', 'V75 notif filter + calendar category persist');
+assert(saved.portfolio.v75.watchlists.length === 2 && saved.portfolio.v75.watchlists[0].id === 'main' && JSON.stringify(saved.portfolio.v75.watchlists[0].symbols) === JSON.stringify(['BTCUSDT']), 'V75 watchlists sanitized, symbols whitelisted');
+assert(saved.portfolio.v75.activeWatchlist === 'dip-watch', 'V75 active watchlist persists');
+assert(saved.portfolio.v75.screener.maxChange === 100 && saved.portfolio.v75.screener.minRsi === 0 && saved.portfolio.v75.screener.signal === 'BUY BIAS' && saved.portfolio.v75.screener.onlyWatchlist === true, 'V75 screener clamps + persist');
+assert(JSON.stringify(saved.portfolio.v75.recentCommands) === JSON.stringify(['view:academy','coin:BTCUSDT','action:export']), 'V75 recent commands deduped/validated');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v75: { notifications:'nope', watchlists:[], activeWatchlist:'ghost', screener:{signal:'MOON',sort:'random'}, calendarCategory:'real', notifFilter:'everything', recentCommands:'nope' } }), env);
+saved = await r.json();
+assert(saved.portfolio.v75.notifications.length === 0 && saved.portfolio.v75.watchlists.length === 1 && saved.portfolio.v75.activeWatchlist === 'main', 'V75 invalid state safe watchlist defaults');
+assert(saved.portfolio.v75.screener.signal === 'any' && saved.portfolio.v75.screener.sort === 'changeDesc' && saved.portfolio.v75.calendarCategory === 'all' && saved.portfolio.v75.notifFilter === 'all', 'V75 invalid screener/calendar/filter defaults');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v75: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v75.watchlists[0].name === 'My watchlist' && saved.portfolio.v75.recentCommands.length === 0, 'V75 non-object safe defaults');
+const lb75 = JSON.stringify(await (await worker.fetch(new Request('https://worker.test/leaderboard'), env)).json());
+assert(!lb75.includes('v75') && !lb75.includes('Dip watch') && !lb75.includes('BTC alert'), 'V75 leaderboard leaks no workspace state');
+
+// ---- V76: Charts Pro settings persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v76: {
+  gridSymbols: ['ETHUSDT','BTCUSDT','ETHUSDT','FAKEUSDT','DOGEUSDT','SOLUSDT','XRPUSDT'],
+  tapeWindowSec: 30, footprintCandles: 8, footprintRows: 10, profileBins: 99, valueAreaPct: 10,
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && JSON.stringify(saved.portfolio.v76.gridSymbols) === JSON.stringify(['ETHUSDT','BTCUSDT','DOGEUSDT','SOLUSDT']), 'V76 grid symbols persist, deduped/whitelisted/capped at 4');
+assert(saved.portfolio.v76.tapeWindowSec === 30 && saved.portfolio.v76.footprintCandles === 8 && saved.portfolio.v76.footprintRows === 10, 'V76 tape/footprint settings persist');
+assert(saved.portfolio.v76.profileBins === 50 && saved.portfolio.v76.valueAreaPct === 50, 'V76 profile bins/value-area clamps');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v76: { gridSymbols: ['FAKEUSDT'], tapeWindowSec: 45, footprintCandles: 5, footprintRows: 7, profileBins: 'x', valueAreaPct: 500 } }), env);
+saved = await r.json();
+assert(JSON.stringify(saved.portfolio.v76.gridSymbols) === JSON.stringify(['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT']), 'V76 invalid grid backfills defaults');
+assert(saved.portfolio.v76.tapeWindowSec === 60 && saved.portfolio.v76.footprintCandles === 6 && saved.portfolio.v76.footprintRows === 8 && saved.portfolio.v76.profileBins === 24 && saved.portfolio.v76.valueAreaPct === 95, 'V76 invalid settings safe defaults/clamps');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v76: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v76.gridSymbols.length === 4 && saved.portfolio.v76.tapeWindowSec === 60, 'V76 non-object safe defaults');
+const lb76 = JSON.stringify(await (await worker.fetch(new Request('https://worker.test/leaderboard'), env)).json());
+assert(!lb76.includes('v76') && !lb76.includes('gridSymbols'), 'V76 leaderboard leaks no charts state');
+
+
+// ---- V77: Patterns settings persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v77: {
+  swingStrength: 5, srLevels: 10, fibDirection: 'down', minConfidence: 65,
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v77.swingStrength === 5 && saved.portfolio.v77.srLevels === 10, 'V77 swing strength + S/R levels persist');
+assert(saved.portfolio.v77.fibDirection === 'down' && saved.portfolio.v77.minConfidence === 65, 'V77 fib direction + min confidence persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v77: { swingStrength: 99, srLevels: 1, fibDirection: 'sideways', minConfidence: 500 } }), env);
+saved = await r.json();
+assert(saved.portfolio.v77.swingStrength === 5 && saved.portfolio.v77.srLevels === 3 && saved.portfolio.v77.fibDirection === 'auto' && saved.portfolio.v77.minConfidence === 90, 'V77 settings clamps + direction whitelist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v77: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v77.swingStrength === 3 && saved.portfolio.v77.srLevels === 6 && saved.portfolio.v77.fibDirection === 'auto' && saved.portfolio.v77.minConfidence === 40, 'V77 non-object safe defaults');
+const lb77 = JSON.stringify(await (await worker.fetch(new Request('https://worker.test/leaderboard'), env)).json());
+assert(!lb77.includes('v77') && !lb77.includes('swingStrength'), 'V77 leaderboard leaks no patterns state');
+
+
+// ---- V78: Quant ML settings persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v78: {
+  hidden: 12, epochs: 120, popSize: 40, generations: 20, mcPaths: 2500, mcHorizon: 180, wfFolds: 6, kellyFraction: 0.25, seed: 777,
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v78.hidden === 12 && saved.portfolio.v78.epochs === 120 && saved.portfolio.v78.popSize === 40, 'V78 NN/GA settings persist');
+assert(saved.portfolio.v78.mcPaths === 2500 && saved.portfolio.v78.wfFolds === 6 && saved.portfolio.v78.kellyFraction === 0.25 && saved.portfolio.v78.seed === 777, 'V78 MC/walk-forward/Kelly/seed persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v78: { hidden: 99, epochs: 0, popSize: 999, generations: 99, mcPaths: 99999, mcHorizon: 9999, wfFolds: 99, kellyFraction: 0.9, seed: -5 } }), env);
+saved = await r.json();
+assert(saved.portfolio.v78.hidden === 16 && saved.portfolio.v78.popSize === 60 && saved.portfolio.v78.mcPaths === 5000 && saved.portfolio.v78.wfFolds === 8, 'V78 settings clamps');
+assert(saved.portfolio.v78.kellyFraction === 0.5 && saved.portfolio.v78.seed === 1, 'V78 Kelly fraction whitelist + seed clamp');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v78: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v78.hidden === 8 && saved.portfolio.v78.mcPaths === 1000 && saved.portfolio.v78.kellyFraction === 0.5 && saved.portfolio.v78.seed === 42, 'V78 non-object safe defaults');
+const lb78 = JSON.stringify(await (await worker.fetch(new Request('https://worker.test/leaderboard'), env)).json());
+assert(!lb78.includes('v78') && !lb78.includes('kellyFraction'), 'V78 leaderboard leaks no quant state');
+
+
+// ---- V79: DeFi Sim state persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v79: {
+  chain: 'arbitrum', walletConnected: true, walletLabel: 'Paper wallet',
+  walletAddress: '0xabcdef0123456789abcdef0123456789abcdef01', signedMessage: '0xsimabc',
+  balances: { ethereum: { USDT: 7000, ETH: 1.5, FAKE: 99 }, solana: { USDT: 100, SOL: 7 } },
+  poolPositions: [{ poolId: 'sol-usdt-farm', amountUsd: 400, enteredAt: 1000, lastClaimAt: 2000, rewardsClaimedUsd: 3 },
+                  { poolId: 'fake-pool', amountUsd: 50 }, { poolId: 'eth-usdt-lp', amountUsd: -5 }],
+  bridgeHistory: [{ ts: 3000, fromChain: 'ethereum', toChain: 'arbitrum', token: 'USDT', amount: 1000, received: 990, feeUsd: 2.6, gasUsd: 7.56 }],
+  swapHistory: [{ ts: 4000, chain: 'ethereum', tokenIn: 'USDT', tokenOut: 'ETH', amountIn: 3000, amountOut: 0.99, feeUsd: 9, gasUsd: 4.2 }],
+  sniper: { rarity: 'epic', maxPriceQex: 600, minPower: 70, watchIds: [5, 5, 777, 9999] },
+  gasAlertGwei: 25, gasUpdatedAt: 5000,
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v79.chain === 'arbitrum' && saved.portfolio.v79.walletConnected === true && saved.portfolio.v79.walletLabel === 'Paper wallet', 'V79 simulated wallet persists');
+assert(saved.portfolio.v79.balances.ethereum.USDT === 7000 && saved.portfolio.v79.balances.ethereum.ETH === 1.5 && saved.portfolio.v79.balances.solana.SOL === 7 && !('FAKE' in saved.portfolio.v79.balances.ethereum), 'V79 simulated balances persist, unknown tokens dropped');
+assert(saved.portfolio.v79.balances.polygon.USDT === 500 && saved.portfolio.v79.balances.bnb.BNB === 1, 'V79 missing chains backfill simulated defaults');
+assert(saved.portfolio.v79.poolPositions.length === 1 && saved.portfolio.v79.poolPositions[0].poolId === 'sol-usdt-farm' && saved.portfolio.v79.poolPositions[0].amountUsd === 400, 'V79 pool positions persist, fake/negative dropped');
+assert(saved.portfolio.v79.bridgeHistory.length === 1 && saved.portfolio.v79.bridgeHistory[0].simulated === true && saved.portfolio.v79.swapHistory[0].tokenOut === 'ETH', 'V79 bridge/swap history persists as simulated');
+assert(saved.portfolio.v79.sniper.rarity === 'epic' && JSON.stringify(saved.portfolio.v79.sniper.watchIds) === '[5,777]' && saved.portfolio.v79.gasAlertGwei === 25, 'V79 sniper + gas alert persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v79: {
+  chain: 'mars', walletConnected: true, walletAddress: 'seed phrase here', walletLabel: 'x'.repeat(60),
+  balances: { ethereum: { USDT: -100, ETH: 'lots' } },
+  poolPositions: 'nope', bridgeHistory: [{ fromChain: 'mars', token: 'FAKE', amount: -1 }],
+  sniper: { rarity: 'mythic', maxPriceQex: 1, minPower: 500, watchIds: 'nope' }, gasAlertGwei: 99999,
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v79.chain === 'ethereum' && saved.portfolio.v79.walletConnected === false && saved.portfolio.v79.walletAddress === '' && saved.portfolio.v79.walletLabel.length === 24, 'V79 invalid wallet/chain guards (no seed phrases stored)');
+assert(saved.portfolio.v79.balances.ethereum.USDT === 0 && saved.portfolio.v79.balances.ethereum.ETH === 0.5 && saved.portfolio.v79.poolPositions.length === 0, 'V79 balance clamps + invalid positions dropped');
+assert(saved.portfolio.v79.bridgeHistory[0].fromChain === 'ethereum' && saved.portfolio.v79.bridgeHistory[0].token === 'USDT' && saved.portfolio.v79.bridgeHistory[0].amount === 0, 'V79 history entry sanitized');
+assert(saved.portfolio.v79.sniper.rarity === 'rare' && saved.portfolio.v79.sniper.maxPriceQex === 10 && saved.portfolio.v79.sniper.minPower === 100 && saved.portfolio.v79.gasAlertGwei === 500, 'V79 sniper/gas clamps');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v79: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v79.balances.ethereum.USDT === 8000 && saved.portfolio.v79.walletConnected === false && saved.portfolio.v79.sniper.rarity === 'rare' && saved.portfolio.v79.gasAlertGwei === 30, 'V79 non-object safe defaults');
+const lb79 = JSON.stringify(await (await worker.fetch(new Request('https://worker.test/leaderboard'), env)).json());
+assert(!lb79.includes('v79') && !lb79.includes('Paper wallet') && !lb79.includes('0xabcdef'), 'V79 leaderboard leaks no DeFi/wallet state');
+
+// ---- V80: AI Coach state persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v80: {
+  customHabits: [{ id: 'no-late-trades', label: '⭐ No late trades' }, { id: 'plan', label: 'dupe' }, { id: 'BAD ID!', label: 'x' }],
+  checks: { '2026-12-19': ['plan', 'risk', 'no-late-trades', 'fake'], 'not-a-date': ['plan'] },
+  reviews: [{ date: '2026-12-19', grade: 'B', score: 78, pnl: 25.5, trades: 3, closed: 2, focus: 'Journal everything', ts: 123 }],
+  benchmark: { btcStartPrice: 65000, startValue: 10000, startedAt: 456 },
+  goal: 'Max 5 trades a day', exportCount: 2, lastExportAt: 789,
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v80.customHabits.length === 2 && saved.portfolio.v80.goal === 'Max 5 trades a day', 'V80 custom habits + goal persist (dupe base habit dropped)');
+assert(JSON.stringify(saved.portfolio.v80.checks['2026-12-19']) === '["plan","risk","no-late-trades"]' && !saved.portfolio.v80.checks['not-a-date'], 'V80 habit checks persist, fake ids/dates dropped');
+assert(saved.portfolio.v80.reviews.length === 1 && saved.portfolio.v80.reviews[0].grade === 'B' && saved.portfolio.v80.benchmark.btcStartPrice === 65000 && saved.portfolio.v80.exportCount === 2, 'V80 reviews + benchmark + export count persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v80: {
+  customHabits: 'nope', checks: { '2026-12-19': 'plan' },
+  reviews: [{ date: '2026-12-19', grade: 'Z', score: 999, pnl: 'lots', focus: 'x'.repeat(300) }, { date: 'bad', grade: 'A' }],
+  benchmark: { btcStartPrice: -1, startValue: 0 }, goal: 'y'.repeat(300), exportCount: -5,
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v80.customHabits.length === 0 && Object.keys(saved.portfolio.v80.checks).length === 0, 'V80 invalid habits/checks dropped');
+assert(saved.portfolio.v80.reviews.length === 1 && saved.portfolio.v80.reviews[0].grade === 'C' && saved.portfolio.v80.reviews[0].score === 100 && saved.portfolio.v80.reviews[0].focus.length === 160, 'V80 review grade/score/focus clamps');
+assert(saved.portfolio.v80.benchmark.btcStartPrice === 0 && saved.portfolio.v80.benchmark.startValue === 10000 && saved.portfolio.v80.goal.length === 120 && saved.portfolio.v80.exportCount === 0, 'V80 benchmark/goal/export clamps');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v80: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v80.reviews.length === 0 && saved.portfolio.v80.benchmark.startValue === 10000 && saved.portfolio.v80.exportCount === 0, 'V80 non-object safe defaults');
+const lb80 = JSON.stringify(await (await worker.fetch(new Request('https://worker.test/leaderboard'), env)).json());
+assert(!lb80.includes('v80') && !lb80.includes('Max 5 trades') && !lb80.includes('Journal everything'), 'V80 leaderboard leaks no coach state');
+
+// ---- V81: accessibility/bottom-nav/FAQ prefs persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v81: { largeText: true, reduceMotion: true, highContrast: false, bottomNav: false, faqOpen: ['offline','fake','offline','qex'], helpSeenAt: 123, offlineEvents: 3 } }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v81.largeText === true && saved.portfolio.v81.bottomNav === false, 'V81 a11y prefs persist');
+assert(JSON.stringify(saved.portfolio.v81.faqOpen) === '["offline","qex"]' && saved.portfolio.v81.offlineEvents === 3, 'V81 faq whitelist/dedupe persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v81: { largeText: 'yes', faqOpen: 'nope', offlineEvents: 99999, helpSeenAt: -5 } }), env);
+saved = await r.json();
+assert(saved.portfolio.v81.largeText === false && saved.portfolio.v81.bottomNav === true && saved.portfolio.v81.faqOpen.length === 0 && saved.portfolio.v81.offlineEvents === 10000 && saved.portfolio.v81.helpSeenAt === 0, 'V81 invalid/clamp sanitize');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v81: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v81.bottomNav === true && saved.portfolio.v81.offlineEvents === 0, 'V81 non-object safe defaults');
+const lb81 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb81.includes('v81') && !lb81.includes('faqOpen'), 'V81 leaderboard leaks no a11y state');
+
+// ---- V82: indicator overlay prefs persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v82: { overlays: ['ema', 'ichimoku', 'vwap', 'fake', 'ema'], oscillator: 'cci' } }), env);
+saved = await r.json();
+assert(r.status === 200 && JSON.stringify(saved.portfolio.v82.overlays) === '["ema","ichimoku","vwap"]' && saved.portfolio.v82.oscillator === 'cci', 'V82 overlays whitelist/dedupe persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v82: { overlays: 'ema', oscillator: 'nope' } }), env);
+saved = await r.json();
+assert(saved.portfolio.v82.overlays.length === 0 && saved.portfolio.v82.oscillator === 'stochastic', 'V82 invalid overlays/oscillator sanitize');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v82: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v82.overlays.length === 0 && saved.portfolio.v82.oscillator === 'stochastic', 'V82 non-object safe defaults');
+const lb82 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb82.includes('v82') && !lb82.includes('overlays'), 'V82 leaderboard leaks no indicator state');
+
+// ---- V83: order-flow settings, spread history, execution snapshots persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v83: {
+  depthLevels: 99, tradeWindow: 1, orderUsd: 5, side: 'SELL', feeBps: 9999,
+  spreadHistory: [
+    { symbol: 'BTCUSDT', ts: 10000, bid: 99, ask: 101, mid: 100, spread: 2, spreadBps: 200 },
+    { symbol: 'FAKEUSDT', ts: 11000, bid: 1, ask: 2, mid: 1.5, spread: 1, spreadBps: 6666 },
+  ],
+  executions: [
+    { id: 'exec-t1', tradeId: 't1', ts: 20000, symbol: 'BTCUSDT', side: 'BUY', source: 'manual', notional: 150, arrivalMid: 100, fillPrice: 101, bestBid: 99, bestAsk: 101, spreadBps: 200, shortfallBps: 100, estimatedSlippageBps: 132, feeBps: 10, totalCostBps: 110, estimatedCostUsd: 1.65, bookFillPct: 100 },
+    { id: 'exec-fake', tradeId: 'fake', ts: 21000, symbol: 'FAKEUSDT', side: 'BUY', source: 'manual', notional: 10 },
+  ],
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v83.depthLevels === 20 && saved.portfolio.v83.tradeWindow === 5 && saved.portfolio.v83.orderUsd === 10 && saved.portfolio.v83.side === 'SELL' && saved.portfolio.v83.feeBps === 1000, 'V83 settings clamps persist');
+assert(saved.portfolio.v83.spreadHistory.length === 1 && saved.portfolio.v83.spreadHistory[0].spreadBps === 200 && saved.portfolio.v83.executions.length === 1 && saved.portfolio.v83.executions[0].totalCostBps === 110, 'V83 spread/execution persist, invalid symbols dropped');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v83: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v83.depthLevels === 10 && saved.portfolio.v83.tradeWindow === 60 && saved.portfolio.v83.spreadHistory.length === 0 && saved.portfolio.v83.executions.length === 0, 'V83 non-object safe defaults');
+const lb83 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb83.includes('v83') && !lb83.includes('spreadHistory') && !lb83.includes('executions'), 'V83 leaderboard leaks no order-flow state');
+
+
+// ---- V84: market-structure settings + pairs log persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v84: {
+  lookback: 9999, swingStrength: 99, pairA: 'ETHUSDT', pairB: 'ETHUSDT', zEntry: 99, zExit: -1, zStop: 99,
+  pairBudget: 5, feeBps: 9999, mrZ: 0, breakoutLookback: 999,
+  pairsLog: [
+    { ts: 10000, pairA: 'BTCUSDT', pairB: 'ETHUSDT', trades: 3, pnl: 12.5, winRate: 66.7, budget: 1000 },
+    { ts: 11000, pairA: 'FAKEUSDT', pairB: 'ETHUSDT', trades: 1, pnl: 1, winRate: 100, budget: 10 },
+    { ts: 12000, pairA: 'BTCUSDT', pairB: 'BTCUSDT', trades: 1, pnl: 1, winRate: 100, budget: 10 },
+  ],
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v84.lookback === 500 && saved.portfolio.v84.swingStrength === 5 && saved.portfolio.v84.zEntry === 5 && saved.portfolio.v84.zExit === 0 && saved.portfolio.v84.pairBudget === 10 && saved.portfolio.v84.feeBps === 1000 && saved.portfolio.v84.mrZ === 0.5 && saved.portfolio.v84.breakoutLookback === 100, 'V84 settings clamps persist');
+assert(saved.portfolio.v84.pairA === 'ETHUSDT' && saved.portfolio.v84.pairB !== 'ETHUSDT', 'V84 pair forced distinct');
+assert(saved.portfolio.v84.pairsLog.length === 1 && saved.portfolio.v84.pairsLog[0].pnl === 12.5, 'V84 pairs log persist, invalid/same-symbol dropped');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v84: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v84.lookback === 100 && saved.portfolio.v84.pairA === 'BTCUSDT' && saved.portfolio.v84.pairB === 'ETHUSDT' && saved.portfolio.v84.pairsLog.length === 0, 'V84 non-object safe defaults');
+const lb84 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb84.includes('v84') && !lb84.includes('pairsLog'), 'V84 leaderboard leaks no structure state');
+
+
+
+// ---- V85: options settings + simulation log persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v85: {
+  symbol: 'ETHUSDT', days: 9999, volPct: 999, ratePct: 99, strikePct: 999, skew: 99, curvature: 99,
+  contracts: 0, ivType: 'put', ivMarketPrice: -5, straddleSide: 'short',
+  strangleWidthPct: 999, condorWidthPct: 999, condorWingPct: 0, hedgeSteps: 999, hedgeMovePct: 999, feeBps: 9999,
+  log: [
+    { ts: 10000, symbol: 'BTCUSDT', strategy: 'iron condor', netDebit: -2, maxLoss: 8, maxProfit: 2, breakevenLow: 88, breakevenHigh: 112 },
+    { ts: 11000, symbol: 'FAKEUSDT', strategy: 'iron condor', netDebit: -2 },
+    { ts: 12000, symbol: 'BTCUSDT', strategy: 'naked short', netDebit: -2 },
+    { ts: 13000, symbol: 'ETHUSDT', strategy: 'short straddle', netDebit: -12, maxLoss: null, maxProfit: 12, breakevenLow: 88, breakevenHigh: 112 },
+  ],
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v85.symbol === 'ETHUSDT' && saved.portfolio.v85.days === 365 && saved.portfolio.v85.volPct === 300 && saved.portfolio.v85.ratePct === 20 && saved.portfolio.v85.strikePct === 150 && saved.portfolio.v85.skew === 2 && saved.portfolio.v85.curvature === 5 && saved.portfolio.v85.contracts === 0.0001, 'V85 settings clamps persist');
+assert(saved.portfolio.v85.ivType === 'put' && saved.portfolio.v85.ivMarketPrice === 0 && saved.portfolio.v85.straddleSide === 'short' && saved.portfolio.v85.strangleWidthPct === 50 && saved.portfolio.v85.condorWidthPct === 40 && saved.portfolio.v85.condorWingPct === 1 && saved.portfolio.v85.hedgeSteps === 50 && saved.portfolio.v85.hedgeMovePct === 20 && saved.portfolio.v85.feeBps === 1000, 'V85 strategy/hedge clamps persist');
+assert(saved.portfolio.v85.log.length === 2 && saved.portfolio.v85.log[0].strategy === 'iron condor' && saved.portfolio.v85.log[1].maxLoss === null, 'V85 log persist, invalid symbol/strategy dropped, unlimited null kept');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v85: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v85.symbol === 'BTCUSDT' && saved.portfolio.v85.days === 30 && saved.portfolio.v85.volPct === 60 && saved.portfolio.v85.log.length === 0, 'V85 non-object safe defaults');
+const lb85 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb85.includes('v85') && !lb85.includes('iron condor'), 'V85 leaderboard leaks no options state');
+
+
+
+// ---- V86: portfolio risk settings + snapshot log persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v86: {
+  lookback: 9999, confidence: 93, horizonDays: 99, riskFreePct: 99, tau: 99,
+  viewSymbol: 'FAKEUSDT', viewReturnPct: 999, viewConfidence: 0, maxWeightPct: 1, frontierPoints: 999,
+  log: [
+    { ts: 10000, confidence: 95, varPct: 2.4, cvarPct: 10, value: 10000, scenario: 'crypto-crash', stressPnlPct: -34 },
+    { ts: 11000, confidence: 99, varPct: 5, cvarPct: 12, value: 10000, scenario: 'moon', stressPnlPct: 50 },
+    { ts: 12000, confidence: 99, varPct: null, cvarPct: null, value: 8000, scenario: 'vol-spike', stressPnlPct: -8.5 },
+  ],
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v86.lookback === 500 && saved.portfolio.v86.confidence === 95 && saved.portfolio.v86.horizonDays === 30 && saved.portfolio.v86.riskFreePct === 20 && saved.portfolio.v86.tau === 1, 'V86 risk settings clamps persist');
+assert(saved.portfolio.v86.viewSymbol === 'BTCUSDT' && saved.portfolio.v86.viewReturnPct === 300 && saved.portfolio.v86.viewConfidence === 1 && saved.portfolio.v86.maxWeightPct === 15 && saved.portfolio.v86.frontierPoints === 40, 'V86 BL/frontier clamps persist');
+assert(saved.portfolio.v86.log.length === 2 && saved.portfolio.v86.log[0].scenario === 'crypto-crash' && saved.portfolio.v86.log[1].varPct === null, 'V86 risk log persist, invalid scenario dropped, null kept');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v86: { confidence: 99, viewSymbol: 'ETHUSDT' } }), env);
+saved = await r.json();
+assert(saved.portfolio.v86.confidence === 99 && saved.portfolio.v86.viewSymbol === 'ETHUSDT', 'V86 valid confidence/view symbol persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v86: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v86.lookback === 120 && saved.portfolio.v86.confidence === 95 && saved.portfolio.v86.log.length === 0, 'V86 non-object safe defaults');
+const lb86 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb86.includes('v86') && !lb86.includes('crypto-crash'), 'V86 leaderboard leaks no portfolio-risk state');
+const health86 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health86.ok === true && health86.version === 'V111', 'V87 health version (via V86 block)');
+
+
+
+// ---- V87: backtest lab settings + snapshot log persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v87: {
+  symbol: 'ETHUSDT', folds: 99, mode: 'rolling', feeBps: 9999, slippageBps: -5,
+  clusterK: 99, seasonBy: 'hour',
+  log: [
+    { ts: 10000, symbol: 'BTCUSDT', score: 150, verdict: 'high', oosPnlPct: -3.5, bestStopLoss: 1.5, bestTakeProfit: 4 },
+    { ts: 11000, symbol: 'FAKEUSDT', score: 10, verdict: 'low', oosPnlPct: 5 },
+    { ts: 12000, symbol: 'BTCUSDT', score: 10, verdict: 'moon', oosPnlPct: 5 },
+    { ts: 13000, symbol: 'ETHUSDT', score: 20, verdict: 'low', oosPnlPct: null, bestStopLoss: 2, bestTakeProfit: 6 },
+  ],
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v87.symbol === 'ETHUSDT' && saved.portfolio.v87.folds === 8 && saved.portfolio.v87.mode === 'rolling' && saved.portfolio.v87.feeBps === 1000 && saved.portfolio.v87.slippageBps === 0, 'V87 lab settings clamps persist');
+assert(saved.portfolio.v87.clusterK === 6 && saved.portfolio.v87.seasonBy === 'hour', 'V87 cluster/seasonality settings persist');
+assert(saved.portfolio.v87.log.length === 2 && saved.portfolio.v87.log[0].score === 100 && saved.portfolio.v87.log[1].oosPnlPct === null, 'V87 lab log persist, invalid symbol/verdict dropped, null kept');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v87: { folds: 3, seasonBy: 'month' } }), env);
+saved = await r.json();
+assert(saved.portfolio.v87.folds === 3 && saved.portfolio.v87.seasonBy === 'month' && saved.portfolio.v87.symbol === 'BTCUSDT', 'V87 valid folds/season persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v87: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v87.folds === 4 && saved.portfolio.v87.mode === 'anchored' && saved.portfolio.v87.log.length === 0, 'V87 non-object safe defaults');
+const lb87 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb87.includes('v87') && !lb87.includes('overfit'), 'V87 leaderboard leaks no backtest-lab state');
+const health87 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health87.ok === true && health87.version === 'V111', 'V87 health version');
+
+
+
+// ---- V88: macro desk settings + snapshot log persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v88: {
+  region: 'EU', scenario: 'dovish', summaryCount: 99, earningsDays: 999, seed: 0,
+  log: [
+    { ts: 10000, region: 'US', scenario: 'base', macroScore: 150, regime: 'Expansion', cpi: 2.8, spread2s10sBps: 42 },
+    { ts: 11000, region: 'XX', scenario: 'base', macroScore: 50, regime: 'Expansion', cpi: 2, spread2s10sBps: 0 },
+    { ts: 12000, region: 'US', scenario: 'base', macroScore: 50, regime: 'moon', cpi: 2, spread2s10sBps: 0 },
+    { ts: 13000, region: 'JP', scenario: 'stagflation', macroScore: 31, regime: 'Contraction risk', cpi: 4.5, spread2s10sBps: -55 },
+  ],
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v88.region === 'EU' && saved.portfolio.v88.scenario === 'dovish' && saved.portfolio.v88.summaryCount === 10 && saved.portfolio.v88.earningsDays === 90 && saved.portfolio.v88.seed === 1, 'V88 macro settings clamps persist');
+assert(saved.portfolio.v88.log.length === 2 && saved.portfolio.v88.log[0].macroScore === 100 && saved.portfolio.v88.log[1].regime === 'Contraction risk' && saved.portfolio.v88.log[1].spread2s10sBps === -55, 'V88 macro log persist, invalid region/regime dropped');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v88: { region: 'CN', scenario: 'hawkish', summaryCount: 3 } }), env);
+saved = await r.json();
+assert(saved.portfolio.v88.region === 'CN' && saved.portfolio.v88.scenario === 'hawkish' && saved.portfolio.v88.summaryCount === 3, 'V88 valid region/scenario persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v88: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v88.region === 'US' && saved.portfolio.v88.scenario === 'base' && saved.portfolio.v88.log.length === 0, 'V88 non-object safe defaults');
+const lb88 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb88.includes('v88') && !lb88.includes('Contraction risk'), 'V88 leaderboard leaks no macro state');
+const health88 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health88.ok === true && health88.version === 'V111', 'V88 health version');
+
+
+
+// ---- V89: social buzz desk settings + snapshot log persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v89: {
+  platform: 'telegram', riskFilter: 'high', minScore: 250, seed: 0, focus: 'MOONCAT',
+  log: [
+    { ts: 10000, platform: 'x', sentimentScore: 250, memeCount: 5, airdropCount: 2, presaleCount: 3, highRiskCount: 4 },
+    { ts: 11000, platform: 'moon', sentimentScore: 0, memeCount: 1, airdropCount: 1, presaleCount: 1, highRiskCount: 1 },
+    { ts: 12000, platform: 'reddit', sentimentScore: -42, memeCount: 12, airdropCount: 4, presaleCount: 5, highRiskCount: 9 },
+  ],
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v89.platform === 'telegram' && saved.portfolio.v89.riskFilter === 'high' && saved.portfolio.v89.minScore === 100 && saved.portfolio.v89.seed === 1 && saved.portfolio.v89.focus === 'MOONCAT', 'V89 buzz settings clamps persist');
+assert(saved.portfolio.v89.log.length === 2 && saved.portfolio.v89.log[0].sentimentScore === 100 && saved.portfolio.v89.log[1].platform === 'reddit' && saved.portfolio.v89.log[1].highRiskCount === 9, 'V89 buzz log persist, invalid platform dropped');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v89: { platform: 'youtube', riskFilter: 'extreme', minScore: 35, focus: 'BTC' } }), env);
+saved = await r.json();
+assert(saved.portfolio.v89.platform === 'youtube' && saved.portfolio.v89.riskFilter === 'extreme' && saved.portfolio.v89.minScore === 35 && saved.portfolio.v89.focus === 'SIMDOGE', 'V89 valid settings persist, invalid focus reset');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v89: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v89.platform === 'all' && saved.portfolio.v89.riskFilter === 'all' && saved.portfolio.v89.log.length === 0, 'V89 non-object safe defaults');
+const lb89 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb89.includes('v89') && !lb89.includes('MOONCAT'), 'V89 leaderboard leaks no buzz state');
+const health89 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health89.ok === true && health89.version === 'V111', 'V89 health version');
+
+
+
+
+// ---- V90: wealth planner settings + snapshot log persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v90: {
+  profile: 'growth', capital: 50, monthly: 500, years: 99, returnPct: 99, inflationPct: 3, taxRatePct: 99, goal: 500000, seed: 0,
+  log: [
+    { ts: 10000, profile: 'growth', capital: 10000, retirementFv: 200000, goalPct: 80, taxSaved: 230, dividendIncome: 400, bondIncome: 424, rentCashflow: -50 },
+    { ts: 11000, profile: 'moon', capital: 1, retirementFv: 1, goalPct: 1, taxSaved: 1, dividendIncome: 1, bondIncome: 1, rentCashflow: 1 },
+  ],
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v90.profile === 'growth' && saved.portfolio.v90.capital === 100 && saved.portfolio.v90.years === 50 && saved.portfolio.v90.returnPct === 20 && saved.portfolio.v90.taxRatePct === 60 && saved.portfolio.v90.seed === 1, 'V90 wealth settings clamps persist');
+assert(saved.portfolio.v90.log.length === 1 && saved.portfolio.v90.log[0].taxSaved === 230 && saved.portfolio.v90.log[0].rentCashflow === -50, 'V90 wealth log persist, invalid profile dropped');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v90: { profile: 'moon', capital: 20000, monthly: 100, years: 10, goal: 100000 } }), env);
+saved = await r.json();
+assert(saved.portfolio.v90.profile === 'balanced' && saved.portfolio.v90.capital === 20000 && saved.portfolio.v90.years === 10, 'V90 valid settings persist, invalid profile reset');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v90: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v90.profile === 'balanced' && saved.portfolio.v90.capital === 10000 && saved.portfolio.v90.log.length === 0, 'V90 non-object safe defaults');
+const lb90 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb90.includes('v90') && !lb90.includes('retirementFv'), 'V90 leaderboard leaks no wealth state');
+const health90 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health90.ok === true && health90.version === 'V111', 'V90 health version');
+
+
+// ---- V91: game center state persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v91: {
+  symbol: 'ETHUSDT', seed: 0, chips: 1234, round: 5, wins: 3, losses: 2, streak: 2, bestStreak: 4,
+  battleRound: 4, battleWins: 2, battleLosses: 1, battleDraws: 1, playerScore: 30, aiScore: 20,
+  dayKey: '2026-12-19', daily: { game: 9999, battle: 2, spin: 99, treasure: 5, win: 3 },
+  claimedChallenges: ['2026-12-19:play-game', 'bogus'],
+  lastSpinDay: '2026-12-19', spinCount: 7, lastSpinReward: 50,
+  huntDay: '2026-12-19', dug: [1, 1, 99, 7], found: [7, 7, 8, 9, 10], attempts: 99,
+  seasonId: '2026-12', seasonScore: 120, claimedSeasons: ['2026-12', 'nope'],
+  log: [
+    { ts: 10000, kind: 'spin', points: 50, score: 120 },
+    { ts: 11000, kind: 'moon', points: 1, score: 1 },
+    { ts: 12000, kind: 'treasure', points: 100, score: 130 },
+  ],
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v91.symbol === 'ETHUSDT' && saved.portfolio.v91.seed === 1 && saved.portfolio.v91.chips === 1234 && saved.portfolio.v91.wins === 3 && saved.portfolio.v91.playerScore === 30, 'V91 game state persist + seed clamp');
+assert(saved.portfolio.v91.daily.game === 1000 && saved.portfolio.v91.daily.spin === 10 && saved.portfolio.v91.claimedChallenges.length === 1 && saved.portfolio.v91.lastSpinReward === 50, 'V91 daily counters clamp, invalid claim dropped');
+assert(saved.portfolio.v91.dug.join() === '1,7' && saved.portfolio.v91.found.length === 3 && saved.portfolio.v91.attempts === 8 && saved.portfolio.v91.seasonScore === 120 && saved.portfolio.v91.claimedSeasons.length === 1, 'V91 treasure/season persist, invalid dropped');
+assert(saved.portfolio.v91.log.length === 2 && saved.portfolio.v91.log[0].kind === 'spin' && saved.portfolio.v91.log[1].kind === 'treasure', 'V91 game log persist, invalid kind dropped');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v91: { symbol: 'MOON', chips: -5, dayKey: '19-12-2026', seasonId: 'Dec' } }), env);
+saved = await r.json();
+assert(saved.portfolio.v91.symbol === 'BTCUSDT' && saved.portfolio.v91.chips === 0 && saved.portfolio.v91.dayKey === '' && saved.portfolio.v91.seasonId === '', 'V91 invalid symbol/day/season reset');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v91: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v91.chips === 1000 && saved.portfolio.v91.seed === 91 && saved.portfolio.v91.log.length === 0, 'V91 non-object safe defaults');
+const lb91 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb91.includes('v91') && !lb91.includes('claimedChallenges'), 'V91 leaderboard leaks no game state');
+const health91 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health91.ok === true && health91.version === 'V111', 'V91 health version');
+
+
+// ---- V92: NFT Lab state persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v92: {
+  seed: 0,
+  avatar: { prompt: 'golden robot', style: 'gold', seed: 7, name: 'Piston Mechanic #697', generatedAt: 123 },
+  fused: [
+    { id: 'F1', parents: [2, 6], rarity: 'rare', power: 50, traits: { tool: 'Welder', aura: 'Spark Ring' }, createdAt: 5 },
+    { id: 'bad', parents: [2, 2], rarity: 'rare', power: 50 },
+    { id: 'F2', parents: [35, 59], rarity: 'mythic', power: 999, traits: {}, createdAt: 6 },
+  ],
+  fusionCount: 3,
+  staked: [
+    { tokenId: 35, stakedAt: 1000, lastClaimAt: 2000, claimedQex: 57.48 },
+    { tokenId: 35, stakedAt: 1000, lastClaimAt: 2000, claimedQex: 1 },
+    { tokenId: 999, stakedAt: 1000 },
+  ],
+  totalStakedClaimed: 57.48,
+  reminders: ['2026-12-20', 'bogus', '2026-12-20'],
+  log: [
+    { ts: 10000, kind: 'fusion', points: -150 },
+    { ts: 11000, kind: 'moon', points: 1 },
+    { ts: 12000, kind: 'claim', points: 57.48 },
+  ],
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v92.seed === 1 && saved.portfolio.v92.avatar.style === 'gold' && saved.portfolio.v92.avatar.name === 'Piston Mechanic #697', 'V92 avatar persist + seed clamp');
+assert(saved.portfolio.v92.fused.length === 2 && saved.portfolio.v92.fused[0].id === 'F1' && saved.portfolio.v92.fused[0].traits.tool === 'Welder' && saved.portfolio.v92.fusionCount === 3, 'V92 fused persist, same-parent dropped');
+assert(saved.portfolio.v92.fused[1].rarity === 'common' && saved.portfolio.v92.fused[1].power === 100, 'V92 fused invalid rarity reset + power clamp');
+assert(saved.portfolio.v92.staked.length === 1 && saved.portfolio.v92.staked[0].tokenId === 35 && saved.portfolio.v92.staked[0].claimedQex === 57.48 && saved.portfolio.v92.totalStakedClaimed === 57.48, 'V92 staked persist, duplicate/invalid dropped');
+assert(saved.portfolio.v92.reminders.join() === '2026-12-20' && saved.portfolio.v92.log.length === 2 && saved.portfolio.v92.log[1].kind === 'claim', 'V92 reminders/log persist, invalid dropped');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v92: { avatar: { style: 'bogus', seed: 0 }, fused: 'nope', staked: 'nope' } }), env);
+saved = await r.json();
+assert(saved.portfolio.v92.avatar.style === 'mechanic' && saved.portfolio.v92.avatar.seed === 1 && saved.portfolio.v92.fused.length === 0 && saved.portfolio.v92.staked.length === 0, 'V92 invalid avatar/fused/staked reset');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v92: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v92.seed === 92 && saved.portfolio.v92.avatar.style === 'mechanic' && saved.portfolio.v92.log.length === 0, 'V92 non-object safe defaults');
+const lb92 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb92.includes('v92') && !lb92.includes('totalStakedClaimed'), 'V92 leaderboard leaks no NFT Lab state');
+const health92 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health92.ok === true && health92.version === 'V111', 'V92 health version');
+
+// ---- V93: automation center state persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v93: {
+  seed: 0,
+  voice: { lang: 'ar-MA', rate: 9, autoSpeak: false, log: [{ ts: 1, kind: 'heard', text: 'price of BTC' }, { ts: 2, kind: 'bogus', text: 'x' }] },
+  report: { auto: true, hour: 99, lastDay: '2026-12-19', history: [{ dateKey: '2026-12-19', mood: 'risk-on', summary: 'Daily summary', ts: 5 }, { dateKey: 'bad', summary: 'x' }] },
+  smartAlerts: [
+    { id: 'a1', name: 'BTC dip', symbol: 'BTCUSDT', metric: 'rsi', op: '<', threshold: 35, metric2: 'change', op2: '>', threshold2: 2, combine: 'AND', channel: 'telegram', cooldownMin: 0, repeat: 'once', enabled: true, createdAt: 7 },
+    { id: 'a1', symbol: 'ETHUSDT', metric: 'price', op: '>', threshold: 1 },
+    { id: 'a2', symbol: 'NOPE', metric: 'rsi', op: '<', threshold: 1 },
+  ],
+  alertLog: [{ ts: 10, kind: 'fired', text: 'alert fired' }, { ts: 11, kind: 'moon', text: 'x' }],
+  rules: [
+    { id: 'r1', name: 'Dip buy', trigger: 'rsi', symbol: 'BTCUSDT', op: '<', threshold: 35, action: 'paper_buy', amount: 99999, cooldownMin: 60, maxPerDay: 0, enabled: true, createdAt: 8 },
+    { id: 'r2', trigger: 'bogus', action: 'notify' },
+    { id: 'r3', trigger: 'daily_time', time: '25:99', action: 'report' },
+  ],
+  ruleLog: [{ ts: 12, kind: 'blocked', text: 'emergency stop' }],
+  webhook: { url: 'https://example.com/hook', event: 'bogus', log: [{ ts: 13, event: 'quant.alert', status: 200, latencyMs: 50, host: 'example.com' }] },
+  telegram: { botName: 'QuantExtremeBot', chat: [{ ts: 14, from: 'user', text: '/start' }, { ts: 15, from: 'hacker', text: 'x' }] },
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v93.seed === 1 && saved.portfolio.v93.voice.lang === 'ar-MA' && saved.portfolio.v93.voice.rate === 2 && saved.portfolio.v93.voice.log.length === 1, 'V93 voice persist + clamps');
+assert(saved.portfolio.v93.report.hour === 23 && saved.portfolio.v93.report.lastDay === '2026-12-19' && saved.portfolio.v93.report.history.length === 1, 'V93 report persist, invalid history dropped');
+assert(saved.portfolio.v93.smartAlerts.length === 1 && saved.portfolio.v93.smartAlerts[0].channel === 'telegram' && saved.portfolio.v93.smartAlerts[0].cooldownMin === 1 && saved.portfolio.v93.alertLog.length === 1, 'V93 smart alerts persist, dupe/invalid dropped');
+assert(saved.portfolio.v93.rules.length === 2 && saved.portfolio.v93.rules[0].amount === 1000 && saved.portfolio.v93.rules[0].maxPerDay === 1 && saved.portfolio.v93.rules[1].time === '08:00', 'V93 rules persist, amount cap + time reset');
+assert(saved.portfolio.v93.webhook.event === 'alert' && saved.portfolio.v93.webhook.log.length === 1 && saved.portfolio.v93.telegram.chat.length === 1, 'V93 webhook/telegram persist, invalid dropped');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v93: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v93.seed === 93 && saved.portfolio.v93.voice.lang === 'en-US' && saved.portfolio.v93.smartAlerts.length === 0 && saved.portfolio.v93.rules.length === 0, 'V93 non-object safe defaults');
+const lb93 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb93.includes('v93') && !lb93.includes('smartAlerts') && !lb93.includes('QuantExtremeBot'), 'V93 leaderboard leaks no automation state');
+const health93 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health93.ok === true && health93.version === 'V111', 'V93 health version');
+
+// ---- V94: global settings state persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v94: {
+  seed: 0, lang: 'fr', rtlMode: 'on', currency: 'MAD', rates: { EUR: 99, MAD: 9.85 },
+  timezone: 'Africa/Casablanca', refreshSec: 15, pauseHidden: false, autoBackup: true,
+  backupSlots: [
+    { id: 'bk-1', name: 'Before test', ts: 1000, size: 12345, hash: 'abc123', trades: 7, cash: 9000 },
+    { id: 'bk-1', name: 'Dupe', ts: 2000 },
+    { id: '', name: 'Bad' },
+  ],
+  log: [{ ts: 10, kind: 'backup', text: 'created' }, { ts: 11, kind: 'moon', text: 'x' }],
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v94.seed === 1 && saved.portfolio.v94.lang === 'fr' && saved.portfolio.v94.rtlMode === 'on', 'V94 lang/rtl persist + seed clamp');
+assert(saved.portfolio.v94.currency === 'MAD' && saved.portfolio.v94.rates.EUR === 5 && saved.portfolio.v94.rates.MAD === 9.85, 'V94 currency/rates persist + clamp');
+assert(saved.portfolio.v94.timezone === 'Africa/Casablanca' && saved.portfolio.v94.refreshSec === 15 && saved.portfolio.v94.pauseHidden === false && saved.portfolio.v94.autoBackup === true, 'V94 timezone/refresh/flags persist');
+assert(saved.portfolio.v94.backupSlots.length === 1 && saved.portfolio.v94.backupSlots[0].name === 'Before test' && saved.portfolio.v94.backupSlots[0].trades === 7 && saved.portfolio.v94.log.length === 1, 'V94 backup slots persist, dupe/invalid dropped');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v94: { lang: 'xx', currency: 'GBP', timezone: 'Bogus/Zone', refreshSec: 45, backupSlots: 'nope' } }), env);
+saved = await r.json();
+assert(saved.portfolio.v94.lang === 'en' && saved.portfolio.v94.currency === 'USD' && saved.portfolio.v94.timezone === 'auto' && saved.portfolio.v94.refreshSec === 30 && saved.portfolio.v94.backupSlots.length === 0, 'V94 invalid values reset to safe defaults');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v94: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v94.seed === 94 && saved.portfolio.v94.lang === 'en' && saved.portfolio.v94.currency === 'USD', 'V94 non-object safe defaults');
+const lb94 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb94.includes('v94') && !lb94.includes('backupSlots') && !lb94.includes('Africa/Casablanca'), 'V94 leaderboard leaks no global settings');
+const health94 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health94.ok === true && health94.version === 'V111', 'V94 health version');
+
+
+// ---- V95: polish state persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v95: { seed: 0, query: 'robot', filter: 'recent', auditRuns: 3, lastAuditAt: 123, log: [{ ts: 1, kind: 'audit', text: 'ok' }, { ts: 2, kind: 'moon', text: 'x' }] } }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v95.seed === 1 && saved.portfolio.v95.query === 'robot' && saved.portfolio.v95.filter === 'recent', 'V95 changelog prefs persist + seed clamp');
+assert(saved.portfolio.v95.auditRuns === 3 && saved.portfolio.v95.lastAuditAt === 123 && saved.portfolio.v95.log.length === 1, 'V95 audit runs/log persist, invalid kind dropped');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v95: { seed: 'x', query: 42, filter: 'bogus', auditRuns: -9, log: 'nope' } }), env);
+saved = await r.json();
+assert(saved.portfolio.v95.seed === 95 && saved.portfolio.v95.query === '' && saved.portfolio.v95.filter === 'all' && saved.portfolio.v95.auditRuns === 0, 'V95 invalid values reset to safe defaults');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v95: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v95.seed === 95 && saved.portfolio.v95.filter === 'all', 'V95 non-object safe defaults');
+const lb95 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb95.includes('v95') && !lb95.includes('auditRuns'), 'V95 leaderboard leaks no polish state');
+const health95 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health95.ok === true && health95.version === 'V111', 'V95 health version');
+
+// ---- V96: copilot/workspace state persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v96: {
+  seed: 0, copilotOpen: true,
+  copilotLog: [{ ts: 1, role: 'user', text: 'hi' }, { ts: 2, role: 'hacker', text: 'x' }],
+  favorites: ['trade', 'trade', 'bogus', 'copilot'], layout: 'focus', density: 'compact',
+  layouts: [
+    { id: 'a', name: 'Desk', view: 'trade', layout: 'trader', density: 'compact', ts: 1 },
+    { id: 'b', name: 'desk', view: 'bots', layout: 'classic', density: 'comfortable', ts: 2 },
+    { id: 'c', name: '', view: 'bots' },
+  ],
+  recent: [{ view: 'copilot', ts: 5 }, { view: 'bogus', ts: 6 }],
+  searchQuery: 'btc', searchScope: 'coins', timelineFilter: 'robot', shortcutsSeen: true,
+  log: [{ ts: 1, kind: 'layout', text: 'ok' }, { ts: 2, kind: 'moon', text: 'x' }],
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v96.seed === 1 && saved.portfolio.v96.copilotOpen === true && saved.portfolio.v96.copilotLog.length === 1, 'V96 copilot persist + seed clamp');
+assert(saved.portfolio.v96.favorites.join() === 'trade,copilot' && saved.portfolio.v96.layout === 'focus' && saved.portfolio.v96.density === 'compact', 'V96 favorites/layout/density persist');
+assert(saved.portfolio.v96.layouts.length === 1 && saved.portfolio.v96.layouts[0].view === 'trade' && saved.portfolio.v96.recent.length === 1, 'V96 layouts dedupe + recent persist');
+assert(saved.portfolio.v96.searchScope === 'coins' && saved.portfolio.v96.timelineFilter === 'robot' && saved.portfolio.v96.shortcutsSeen === true && saved.portfolio.v96.log.length === 1, 'V96 search/timeline/shortcuts/log persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v96: { layout: 'bogus', density: 'wide', favorites: 'nope', searchScope: 'moon', timelineFilter: 'moon' } }), env);
+saved = await r.json();
+assert(saved.portfolio.v96.layout === 'classic' && saved.portfolio.v96.density === 'comfortable' && saved.portfolio.v96.favorites.length === 3 && saved.portfolio.v96.searchScope === 'all', 'V96 invalid values reset to safe defaults');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v96: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v96.seed === 96 && saved.portfolio.v96.layout === 'classic' && saved.portfolio.v96.favorites.length === 3, 'V96 non-object safe defaults');
+const lb96 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb96.includes('v96') && !lb96.includes('copilotLog') && !lb96.includes('favorites'), 'V96 leaderboard leaks no workspace state');
+const health96 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health96.ok === true && health96.version === 'V111', 'V96 health version');
+
+
+
+// ---- V97: studio state persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v97: {
+  seed: 0, tvSymbol: 'ETHUSDT', tvInterval: '9x', tvLayout: 'quad', tvRotateSec: 999, tvAutoRotate: true,
+  deck: 'risk', slideIndex: 99, presAuto: true, shotTheme: 'light', shotShowBalance: false,
+  embedType: 'chart', embedSymbol: 'SOLUSDT', embedWidth: 10, embedHeight: 99999, embedTheme: 'light',
+  apiEndpoint: 'signal', apiSymbol: 'BNBUSDT',
+  apiLog: [{ ts: 1, endpoint: 'health', symbol: 'BTCUSDT', status: 200 }, { ts: 2, endpoint: 'hack', status: 200 }],
+  docsSection: 'safety', docsQuery: 'embed',
+  log: [{ ts: 1, kind: 'tv', text: 'ok' }, { ts: 2, kind: 'moon', text: 'x' }],
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v97.seed === 1 && saved.portfolio.v97.tvSymbol === 'ETHUSDT' && saved.portfolio.v97.tvInterval === '1h' && saved.portfolio.v97.tvLayout === 'quad' && saved.portfolio.v97.tvRotateSec === 120, 'V97 TV persist + clamps');
+assert(saved.portfolio.v97.deck === 'risk' && saved.portfolio.v97.slideIndex === 20 && saved.portfolio.v97.shotShowBalance === false && saved.portfolio.v97.embedWidth === 280 && saved.portfolio.v97.embedHeight === 1200, 'V97 deck/screenshot/embed persist');
+assert(saved.portfolio.v97.apiEndpoint === 'signal' && saved.portfolio.v97.apiLog.length === 1 && saved.portfolio.v97.docsSection === 'safety' && saved.portfolio.v97.log.length === 1, 'V97 API/docs/log persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v97: { tvSymbol: 'HACK', deck: 'moon', embedType: 'moon', apiEndpoint: 'moon', docsSection: 'moon' } }), env);
+saved = await r.json();
+assert(saved.portfolio.v97.tvSymbol === 'BTCUSDT' && saved.portfolio.v97.deck === 'market' && saved.portfolio.v97.embedType === 'ticker' && saved.portfolio.v97.apiEndpoint === 'health' && saved.portfolio.v97.docsSection === 'getting-started', 'V97 invalid values reset to safe defaults');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v97: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v97.seed === 97 && saved.portfolio.v97.tvLayout === 'single' && saved.portfolio.v97.shotShowBalance === true, 'V97 non-object safe defaults');
+const lb97 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb97.includes('v97') && !lb97.includes('apiLog') && !lb97.includes('embedType'), 'V97 leaderboard leaks no studio state');
+const health97 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health97.ok === true && health97.version === 'V111', 'V97 health version');
+
+// ---- V98: trust center state persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v98: {
+  seed: 0, auditRuns: 3, lastAuditScore: 999, lastAuditAt: 123,
+  privacySection: 'never', termsSection: 'no-advice', termsAccepted: true, termsAcceptedAt: 456, termsVersion: 'v98',
+  consent: { essential: false, analytics: true, marketing: false, choice: 'custom', ts: 5 },
+  deletion: { status: 'pending', id: 'SIM-DEL-ABC123', reason: 'privacy', requestedAt: 9, simulated: false },
+  statusChecks: [{ ts: 1, overall: 'operational', worker: 'operational' }, { ts: 2, overall: 'moon', worker: 'x' }],
+  log: [{ ts: 1, kind: 'audit', text: 'ok' }, { ts: 2, kind: 'moon', text: 'x' }],
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v98.seed === 1 && saved.portfolio.v98.auditRuns === 3 && saved.portfolio.v98.lastAuditScore === 100, 'V98 audit persist + clamps');
+assert(saved.portfolio.v98.privacySection === 'never' && saved.portfolio.v98.termsAccepted === true && saved.portfolio.v98.termsVersion === 'v98', 'V98 privacy/terms persist');
+assert(saved.portfolio.v98.consent.essential === true && saved.portfolio.v98.consent.analytics === true && saved.portfolio.v98.consent.choice === 'custom', 'V98 consent persist, essential forced on');
+assert(saved.portfolio.v98.deletion.status === 'pending' && saved.portfolio.v98.deletion.simulated === true && saved.portfolio.v98.statusChecks.length === 1 && saved.portfolio.v98.log.length === 1, 'V98 deletion simulated + status/log persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v98: { privacySection: 'moon', termsSection: 'moon', termsVersion: 'v1', consent: { choice: 'moon' }, deletion: { status: 'deleted', id: 'HACK', reason: 'moon' } } }), env);
+saved = await r.json();
+assert(saved.portfolio.v98.privacySection === 'collected' && saved.portfolio.v98.termsSection === 'paper-only' && saved.portfolio.v98.termsVersion === '' && saved.portfolio.v98.consent.choice === 'unset' && saved.portfolio.v98.deletion.status === 'none' && saved.portfolio.v98.deletion.id === '', 'V98 invalid values reset to safe defaults');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v98: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v98.seed === 98 && saved.portfolio.v98.consent.essential === true && saved.portfolio.v98.deletion.simulated === true, 'V98 non-object safe defaults');
+const lb98 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb98.includes('v98') && !lb98.includes('consent') && !lb98.includes('deletion') && !lb98.includes('SIM-DEL'), 'V98 leaderboard leaks no trust state');
+const health98 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health98.ok === true && health98.version === 'V111', 'V98 health version');
+
+
+// ---- V99: launch kit state persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v99: {
+  seed: 0, checklistDone: ['health', 'bogus', 'health', 'audit'],
+  marketingChannel: 'telegram', shareTemplate: 'nft', pressSection: 'facts',
+  tourStep: 99, tourDone: true,
+  feedback: [{ id: 'SIM-FB-ABC123', ts: 9, category: 'bug', rating: 4, message: 'Robot button hard to find', simulated: false },
+             { category: 'moon', message: 'x' }],
+  log: [{ ts: 1, kind: 'tour', text: 'ok' }, { ts: 2, kind: 'moon', text: 'x' }],
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v99.seed === 1 && saved.portfolio.v99.checklistDone.join() === 'health,audit', 'V99 checklist persist + dedupe/invalid dropped');
+assert(saved.portfolio.v99.marketingChannel === 'telegram' && saved.portfolio.v99.shareTemplate === 'nft' && saved.portfolio.v99.pressSection === 'facts', 'V99 channel/template/press persist');
+assert(saved.portfolio.v99.tourStep === 7 && saved.portfolio.v99.tourDone === true && saved.portfolio.v99.feedback.length === 1 && saved.portfolio.v99.feedback[0].simulated === true && saved.portfolio.v99.log.length === 1, 'V99 tour/feedback simulated/log persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v99: { marketingChannel: 'moon', shareTemplate: 'moon', pressSection: 'moon', feedback: [{ category: 'bug', id: 'HACK', rating: 99, message: 'hi there' }] } }), env);
+saved = await r.json();
+assert(saved.portfolio.v99.marketingChannel === 'x' && saved.portfolio.v99.shareTemplate === 'launch' && saved.portfolio.v99.pressSection === 'boilerplate' && saved.portfolio.v99.feedback[0].id === 'SIM-FB-0000' && saved.portfolio.v99.feedback[0].rating === 5, 'V99 invalid values reset, bad feedback id dropped, rating clamped');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v99: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v99.seed === 99 && saved.portfolio.v99.tourStep === 0 && saved.portfolio.v99.feedback.length === 0, 'V99 non-object safe defaults');
+const lb99 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb99.includes('v99') && !lb99.includes('checklistDone') && !lb99.includes('SIM-FB') && !lb99.includes('Robot button'), 'V99 leaderboard leaks no launch/feedback state');
+const health99 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health99.ok === true && health99.version === 'V111', 'V99 health version');
+
+
+// ---- V100: grand-finale state persist + sanitize ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v100: {
+  seed: 0, featureQuery: 'robot', featureCat: 'AI', guideSection: 'worker',
+  qaDone: ['syntax', 'bogus', 'syntax', 'health'], celebratedAt: 123,
+  log: [{ ts: 1, kind: 'qa', text: 'ok' }, { ts: 2, kind: 'moon', text: 'x' }],
+} }), env);
+saved = await r.json();
+assert(r.status === 200 && saved.portfolio.v100.seed === 1 && saved.portfolio.v100.featureQuery === 'robot' && saved.portfolio.v100.featureCat === 'AI' && saved.portfolio.v100.guideSection === 'worker', 'V100 finale prefs persist + seed clamp');
+assert(saved.portfolio.v100.qaDone.join() === 'syntax,health' && saved.portfolio.v100.celebratedAt === 123 && saved.portfolio.v100.log.length === 1, 'V100 QA dedupe/celebration/log persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v100: { featureCat: 'moon', guideSection: 'moon', qaDone: ['moon'], celebratedAt: -5 } }), env);
+saved = await r.json();
+assert(saved.portfolio.v100.featureCat === 'all' && saved.portfolio.v100.guideSection === 'frontend' && saved.portfolio.v100.qaDone.length === 0 && saved.portfolio.v100.celebratedAt === 0, 'V100 invalid values reset to safe defaults');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v100: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v100.seed === 100 && saved.portfolio.v100.guideSection === 'frontend' && saved.portfolio.v100.qaDone.length === 0, 'V100 non-object safe defaults');
+const lb100 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb100.includes('v100') && !lb100.includes('qaDone') && !lb100.includes('celebratedAt'), 'V100 leaderboard leaks no finale state');
+const health100 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health100.ok === true && health100.version === 'V111', 'V100 health version (now V101)');
+
+
+
+// ---- V101 research lab state ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v101: {
+  seed: 42,
+  notes: [{ id: 'n1', ts: 5, title: 'BTC RSI study', body: 'oversold?', tags: ['btc', 'btc', 'rsi'], pinned: true }, 'junk'],
+  hypotheses: [{ id: 'h1', ts: 6, title: 'Oversold bounce', symbol: 'BTCUSDT', metric: 'rsi', op: '<', threshold: 30, horizon: 10, direction: 'long', result: { ts: 7, samples: 20, hitRate: 65, avgFwd: 1.5, medianFwd: 1.1, verdict: 'supported' } }],
+  experiments: [{ id: 'e1', ts: 8, name: 'SL/TP sweep', params: 'sl=1.5 tp=4', seed: 42, status: 'done', metricName: 'sharpe', metricValue: 1.8, notes: 'best so far' }],
+  seeds: [{ id: 's1', ts: 9, label: 'btc-study', seed: 42 }],
+  dqLast: { symbol: 'BTCUSDT', ts: 10, rows: 100, score: 96, grade: 'A', issues: [] },
+  reportTitle: 'My study',
+  log: [{ ts: 11, kind: 'note', text: 'Note added' }, { ts: 12, kind: 'moon', text: 'no' }],
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v101.seed === 42 && saved.portfolio.v101.notes.length === 1 && saved.portfolio.v101.notes[0].tags.join() === 'btc,rsi' && saved.portfolio.v101.notes[0].pinned === true, 'V101 notes persist + tag dedupe');
+assert(saved.portfolio.v101.hypotheses[0].result.verdict === 'supported' && saved.portfolio.v101.hypotheses[0].result.hitRate === 65, 'V101 hypothesis result persists');
+assert(saved.portfolio.v101.experiments[0].status === 'done' && saved.portfolio.v101.experiments[0].metricValue === 1.8 && saved.portfolio.v101.seeds[0].seed === 42, 'V101 experiment + seed persist');
+assert(saved.portfolio.v101.dqLast.score === 96 && saved.portfolio.v101.dqLast.grade === 'A' && saved.portfolio.v101.reportTitle === 'My study' && saved.portfolio.v101.log.length === 1, 'V101 dq/report/log persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v101: { seed: 0, notes: 'x', hypotheses: [{ symbol: 'MOON', metric: 'moon', op: '!=', threshold: 99999, horizon: 0, direction: 'sideways', result: { hitRate: 150, verdict: 'moon' } }], experiments: [{ status: 'moon', metricValue: 'abc' }], dqLast: { symbol: 'MOON', score: 150, grade: 'Z' } } }), env);
+saved = await r.json();
+assert(saved.portfolio.v101.seed === 1 && saved.portfolio.v101.notes.length === 0 && saved.portfolio.v101.hypotheses[0].symbol === 'BTCUSDT' && saved.portfolio.v101.hypotheses[0].metric === 'rsi' && saved.portfolio.v101.hypotheses[0].threshold === 1000, 'V101 invalid hypothesis reset/clamped');
+assert(saved.portfolio.v101.hypotheses[0].result.hitRate === 100 && saved.portfolio.v101.hypotheses[0].result.verdict === 'inconclusive' && saved.portfolio.v101.experiments[0].status === 'planned' && saved.portfolio.v101.experiments[0].metricValue === null, 'V101 invalid result/experiment safe');
+assert(saved.portfolio.v101.dqLast.score === 100 && saved.portfolio.v101.dqLast.grade === 'F', 'V101 invalid dq clamped');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v101: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v101.seed === 101 && saved.portfolio.v101.notes.length === 0 && saved.portfolio.v101.dqLast === null, 'V101 non-object safe defaults');
+const lb101 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb101.includes('v101') && !lb101.includes('hypotheses') && !lb101.includes('dqLast'), 'V101 leaderboard leaks no research state');
+const health101 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health101.ok === true && health101.version === 'V111', 'V101 health version');
+
+// ---- V102 verified record state ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v102: {
+  anchor: { head: '0123456789abcdef', blocks: 3, ts: 4000, hashes: ['0123456789abcdef', 'nope', 'fedcba9876543210'] },
+  certs: [{ id: 'CERT-abc123', ts: 5000, username: 'mohamed', grade: 'B', head: '0123456789abcdef', closed: 12, winRate: 58.3, realized: 420.5, totalPnlPct: 4.2, value: 10420 }],
+  audit: [{ ts: 1, kind: 'anchor', text: 'Anchored chain head', head: '0123456789abcdef' }, { ts: 2, kind: 'moon', text: 'no' }],
+  lastCheck: { ts: 6000, status: 'ok', detail: 'Chain matches the anchor exactly.' },
+  profile: { displayName: 'Mohamed Q', bio: 'paper quant', visible: true, showStats: true, showChain: false, showCerts: true },
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v102.anchor.head === '0123456789abcdef' && saved.portfolio.v102.anchor.blocks === 3 && saved.portfolio.v102.anchor.hashes.length === 2, 'V102 anchor persists + bad hash dropped');
+assert(saved.portfolio.v102.certs[0].grade === 'B' && saved.portfolio.v102.certs[0].closed === 12 && saved.portfolio.v102.audit.length === 1, 'V102 cert persists + audit kind allowlist');
+assert(saved.portfolio.v102.lastCheck.status === 'ok' && saved.portfolio.v102.profile.visible === true && saved.portfolio.v102.profile.showChain === false, 'V102 lastCheck + simulated profile persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v102: {
+  anchor: { head: 'not-a-hash', blocks: 5 }, certs: [{ grade: 'Z', head: 'bad', winRate: 150, closed: -3 }],
+  lastCheck: { status: 'moon' }, profile: { visible: 'yes' },
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v102.anchor === null && saved.portfolio.v102.certs[0].grade === 'F' && saved.portfolio.v102.certs[0].head === '' && saved.portfolio.v102.certs[0].winRate === 100 && saved.portfolio.v102.certs[0].closed === 0, 'V102 invalid anchor/cert reset/clamped');
+assert(saved.portfolio.v102.lastCheck.status === 'no-anchor' && saved.portfolio.v102.profile.visible === false, 'V102 invalid check/profile safe');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v102: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v102.anchor === null && saved.portfolio.v102.certs.length === 0 && saved.portfolio.v102.audit.length === 0, 'V102 non-object safe defaults');
+const lb102 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb102.includes('v102') && !lb102.includes('anchor') && !lb102.includes('CERT-'), 'V102 leaderboard leaks no verified-record state');
+const health102 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health102.ok === true && health102.version === 'V111', 'V102 health version');
+
+
+// ---- V103 product polish state ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v103: {
+  onboarding: { done: true, step: 4, goal: 'robot', experience: 'some', risk: 'aggressive', coin: 'ETHUSDT', completedAt: 1735689600000, dismissed: false },
+  prefs: { toastsEnabled: true, toastPosition: 'top-left', toastDuration: 6000, skeletons: false, confirmDanger: true, undoLimit: 10 },
+  toastLog: [{ ts: 1, type: 'success', text: 'Welcome aboard' }, { ts: 2, type: 'moon', text: 'fallback type' }],
+  undoLog: [{ ts: 3, label: 'Onboarding choices applied', action: 'undo' }],
+  emptyDismissed: ['trades', 'trades', 'bogus', 'nfts'],
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v103.onboarding.done === true && saved.portfolio.v103.onboarding.goal === 'robot' && saved.portfolio.v103.onboarding.coin === 'ETHUSDT', 'V103 onboarding persists');
+assert(saved.portfolio.v103.prefs.toastPosition === 'top-left' && saved.portfolio.v103.prefs.toastDuration === 6000 && saved.portfolio.v103.prefs.skeletons === false && saved.portfolio.v103.prefs.undoLimit === 10, 'V103 prefs persist');
+assert(saved.portfolio.v103.toastLog.length === 2 && saved.portfolio.v103.toastLog[1].type === 'info' && saved.portfolio.v103.undoLog[0].action === 'undo', 'V103 logs persist + type fallback');
+assert(saved.portfolio.v103.emptyDismissed.join() === 'trades,nfts', 'V103 empty dismissals dedupe + allowlist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v103: {
+  onboarding: { done: 'yes', step: 99, goal: 'moon', coin: 'MOON', risk: 'wild' },
+  prefs: { toastPosition: 'moon', toastDuration: 99999, undoLimit: 0 },
+  toastLog: 'x', undoLog: [{ action: 'moon' }], emptyDismissed: 'trades',
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v103.onboarding.done === false && saved.portfolio.v103.onboarding.step === 4 && saved.portfolio.v103.onboarding.goal === 'learn' && saved.portfolio.v103.onboarding.coin === 'BTCUSDT', 'V103 invalid onboarding reset/clamped');
+assert(saved.portfolio.v103.prefs.toastPosition === 'bottom-right' && saved.portfolio.v103.prefs.toastDuration === 12000 && saved.portfolio.v103.prefs.undoLimit === 1, 'V103 invalid prefs clamped');
+assert(saved.portfolio.v103.toastLog.length === 0 && saved.portfolio.v103.undoLog[0].action === 'push' && saved.portfolio.v103.emptyDismissed.length === 0, 'V103 invalid logs safe');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v103: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v103.onboarding.done === false && saved.portfolio.v103.prefs.toastDuration === 4500 && saved.portfolio.v103.toastLog.length === 0, 'V103 non-object safe defaults');
+const lb103 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb103.includes('v103') && !lb103.includes('onboarding') && !lb103.includes('toastLog'), 'V103 leaderboard leaks no polish state');
+const health103 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health103.ok === true && health103.version === 'V111', 'V103 health version');
+
+
+
+// ---- V104 deeper simulation state ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v104: {
+  seed: 777,
+  agent: { agents: 200, steps: 300, startPrice: 250 },
+  book: { mid: 250, levels: 12, spreadBps: 12, depthUsd: 500000, marketBuyUsd: 40000 },
+  amm: { reserveX: 2000, reserveY: 500000, feePct: 0.25, tradeUsd: 8000 },
+  cascade: { startPrice: 250, shockPct: 8, positions: 120, leverage: 20 },
+  crash: { startPrice: 250, dropPct: 25, recoveryPct: 80, minutes: 90 },
+  whale: { price: 250, bookDepthUsd: 800000, whaleUsd: 300000, spoofPct: 45 },
+  runs: [{ ts: 1, kind: 'cascade', headline: 'Cascade: 40/80 liquidated' }, { ts: 2, kind: 'moon', headline: 'fallback kind' }],
+  lastKind: 'cascade',
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v104.seed === 777 && saved.portfolio.v104.agent.agents === 200 && saved.portfolio.v104.book.levels === 12, 'V104 agent/book settings persist');
+assert(saved.portfolio.v104.amm.feePct === 0.25 && saved.portfolio.v104.cascade.leverage === 20 && saved.portfolio.v104.crash.dropPct === 25, 'V104 amm/cascade/crash persist');
+assert(saved.portfolio.v104.whale.whaleUsd === 300000 && saved.portfolio.v104.runs.length === 2 && saved.portfolio.v104.runs[1].kind === 'agent' && saved.portfolio.v104.lastKind === 'cascade', 'V104 whale + run log persist + kind fallback');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v104: {
+  seed: 0, agent: { agents: 99999, steps: 1 }, book: { levels: 999, spreadBps: -5 },
+  amm: { feePct: 99 }, cascade: { leverage: 9999, shockPct: 999 }, crash: { dropPct: 999, minutes: 99999 },
+  whale: { spoofPct: 999 }, runs: 'x', lastKind: 'moon',
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v104.seed === 1 && saved.portfolio.v104.agent.agents === 1000 && saved.portfolio.v104.agent.steps === 20 && saved.portfolio.v104.book.levels === 50, 'V104 invalid agent/book clamped');
+assert(saved.portfolio.v104.amm.feePct === 10 && saved.portfolio.v104.cascade.leverage === 125 && saved.portfolio.v104.crash.dropPct === 95 && saved.portfolio.v104.whale.spoofPct === 100, 'V104 invalid amm/cascade/crash/whale clamped');
+assert(saved.portfolio.v104.runs.length === 0 && saved.portfolio.v104.lastKind === '', 'V104 invalid runs/lastKind safe');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v104: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v104.seed === 104 && saved.portfolio.v104.agent.agents === 120 && saved.portfolio.v104.runs.length === 0, 'V104 non-object safe defaults');
+const lb104 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb104.includes('v104') && !lb104.includes('cascade') && !lb104.includes('spoofPct'), 'V104 leaderboard leaks no simulation state');
+const health104 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health104.ok === true && health104.version === 'V111', 'V104 health version');
+
+
+
+// ---- V105 signal-market state ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v105: {
+  seed: 777, subscribed: ['sig1', 'sig3'],
+  published: [{ id: 'pub1', coin: 'ETHUSDT', side: 'SELL', confidence: 70, price: 3000, ts: 1000, note: 'test' }],
+  strategyNfts: [{ id: 'strat1', name: 'Falcon', coin: 'BTCUSDT', score: 92, rarity: 'legendary', power: 937, hue: 199, mintCostCredits: 100, ts: 1000 }],
+  copied: [{ id: 'bot2', allocUsd: 750, ts: 1000 }],
+  tracked: [{ id: 'trk1', source: 'Momentum Falcon', coin: 'BTCUSDT', side: 'BUY', entry: 100, exit: 110, ts: 1000, closedTs: 2000 }],
+  tier: 'pro', tierUntil: 4102444800000, lastClaimAt: 1000,
+  credits: { balance: 120, lifetimeBought: 150, lifetimeSpent: 30,
+    ledger: [{ ts: 1000, kind: 'buy', amount: 150, note: 'pack', balanceAfter: 170 }] },
+  log: [{ ts: 1000, text: 'subscribed' }],
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v105.seed === 777 && saved.portfolio.v105.subscribed.join() === 'sig1,sig3', 'V105 subscriptions persist');
+assert(saved.portfolio.v105.published[0].coin === 'ETHUSDT' && saved.portfolio.v105.published[0].side === 'SELL', 'V105 published signal persists');
+assert(saved.portfolio.v105.strategyNfts[0].rarity === 'legendary' && saved.portfolio.v105.copied[0].allocUsd === 750, 'V105 strategy NFT + copy persist');
+assert(saved.portfolio.v105.tracked[0].exit === 110 && saved.portfolio.v105.tier === 'pro', 'V105 tracked signal + tier persist');
+assert(saved.portfolio.v105.credits.balance === 120 && saved.portfolio.v105.credits.ledger[0].kind === 'buy' && saved.portfolio.v105.log.length === 1, 'V105 credits + ledger + log persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v105: {
+  seed: 0, subscribed: ['sig99', 'sig1', 'sig1'], tier: 'gold', tierUntil: -5,
+  credits: { balance: 99999999, lifetimeBought: -1, ledger: [{ ts: 1, kind: 'hack', amount: 5, note: 'x', balanceAfter: 5 }] },
+  copied: [{ id: 'bot99', allocUsd: 500 }, { id: 'bot1', allocUsd: 1 }],
+  tracked: [{ coin: 'NOPE', side: 'MOON', entry: -1, exit: 10 }],
+  strategyNfts: [{ name: 'x', rarity: 'mythic', score: 999, hue: 999 }],
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v105.seed === 1 && saved.portfolio.v105.subscribed.join() === 'sig1' && saved.portfolio.v105.tier === 'free' && saved.portfolio.v105.tierUntil === 0, 'V105 invalid seed/subs/tier safe');
+assert(saved.portfolio.v105.credits.balance === 1000000 && saved.portfolio.v105.credits.ledger[0].kind === 'spend', 'V105 credits clamped + ledger kind fallback');
+assert(saved.portfolio.v105.copied.length === 1 && saved.portfolio.v105.copied[0].allocUsd === 10, 'V105 copied allowlist + alloc clamp');
+assert(saved.portfolio.v105.tracked[0].coin === 'BTCUSDT' && saved.portfolio.v105.tracked[0].side === 'BUY' && saved.portfolio.v105.strategyNfts[0].rarity === 'common' && saved.portfolio.v105.strategyNfts[0].score === 100 && saved.portfolio.v105.strategyNfts[0].hue === 359, 'V105 tracked/NFT fallbacks + clamps');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v105: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v105.seed === 105 && saved.portfolio.v105.tier === 'free' && saved.portfolio.v105.credits.balance === 20 && saved.portfolio.v105.subscribed.length === 0, 'V105 non-object safe defaults');
+const lb105 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb105.includes('v105') && !lb105.includes('strategyNfts') && !lb105.includes('credits'), 'V105 leaderboard leaks no signal-market state');
+const health105 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health105.ok === true && health105.version === 'V111', 'V105 health version');
+
+
+// ---- V106 metaverse state ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v106: {
+  seed: 106, pos: { x: 2, y: 6 }, zone: 'ETHUSDT', visits: 5,
+  vr: { enabled: true, fov: 100, comfort: 'high' },
+  avatar: { name: 'Mohamed Bot', style: 'mechanic', color: 'gold', xp: 250 },
+  office: { theme: 'space', desk: 'cockpit', visitors: 3 },
+  spatial: { layout: 'cockpit' },
+  log: [{ ts: 1, text: 'Walked the floor' }],
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v106.pos.x === 2 && saved.portfolio.v106.zone === 'ETHUSDT' && saved.portfolio.v106.visits === 5, 'V106 floor pos/zone persist');
+assert(saved.portfolio.v106.vr.enabled === true && saved.portfolio.v106.vr.fov === 100 && saved.portfolio.v106.vr.comfort === 'high', 'V106 VR settings persist');
+assert(saved.portfolio.v106.avatar.name === 'Mohamed Bot' && saved.portfolio.v106.avatar.style === 'mechanic' && saved.portfolio.v106.avatar.xp === 250, 'V106 avatar persist');
+assert(saved.portfolio.v106.office.theme === 'space' && saved.portfolio.v106.spatial.layout === 'cockpit' && saved.portfolio.v106.log.length === 1, 'V106 office/spatial/log persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v106: {
+  seed: 0, pos: { x: 99, y: -1 }, zone: 'NOPE',
+  vr: { enabled: 'yes', fov: 999, comfort: 'wild' },
+  avatar: { style: 'pirate', color: 'pink', xp: -5 },
+  office: { theme: 'castle', desk: 'throne', visitors: -1 },
+  spatial: { layout: 'sphere' },
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v106.seed === 1 && saved.portfolio.v106.pos.x === 7 && saved.portfolio.v106.pos.y === 0 && saved.portfolio.v106.zone === 'BTCUSDT', 'V106 invalid seed/pos/zone safe');
+assert(saved.portfolio.v106.vr.enabled === false && saved.portfolio.v106.vr.fov === 120 && saved.portfolio.v106.vr.comfort === 'medium', 'V106 VR clamped + fallbacks');
+assert(saved.portfolio.v106.avatar.style === 'robot' && saved.portfolio.v106.avatar.color === 'green' && saved.portfolio.v106.avatar.xp === 0, 'V106 avatar fallbacks');
+assert(saved.portfolio.v106.office.theme === 'neon' && saved.portfolio.v106.spatial.layout === 'arc', 'V106 office/spatial fallbacks');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v106: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v106.seed === 106 && saved.portfolio.v106.zone === 'BTCUSDT' && saved.portfolio.v106.avatar.xp === 0, 'V106 non-object safe defaults');
+const lb106 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb106.includes('v106') && !lb106.includes('avatar') && !lb106.includes('spatial'), 'V106 leaderboard leaks no metaverse state');
+const health106 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health106.ok === true && health106.version === 'V111', 'V106 health version');
+
+// ---- V107 hedge fund state ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v107: {
+  seed: 107,
+  fund: { name: 'Mohamed Fund (simulated)', strategy: 'market-neutral', navPerShare: 112.5, inceptionNav: 100,
+    highWaterMark: 105, managementFeePct: 2, performanceFeePct: 20, hurdlePct: 5, lockupDays: 90,
+    redemptionNoticeDays: 30, launched: true },
+  sim: { days: 252, leverage: 1.5, volatilityPct: 1.1, driftPct: 0.05, runs: 3 },
+  navCalc: { holdingsValue: 1050000, cash: 100000, liabilities: 15000, accruedFees: 10000, sharesOutstanding: 10000 },
+  fees: { periodDays: 365 },
+  investors: [{ id: 'inv-a', name: 'Alpha (simulated)', contributed: 400000, shares: 4000, daysHeld: 400 }],
+  allocations: [{ symbol: 'BTCUSDT', weightPct: 30, side: 'long' }, { symbol: 'CASH', weightPct: 25, side: 'cash' }],
+  reportsGenerated: 2,
+  log: [{ ts: 1, text: 'NAV struck' }],
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v107.fund.strategy === 'market-neutral' && saved.portfolio.v107.fund.navPerShare === 112.5, 'V107 fund terms persist');
+assert(saved.portfolio.v107.sim.runs === 3 && saved.portfolio.v107.navCalc.holdingsValue === 1050000 && saved.portfolio.v107.fees.periodDays === 365, 'V107 sim/nav/fees persist');
+assert(saved.portfolio.v107.investors.length === 1 && saved.portfolio.v107.investors[0].shares === 4000 && saved.portfolio.v107.allocations.length === 2, 'V107 investors/allocations persist');
+assert(saved.portfolio.v107.reportsGenerated === 2 && saved.portfolio.v107.log.length === 1, 'V107 reports/log persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v107: {
+  seed: 0,
+  fund: { strategy: 'yolo', navPerShare: -5, managementFeePct: 99, performanceFeePct: 99, hurdlePct: 99, lockupDays: -1 },
+  sim: { days: 99999, leverage: 99, volatilityPct: 99, driftPct: 99 },
+  investors: [{ name: 'X'.repeat(90), contributed: -1, shares: -2, daysHeld: -3 }, 'junk'],
+  allocations: [{ symbol: 'BTCUSDT', weightPct: 500, side: 'sideways' }, { symbol: 'NOPE', weightPct: 10, side: 'long' }],
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v107.seed === 1 && saved.portfolio.v107.fund.strategy === 'long-short' && saved.portfolio.v107.fund.managementFeePct === 10 && saved.portfolio.v107.fund.performanceFeePct === 50, 'V107 invalid fund safe/clamped');
+assert(saved.portfolio.v107.sim.days === 1000 && saved.portfolio.v107.sim.leverage === 4 && saved.portfolio.v107.sim.driftPct === 1, 'V107 sim clamped');
+assert(saved.portfolio.v107.investors.length === 1 && saved.portfolio.v107.investors[0].name.length === 60 && saved.portfolio.v107.investors[0].shares === 0, 'V107 investors sanitized');
+assert(saved.portfolio.v107.allocations.length === 1 && saved.portfolio.v107.allocations[0].weightPct === 200 && saved.portfolio.v107.allocations[0].side === 'long', 'V107 allocations sanitized');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v107: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v107.seed === 107 && saved.portfolio.v107.fund.navPerShare === 112.5 && saved.portfolio.v107.investors.length === 4, 'V107 non-object safe defaults');
+const lb107 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb107.includes('v107') && !lb107.includes('highWaterMark') && !lb107.includes('investors'), 'V107 leaderboard leaks no hedge-fund state');
+const health107 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health107.ok === true && health107.version === 'V111', 'V107 health version');
+
+// ---- V108 exchange state ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v108: {
+  seed: 108,
+  exchange: { name: 'QEX Central Exchange (simulated)', makerFeePct: 0.1, takerFeePct: 0.1, withdrawalsEnabled: true, depositsEnabled: true },
+  book: { symbol: 'ETHUSDT', orders: [{ id: 'b1', side: 'buy', offsetPct: -0.05, qty: 2, owner: 'you', ts: 1 },
+    { id: 'a1', side: 'sell', offsetPct: 0.05, qty: 1.5, owner: 'market-maker', ts: 2 }] },
+  trades: [{ ts: 1, symbol: 'ETHUSDT', side: 'buy', price: 3000, qty: 0.5, feeUsdt: 1.5 }],
+  ordersPlaced: 4,
+  mm: { spreadBps: 20, levels: 5, sizeUsdt: 10000, inventoryPct: 10, skewBps: 5, enabled: true },
+  listing: { name: 'Mechanic Token', ticker: 'MECH', liquidity: 70, community: 65, audit: 80, tokenomics: 60, team: 55, volume: 50, applications: 2, lastDecision: 'review' },
+  ieo: { project: 'RobotChain', ticker: 'ROBO', priceUsdt: 0.05, hardcapUsdt: 500000, raisedUsdt: 320000, commitUsdt: 1000, vestingMonths: 6, tgePct: 20, participants: 4200, joined: 1 },
+  qex: { volume30dUsdt: 25000, holdDays: 90, stakedQex: 1000, burnPct: 20 },
+  log: [{ ts: 1, text: 'Order filled (simulated)' }],
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v108.exchange.makerFeePct === 0.1 && saved.portfolio.v108.exchange.withdrawalsEnabled === false && saved.portfolio.v108.exchange.depositsEnabled === false, 'V108 exchange persist, deposits/withdrawals forced off');
+assert(saved.portfolio.v108.book.symbol === 'ETHUSDT' && saved.portfolio.v108.book.orders.length === 2 && saved.portfolio.v108.trades.length === 1 && saved.portfolio.v108.ordersPlaced === 4, 'V108 book/trades persist');
+assert(saved.portfolio.v108.mm.spreadBps === 20 && saved.portfolio.v108.listing.ticker === 'MECH' && saved.portfolio.v108.listing.lastDecision === 'review', 'V108 mm/listing persist');
+assert(saved.portfolio.v108.ieo.ticker === 'ROBO' && saved.portfolio.v108.ieo.joined === 1 && saved.portfolio.v108.qex.stakedQex === 1000 && saved.portfolio.v108.log.length === 1, 'V108 ieo/qex/log persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v108: {
+  seed: 0,
+  exchange: { makerFeePct: 99, takerFeePct: -1, withdrawalsEnabled: true },
+  book: { symbol: 'NOPE', orders: [{ id: 'x', side: 'buy', offsetPct: 99, qty: 1 }, { id: 'y', side: 'hold', qty: 1 }, { id: 'z', side: 'sell', qty: 0 }] },
+  mm: { spreadBps: 99999, levels: 99, inventoryPct: 500 },
+  listing: { ticker: 'me-ch!', audit: 500, lastDecision: 'yolo' },
+  ieo: { ticker: 'ro bo', priceUsdt: -1, vestingMonths: 99, tgePct: 500 },
+  qex: { burnPct: 500 },
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v108.seed === 1 && saved.portfolio.v108.exchange.makerFeePct === 5 && saved.portfolio.v108.exchange.withdrawalsEnabled === false, 'V108 invalid exchange safe/clamped');
+assert(saved.portfolio.v108.book.symbol === 'BTCUSDT' && saved.portfolio.v108.book.orders.length === 1 && saved.portfolio.v108.book.orders[0].offsetPct === 50, 'V108 book sanitized');
+assert(saved.portfolio.v108.mm.spreadBps === 1000 && saved.portfolio.v108.mm.levels === 20 && saved.portfolio.v108.mm.inventoryPct === 100, 'V108 mm clamped');
+assert(saved.portfolio.v108.listing.ticker === 'MECH' && saved.portfolio.v108.listing.audit === 100 && saved.portfolio.v108.listing.lastDecision === '' && saved.portfolio.v108.ieo.ticker === 'ROBO', 'V108 listing/ieo sanitized');
+assert(saved.portfolio.v108.ieo.vestingMonths === 60 && saved.portfolio.v108.ieo.tgePct === 100 && saved.portfolio.v108.qex.burnPct === 100, 'V108 ieo/qex clamped');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v108: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v108.seed === 108 && saved.portfolio.v108.book.orders.length === 6 && saved.portfolio.v108.ieo.ticker === 'ROBO', 'V108 non-object safe defaults');
+const lb108 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
+assert(!lb108.includes('v108') && !lb108.includes('matching') && !lb108.includes('ieo'), 'V108 leaderboard leaks no exchange state');
+const health108 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health108.ok === true && health108.version === 'V111', 'V108 health version');
+
+
+// ---- V109 blockchain state ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v109: {
+  seed: 109,
+  chain: { name: 'QuantChain (simulated)', symbol: 'QNT', blockTimeSec: 2, gasLimit: 30000000, baseFeeGwei: 12, rewardQnt: 2, height: 129, produced: 1, search: '128', realChain: true },
+  mempool: [{ id: 'tx-1', from: '0x1111111111111111111111111111111111111111', to: '0x2222222222222222222222222222222222222222', amount: 1.5, gas: 21000, gasPriceGwei: 25, nonce: 1, ts: 1, kind: 'transfer' }],
+  blocks: [{ height: 129, hash: 'a'.repeat(64), prevHash: 'b'.repeat(64), txCount: 3, gasUsed: 127000, validator: 'you (simulated)', ts: 1, rewardQnt: 2, feesQnt: 0.001291 }],
+  contracts: [{ id: 'c1', name: 'Mechanic Vault', template: 'vault', address: '0x3333333333333333333333333333333333333333', balance: 10, totalSupply: 0, votesFor: 0, votesAgainst: 0, calls: 1, ts: 1 }],
+  tokens: [{ id: 't1', name: 'Mechanic Token', symbol: 'MECH', supply: 100000000, decimals: 18, mintable: false, burnable: true, taxPct: 0, ownerPct: 20, address: '0x4444444444444444444444444444444444444444', ts: 1 }],
+  consensus: { type: 'pos', validators: 21, stakeQnt: 1000000, hashrateTh: 500, maliciousPct: 5, rounds: 12, lastScore: 75 },
+  log: [{ ts: 1, text: 'Block produced (simulated)' }],
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v109.chain.height === 129 && saved.portfolio.v109.chain.realChain === false, 'V109 chain persist, realChain forced off');
+assert(saved.portfolio.v109.mempool.length === 1 && saved.portfolio.v109.blocks.length === 1 && saved.portfolio.v109.blocks[0].txCount === 3, 'V109 mempool/blocks persist');
+assert(saved.portfolio.v109.contracts[0].template === 'vault' && saved.portfolio.v109.contracts[0].balance === 10 && saved.portfolio.v109.tokens[0].symbol === 'MECH', 'V109 contracts/tokens persist');
+assert(saved.portfolio.v109.consensus.type === 'pos' && saved.portfolio.v109.consensus.lastScore === 75 && saved.portfolio.v109.log.length === 1, 'V109 consensus/log persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v109: {
+  seed: 0,
+  chain: { height: 9999999999, baseFeeGwei: 999999, realChain: true, symbol: 'qn-t!' },
+  mempool: [{ id: 'a', from: 'bad', amount: -5, gas: 1, gasPriceGwei: 20, kind: 'yolo' }],
+  blocks: [{ height: 1, hash: 'nothex', txCount: 999999 }],
+  contracts: [{ name: 'V', template: 'yolo', balance: 5 }],
+  tokens: [{ symbol: 'me-ch!', taxPct: 500, ownerPct: -1 }],
+  consensus: { type: 'yolo', validators: 0, maliciousPct: 500 },
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v109.seed === 1 && saved.portfolio.v109.chain.realChain === false && saved.portfolio.v109.chain.symbol === 'QNT', 'V109 invalid chain safe/clamped');
+assert(saved.portfolio.v109.mempool[0].gas === 21000 && saved.portfolio.v109.mempool[0].kind === 'transfer', 'V109 mempool sanitized');
+assert(saved.portfolio.v109.blocks[0].hash.length === 64 && saved.portfolio.v109.contracts[0].template === 'vault', 'V109 blocks/contracts sanitized');
+assert(saved.portfolio.v109.tokens[0].symbol === 'MECH' && saved.portfolio.v109.tokens[0].taxPct === 100 && saved.portfolio.v109.consensus.type === 'pos' && saved.portfolio.v109.consensus.maliciousPct === 100, 'V109 tokens/consensus clamped');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v109: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v109.seed === 109 && saved.portfolio.v109.chain.height === 128 && saved.portfolio.v109.consensus.type === 'pos', 'V109 non-object safe defaults');
+const lb109 = JSON.stringify(await (await worker.fetch(new Request('http://worker/leaderboard'), env)).json());
+assert(!lb109.includes('v109') && !lb109.includes('mempool') && !lb109.includes('consensus'), 'V109 leaderboard leaks no blockchain state');
+const health109 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health109.ok === true && health109.version === 'V111', 'V109 health version');
+
+
+// ---- V110 AI-agent state ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v110: {
+  seed: 110,
+  swarm: { symbol: 'ETHUSDT', cash: 9275, units: 0.00724275, entry: 100000, entryVotes: ['trend', 'momentum'],
+    rounds: 1, trades: [{ ts: 1, symbol: 'BTCUSDT', action: 'buy', price: 100000, amountUsd: 725, feeUsd: 0.725, pnlUsd: 0, score: 14.5 }],
+    equity: 9999.28, peak: 10000, lastAction: 'buy', lastScore: 14.5, lastPrice: 100000, realOrdersEnabled: true },
+  debate: { symbol: 'BTCUSDT', rounds: 2, lastVerdict: 'buy', lastScore: 14.5,
+    transcript: [{ round: 1, speaker: 'Judge', stance: 'judge', text: 'Judge score 14.5 (simulated)', score: 14.5 }] },
+  performance: { trend: { decisions: 3, wins: 2, losses: 1, pnlPct: 1.42 } },
+  memory: [{ id: 'm1', agentId: 'trend', kind: 'lesson', text: 'Volume confirms trend breakouts', importance: 8, ts: 10 }],
+  memoryQuery: 'volume',
+  tools: { enabled: { price_lookup: true, sentiment_scan: false }, calls: 4,
+    log: [{ ts: 1, tool: 'position_size', ok: true, text: 'sizeUsd 5000' }] },
+  guardrails: { maxPositionPct: 20, maxDailyLossPct: 3, maxLeverage: 1, minAgreementPct: 50,
+    maxTradesPerDay: 5, tradesToday: 1, dayKey: '2026-12-19', requireHumanApproval: true,
+    killSwitch: false, allowedSymbols: ['BTCUSDT', 'ETHUSDT'], realOrdersEnabled: true },
+  log: [{ ts: 1, text: 'Swarm round (simulated)' }],
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v110.swarm.symbol === 'ETHUSDT' && saved.portfolio.v110.swarm.cash === 9275 && saved.portfolio.v110.swarm.entryVotes.length === 2, 'V110 swarm persist');
+assert(saved.portfolio.v110.swarm.trades.length === 1 && saved.portfolio.v110.swarm.realOrdersEnabled === false, 'V110 swarm trades persist, real orders forced off');
+assert(saved.portfolio.v110.debate.lastVerdict === 'buy' && saved.portfolio.v110.debate.transcript.length === 1, 'V110 debate persist');
+assert(saved.portfolio.v110.performance.trend.wins === 2 && saved.portfolio.v110.memory.length === 1 && saved.portfolio.v110.memoryQuery === 'volume', 'V110 performance/memory persist');
+assert(saved.portfolio.v110.tools.calls === 4 && saved.portfolio.v110.tools.enabled.sentiment_scan === false && saved.portfolio.v110.tools.enabled.price_lookup === true, 'V110 tools persist');
+assert(saved.portfolio.v110.guardrails.maxPositionPct === 20 && saved.portfolio.v110.guardrails.allowedSymbols.length === 2 && saved.portfolio.v110.guardrails.realOrdersEnabled === false, 'V110 guardrails persist, real orders forced off');
+assert(saved.portfolio.v110.log.length === 1, 'V110 log persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v110: {
+  seed: 0,
+  swarm: { symbol: 'NOPE', cash: -5, entryVotes: ['trend', 'yolo'], trades: [{ action: 'yolo', symbol: 'NOPE' }] },
+  debate: { rounds: 99, lastVerdict: 'yolo', transcript: [{ stance: 'yolo', text: 'x' }] },
+  performance: { trend: { wins: 2, pnlPct: 99999 } },
+  memory: [{ agentId: 'yolo', kind: 'yolo', text: 'keep me', importance: 99 }, { text: '' }],
+  tools: { enabled: { price_lookup: false, yolo: true }, calls: -1, log: [{ tool: 'yolo', ok: true, text: 'x' }] },
+  guardrails: { maxPositionPct: 99, maxLeverage: 99, minAgreementPct: 500, killSwitch: true, allowedSymbols: ['BTCUSDT', 'NOPE'] },
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v110.seed === 1 && saved.portfolio.v110.swarm.symbol === 'BTCUSDT' && saved.portfolio.v110.swarm.cash === 0 && saved.portfolio.v110.swarm.entryVotes.join() === 'trend', 'V110 invalid swarm safe/clamped');
+assert(saved.portfolio.v110.debate.rounds === 5 && saved.portfolio.v110.debate.lastVerdict === '' && saved.portfolio.v110.debate.transcript[0].stance === 'judge', 'V110 debate sanitized');
+assert(saved.portfolio.v110.performance.trend.pnlPct === 10000 && saved.portfolio.v110.memory.length === 1 && saved.portfolio.v110.memory[0].importance === 10, 'V110 performance/memory sanitized');
+assert(saved.portfolio.v110.tools.enabled.price_lookup === false && saved.portfolio.v110.tools.calls === 0 && saved.portfolio.v110.tools.log[0].tool === 'price_lookup', 'V110 tools sanitized');
+assert(saved.portfolio.v110.guardrails.maxPositionPct === 50 && saved.portfolio.v110.guardrails.maxLeverage === 5 && saved.portfolio.v110.guardrails.killSwitch === true && saved.portfolio.v110.guardrails.allowedSymbols.join() === 'BTCUSDT', 'V110 guardrails clamped');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v110: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v110.seed === 110 && saved.portfolio.v110.swarm.cash === 10000 && saved.portfolio.v110.guardrails.maxPositionPct === 20, 'V110 non-object safe defaults');
+const lb110 = JSON.stringify(await (await worker.fetch(new Request('http://worker/leaderboard'), env)).json());
+assert(!lb110.includes('v110') && !lb110.includes('guardrails') && !lb110.includes('entryVotes'), 'V110 leaderboard leaks no agent state');
+const health110 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health110.ok === true && health110.version === 'V111', 'V110 health version');
+
+
+// ---- V111 quantum-lab state ----
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v111: {
+  seed: 111,
+  circuit: { qubits: 2, shots: 1024, runs: 1, lastEntropy: 1, topState: '00', topProbability: 0.5,
+    gates: [{ gate: 'h', target: 0, control: -1, angle: 0 }, { gate: 'cnot', target: 1, control: 0, angle: 0 }] },
+  optimizer: { cardinality: 2, riskAversion: 2, layers: 2, correlation: 0.35,
+    weights: { ETHUSDT: 0.52, SOLUSDT: 0.48 }, selection: ['ETHUSDT', 'SOLUSDT'],
+    expectedReturn: 0.016, volatility: 0.055, sharpe: 0.29, objective: -0.005,
+    classicalObjective: -0.010231, optimumProbability: 0.143391, runs: 1 },
+  qrng: { bits: 64, seed: 111, ones: 34, balancePct: 53.13, chiSquare: 0.25,
+    lastBits: '11001100', lastHex: 'cc', runs: 1 },
+  entanglement: { kind: 'bell', correlation: 1, concurrence: 1, entropy: 1, chsh: 2.828427, runs: 1 },
+  qubit: { cash: 0, units: { BTCUSDT: 0.05994006, ETHUSDT: 1.33200133 }, equity: 9990.01, peak: 10000,
+    trades: [{ ts: 1, symbol: 'BTCUSDT', side: 'buy', amountUsd: 5994.01, feeUsd: 5.994, price: 100000 }],
+    rebalances: 1, lastWeights: { BTCUSDT: 0.6, ETHUSDT: 0.4 } },
+  risk: { confidence: 95, scenarios: 2000, noisePct: 2, decoherencePct: 5,
+    varPct: 6.6247, cvarPct: 8.2687, worstPct: 14.8229, reliability: 93, runs: 1 },
+  log: [{ ts: 1, text: 'Circuit measured (simulated)' }],
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v111.circuit.qubits === 2 && saved.portfolio.v111.circuit.gates.length === 2 && saved.portfolio.v111.circuit.topState === '00', 'V111 circuit persist');
+assert(saved.portfolio.v111.optimizer.selection.join() === 'ETHUSDT,SOLUSDT' && saved.portfolio.v111.optimizer.weights.ETHUSDT === 0.52, 'V111 optimizer persist');
+assert(saved.portfolio.v111.qrng.ones === 34 && saved.portfolio.v111.qrng.lastHex === 'cc', 'V111 QRNG persist');
+assert(saved.portfolio.v111.entanglement.kind === 'bell' && saved.portfolio.v111.entanglement.chsh === 2.828427, 'V111 entanglement persist');
+assert(saved.portfolio.v111.qubit.units.BTCUSDT === 0.05994006 && saved.portfolio.v111.qubit.trades.length === 1 && saved.portfolio.v111.qubit.rebalances === 1, 'V111 qubit portfolio persist');
+assert(saved.portfolio.v111.risk.varPct === 6.6247 && saved.portfolio.v111.risk.reliability === 93 && saved.portfolio.v111.log.length === 1, 'V111 risk/log persist');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v111: {
+  seed: 0,
+  circuit: { qubits: 99, shots: 1, gates: [{ gate: 'yolo', target: 9, control: 9, angle: 9999 }] },
+  optimizer: { cardinality: 99, weights: { BTCUSDT: 2, NOPE: 0.5 }, selection: ['BTCUSDT', 'NOPE'] },
+  qrng: { bits: 99999, lastBits: '0102abc', lastHex: 'zz12' },
+  entanglement: { kind: 'yolo', chsh: 99 },
+  qubit: { cash: -5, units: { BTCUSDT: 0.1, NOPE: 5 }, trades: [{ symbol: 'NOPE', side: 'yolo' }] },
+  risk: { confidence: 200, scenarios: 1 },
+} }), env);
+saved = await r.json();
+assert(saved.portfolio.v111.seed === 1 && saved.portfolio.v111.circuit.qubits === 6 && saved.portfolio.v111.circuit.gates[0].gate === 'h' && saved.portfolio.v111.circuit.gates[0].angle === 360, 'V111 invalid circuit safe/clamped');
+assert(saved.portfolio.v111.optimizer.cardinality === 8 && saved.portfolio.v111.optimizer.weights.BTCUSDT === 1 && !saved.portfolio.v111.optimizer.weights.NOPE, 'V111 optimizer sanitized');
+assert(saved.portfolio.v111.qrng.bits === 1024 && saved.portfolio.v111.qrng.lastBits === '010' && saved.portfolio.v111.qrng.lastHex === '12', 'V111 QRNG sanitized');
+assert(saved.portfolio.v111.entanglement.kind === 'bell' && saved.portfolio.v111.entanglement.chsh === 2.8285, 'V111 entanglement sanitized');
+assert(saved.portfolio.v111.qubit.cash === 0 && saved.portfolio.v111.qubit.units.BTCUSDT === 0.1 && !saved.portfolio.v111.qubit.units.NOPE, 'V111 qubit sanitized');
+assert(saved.portfolio.v111.risk.confidence === 99.9 && saved.portfolio.v111.risk.scenarios === 100, 'V111 risk clamped');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v111: 'nope' }), env);
+saved = await r.json();
+assert(saved.portfolio.v111.seed === 111 && saved.portfolio.v111.qubit.cash === 10000 && saved.portfolio.v111.circuit.qubits === 3, 'V111 non-object safe defaults');
+const lb111 = JSON.stringify(await (await worker.fetch(new Request('http://worker/leaderboard'), env)).json());
+assert(!lb111.includes('v111') && !lb111.includes('qubit') && !lb111.includes('entanglement'), 'V111 leaderboard leaks no quantum state');
+const health111 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health111.ok === true && health111.version === 'V111', 'V111 health version');
+
+console.log('\nAll OTP + V111 quantum-lab-state + V110 AI-agent-state + V109 blockchain-state + V108 exchange-state + V107 hedge-fund-state + V106 metaverse-state + V105 signal-market-state + V104 deeper-simulation-state + V103 product-polish-state + V102 verified-record-state + V101 research-lab-state + V100 grand-finale-state + V99 launch-kit-state + V98 trust-center-state + V97 studio-state + V96 copilot/workspace-state + V95 final-polish changelog/audit-state + V94 global-settings lang/rtl/currency/timezone/refresh/backup-slots + V93 automation-center voice/report/smart-alerts/rules/webhook/telegram + V92 NFT-Lab avatar/fusion/staking/reminders/log + V91 game-center state/log + V90 wealth-planner settings/log + V89 social-buzz settings/log + V88 macro-desk settings/log + V87 backtest-lab settings/log + V86 portfolio-risk settings/log + V85 options settings/log + V84 market-structure settings/pairs-log + V83 order-flow/spread-history/execution-quality + V82 indicator overlay prefs + V81 a11y/bottom-nav/FAQ prefs + V80 AI-coach habits/reviews/benchmark/export + V79 DeFi-sim wallet/pools/bridge/swap/sniper/gas + V78 quant-ML settings + V77 patterns settings + V76 charts-pro settings + V75 notifications/watchlists/screener/calendar/recent-commands + V74 academy/scenario/FX/risk-calc + V73 goals/compound/report + V72 derivs/watchlist + V71 pro-orders/margin/prediction/launchpad/referral/security + V70 advisor/competition/theme + V69 rebalance/staking/lending/NFT-market/tournaments/API + V68 grid/DCA/options/futures/tax + V67 strategies/social/badges/drawings/multi-account + V66 lab/QEX/NFT + profile/portfolio + robot + username + avatar + V27 + V28 + V29 + V30 + V32 CoinMarketCap + V34 AI engine tests passed.');
 
 
