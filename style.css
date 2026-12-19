@@ -1169,7 +1169,7 @@ body.embed98 .consentbanner98{display:none!important}
 .qsvg111{width:180px;height:180px;color:#00c2ff}
 @media(max-width:640px){.qentwrap111{grid-template-columns:1fr}.qrow111{grid-template-columns:52px 1fr 110px}}
 
-/* ===== V112 mobile 100% + dashboard guest + cookie banner ===== */
+/* ===== V113 mobile 100% + dashboard guest + cookie banner ===== */
 html,body{overflow-x:hidden;max-width:100vw}
 img,canvas,svg,video{max-width:100%}
 .dashguest{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px;margin-bottom:14px;border:1px dashed var(--border,#2a3a4d);border-radius:14px}

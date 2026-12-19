@@ -1,7 +1,7 @@
 {
-  "name": "QUANT EXTREME AI V112",
+  "name": "QUANT EXTREME AI V113",
   "short_name": "QUANT AI",
-  "description": "Paper-trading terminal: live prices, AI scanner, V112 quantum lab (simulated circuit simulator, QAOA optimization, entanglement, qubit portfolio), V110 AI agents, V109 blockchain, V108 exchange, V107 hedge fund, robot simulator, backtesting and risk analytics. Virtual money only.",
+  "description": "Paper-trading terminal: live prices, AI scanner, V113 quantum lab (simulated circuit simulator, QAOA optimization, entanglement, qubit portfolio), V110 AI agents, V109 blockchain, V108 exchange, V107 hedge fund, robot simulator, backtesting and risk analytics. Virtual money only.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "./index.html",

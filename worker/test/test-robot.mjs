@@ -147,7 +147,7 @@ assert(backoffDelay(0,0) === 1000 && backoffDelay(1,0) === 2000 && backoffDelay(
 assert(backoffDelay(0,1) === 1250 && backoffDelay(2,0.5) === 4500, 'backoffDelay adds up to 25% jitter');
 assert(priceDirection(100,101) === 'up' && priceDirection(100,99) === 'down' && priceDirection(100,100) === 'flat' && priceDirection(0,5) === 'flat', 'priceDirection up/down/flat for flash');
 const wsUrl = liveStreamUrl(['BTCUSDT','ETHUSDT'],'ETHUSDT','15m');
-assert(wsUrl.startsWith('wss://stream.binance.com:9443/stream?streams=btcusdt@miniTicker/ethusdt@miniTicker/'), 'liveStreamUrl miniTicker for all coins');
+assert(wsUrl.startsWith('wss://data-stream.binance.vision/stream?streams=btcusdt@miniTicker/ethusdt@miniTicker/'), 'liveStreamUrl miniTicker for all coins');
 assert(wsUrl.includes('ethusdt@kline_15m') && wsUrl.includes('ethusdt@aggTrade') && wsUrl.includes('ethusdt@depth20@1000ms'), 'liveStreamUrl selected kline + aggTrade + depth streams');
 
 
@@ -290,9 +290,9 @@ assert(roadmapProgress([{status:'done'},{status:'done'},{status:'current'},{stat
 // ---- V67: AI chat, builder, social, badges, drawings, multi-account ----
 const chatCtx={prices:{BTCUSDT:100000,ETHUSDT:3000},changes:{BTCUSDT:2.5,ETHUSDT:-1},selected:'BTCUSDT',signal:'BUY BIAS',rsi:55,portfolioValue:10500,cash:9000,openPositions:1,robot:{on:true,amount:100,stopLoss:2,takeProfit:4,leverage:4},risk:{riskPct:1,maxDailyLoss:200,maxDailyLossEnabled:true},qexPoints:250,nftCount:3,badgesUnlocked:4,badgesTotal:12,paperAccount:'Main'};
 assert(aiChatAnswer('How is BTC doing?',chatCtx).includes('100,000') && aiChatAnswer('How is BTC doing?',chatCtx).includes('+2.50%'),'V67 chat BTC price from live ctx');
-assert(aiChatAnswer('what is the signal?',chatCtx).includes('BUY BIAS'),'V112 chat signal answer (Arabic removed)');
+assert(aiChatAnswer('what is the signal?',chatCtx).includes('BUY BIAS'),'V113 chat signal answer (Arabic removed)');
 assert(aiChatAnswer('Is the robot on?',chatCtx).includes('ON') && aiChatAnswer('portfolio balance',chatCtx).includes('10,500'),'V67 chat robot + portfolio');
-assert(aiChatAnswer('help',chatCtx).includes('QEX'),'V112 chat help');
+assert(aiChatAnswer('help',chatCtx).includes('QEX'),'V113 chat help');
 const strat={name:'Dip',symbol:'BTCUSDT',action:'BUY',conditions:[{indicator:'rsi',op:'<=',value:100},{indicator:'emaSpread',op:'>',value:-10}]};
 const ev67=evaluateStrategyBlocks(strat,bullCloses);
 assert(ev67.matched===true && ev67.action==='BUY' && ev67.results.length===2,'V67 builder evaluate AND conditions');
@@ -1608,8 +1608,8 @@ assert(sanitizeV93('nope').seed===93&&defaultV93().telegram.botName==='QuantExtr
 
 // ---- V94 global settings ----
 assert(langMeta94('fr').locale==='fr-FR'&&langMeta94('es').label==='Español'&&langMeta94('de').short==='DE','V94 FR/ES/DE language meta');
-assert(langMeta94('ar').code==='en'&&langMeta94('fr').dir==='ltr'&&langMeta94('xx').code==='en','V112 Arabic removed, falls back EN, LTR only');
-assert(nextLang94('en')==='fr'&&nextLang94('fr')==='es'&&nextLang94('es')==='de'&&nextLang94('de')==='en'&&nextLang94('ar')==='fr','V112 language cycle EN FR ES DE');
+assert(langMeta94('ar').code==='en'&&langMeta94('fr').dir==='ltr'&&langMeta94('xx').code==='en','V113 Arabic removed, falls back EN, LTR only');
+assert(nextLang94('en')==='fr'&&nextLang94('fr')==='es'&&nextLang94('es')==='de'&&nextLang94('de')==='en'&&nextLang94('ar')==='fr','V113 language cycle EN FR ES DE');
 assert(convertDisplay94(10000,{currency:'MAD',rates:{EUR:0.92,MAD:9.9}}).value===99000,'V94 MAD display conversion');
 assert(convertDisplay94(10000,{currency:'EUR',rates:{EUR:0.92,MAD:9.9}}).value===9200,'V94 EUR display conversion');
 assert(convertDisplay94(10000,{currency:'USD'}).value===10000&&convertDisplay94(100,{currency:'GBP'}).currency==='USD','V94 USD + invalid currency fallback');
@@ -1639,11 +1639,11 @@ assert(lazyPlan81('global',[]).run.join()==='v94'&&lazyPlan81('changelog',[]).ru
 
 // ---- V95 final polish: changelog / audit / bundle / SEO ----
 const cl95=changelog95();
-assert(cl95[0].v==='V112'&&cl95[1].v==='V111'&&cl95[2].v==='V110'&&cl95[cl95.length-1].v==='V26'&&cl95.length>=30,'V95 changelog spans V111..V26');
+assert(cl95[0].v==='V113'&&cl95[1].v==='V112'&&cl95[2].v==='V111'&&cl95[cl95.length-1].v==='V26'&&cl95.length>=30,'V95 changelog spans V111..V26');
 assert(new Set(cl95.map(e=>e.v)).size===cl95.length,'V95 changelog versions unique');
 assert(filterChangelog95(cl95,'robot','all').length>=2&&filterChangelog95(cl95,'robot','all').every(e=>(e.v+e.title+e.items.join(' ')).toLowerCase().includes('robot')),'V95 changelog search robot');
 assert(filterChangelog95(cl95,'','major').every(e=>['V26','V27','V28','V29','V30','V31','V32','V33','V34','V66'].includes(e.v)),'V95 changelog major filter');
-assert(filterChangelog95(cl95,'','recent').every(e=>parseInt(e.v.slice(1),10)>=90)&&filterChangelog95(cl95,'','recent')[0].v==='V112','V95 changelog recent filter');
+assert(filterChangelog95(cl95,'','recent').every(e=>parseInt(e.v.slice(1),10)>=90)&&filterChangelog95(cl95,'','recent')[0].v==='V113','V95 changelog recent filter');
 assert(filterChangelog95(cl95,'zzzznope','all').length===0&&filterChangelog95(null,'x','bogus').length===0,'V95 changelog no-match/invalid safe');
 const au95=auditSummary95([{name:'a',ok:true},{name:'b',ok:true},{name:'c',ok:false}]);
 assert(au95.total===3&&au95.passed===2&&au95.failed===1&&au95.score===67&&au95.failures.join()==='c','V95 audit summary score/failures');
@@ -1688,7 +1688,7 @@ assert(copilotReply96('How is BTC doing?',ctx96).text.includes('90,000'),'V96 co
 assert(copilotReply96('Open Marketplace',ctx96).view==='marketplace','V96 copilot open view intent');
 assert(copilotReply96('My portfolio',ctx96).text.includes('10,500'),'V96 copilot portfolio');
 assert(copilotReply96('Robot status',ctx96).view==='bots'&&copilotReply96('Show shortcuts',ctx96).view==='copilot','V96 copilot robot + shortcuts intents');
-assert(copilotReply96('BTC price?',ctx96).text.includes('BTC'),'V112 copilot BTC question');
+assert(copilotReply96('BTC price?',ctx96).text.includes('BTC'),'V113 copilot BTC question');
 assert(copilotReply96('zzzz',ctx96).view===null&&copilotReply96('help',ctx96).chips.length>=3,'V96 copilot fallback + chips');
 const san96=sanitizeV96({seed:0,copilotOpen:true,copilotLog:[{ts:1,role:'user',text:'hi'},{ts:2,role:'hacker',text:'x'}],favorites:['trade','trade','bogus','bots'],layout:'focus',density:'compact',layouts:[{id:'a',name:'Desk',view:'trade',layout:'trader',density:'compact',ts:1},{id:'b',name:'desk',view:'bots',layout:'classic',density:'comfortable',ts:2}],recent:[{view:'trade',ts:5},{view:'bogus',ts:6}],searchQuery:'btc',searchScope:'coins',timelineFilter:'robot',shortcutsSeen:true,log:[{ts:1,kind:'layout',text:'ok'},{ts:2,kind:'moon',text:'x'}]});
 assert(san96.seed===1&&san96.copilotOpen===true&&san96.copilotLog.length===1,'V96 sanitize copilot log');
@@ -1727,7 +1727,7 @@ assert(san97.deck==='risk'&&san97.slideIndex===20&&san97.shotShowBalance===false
 assert(san97.apiLog.length===1&&san97.docsSection==='safety'&&san97.docsQuery.length===80&&san97.log.length===1,'V97 sanitize api log/docs/log');
 assert(sanitizeV97('nope').seed===97&&defaultV97().tvSymbol==='BTCUSDT'&&sanitizeV97({}).shotShowBalance===true,'V97 defaults safe');
 assert(shortcutMap()['Alt+6']==='studio'&&lazyPlan81('studio',[]).run.join()==='v97'&&viewList96().includes('studio'),'V97 Alt+6 + lazy plan + favorites view');
-assert(changelog95()[0].v==='V112'&&changelog95()[1].v==='V111','V99 changelog newest first');
+assert(changelog95()[0].v==='V113'&&changelog95()[1].v==='V112','V99 changelog newest first');
 
 // ---- V98 trust center: security audit / privacy / terms / consent / deletion sim / status ----
 const audit98=securityAudit98({https:true,consentChoice:'essential-only',termsAccepted:true});
@@ -1926,7 +1926,7 @@ const san102=sanitizeV102({anchor:{head:'zzzz',blocks:5,ts:1,hashes:[chain102.he
 assert(san102.anchor===null&&san102.certs[0].grade==='F'&&san102.certs[0].winRate===100&&san102.audit.length===1&&san102.lastCheck.status==='no-anchor','V102 sanitize anchor/cert/audit/check');
 assert(san102.profile.displayName.length===60&&san102.profile.visible===false&&san102.profile.showStats===false&&sanitizeV102('nope').anchor===null,'V102 sanitize profile + non-object safe');
 assert(shortcutMap()['Alt+/']==='verified'&&lazyPlan81('verified',[]).run.join()==='v102'&&viewList96().includes('verified')&&viewList96().length===60,'V102 Alt+/ + lazy plan + 51 views');
-assert(changelog95()[10].v==='V102'&&featureIndex100('verified','all').features.some(f=>f.view==='verified'),'V102 changelog + feature index');
+assert(changelog95()[11].v==='V102'&&featureIndex100('verified','all').features.some(f=>f.view==='verified'),'V102 changelog + feature index');
 
 
 // ---- V103 product polish: onboarding / empty states / skeletons / toasts / confirm / undo ----
@@ -1974,7 +1974,7 @@ assert(san103.onboarding.done===false&&san103.onboarding.step===4&&san103.onboar
 assert(san103.prefs.toastPosition==='bottom-right'&&san103.prefs.toastDuration===12000&&san103.prefs.undoLimit===1,'V103 sanitize prefs clamp');
 assert(san103.toastLog[0].type==='info'&&san103.undoLog[0].action==='push'&&sanitizeV103('nope').prefs.toastDuration===4500,'V103 sanitize logs + non-object safe');
 assert(shortcutMap()['Alt+;']==='polish'&&lazyPlan81('polish',[]).run.join()==='v103'&&viewList96().includes('polish')&&viewList96().length===60,'V103 Alt+; + lazy plan + 52 views');
-assert(changelog95()[9].v==='V103'&&featureIndex100('polish','all').features.some(f=>f.view==='polish'),'V103 changelog head + feature index');
+assert(changelog95()[10].v==='V103'&&featureIndex100('polish','all').features.some(f=>f.view==='polish'),'V103 changelog head + feature index');
 
 
 
@@ -2017,7 +2017,7 @@ assert(san104.seed===1&&san104.agent.agents===1000&&san104.agent.steps===20&&san
 assert(san104.cascade.leverage===125&&san104.crash.dropPct===95&&san104.whale.spoofPct===100&&san104.runs[1].kind==='agent'&&san104.lastKind===''&&sanitizeV104('nope').seed===104,'V104 sanitize allowlists + non-object safe');
 assert(runRecord104('cascade',ca104,1000).headline.includes('liquidated')&&simHeadline104('whale',wh104).includes('risk'),'V104 run record headlines');
 assert(shortcutMap()["Alt+'"]==='simlab'&&lazyPlan81('simlab',[]).run.join()==='v104'&&viewList96().includes('simlab')&&viewList96().length===60,'V104 Alt+\' + lazy plan + 53 views');
-assert(changelog95()[8].v==='V104'&&featureIndex100('simlab','all').features.some(f=>f.view==='simlab'),'V104 changelog head + feature index');
+assert(changelog95()[9].v==='V104'&&featureIndex100('simlab','all').features.some(f=>f.view==='simlab'),'V104 changelog head + feature index');
 
 
 
@@ -2076,7 +2076,7 @@ assert(san105.credits.balance===1000000&&san105.credits.ledger[1].kind==='spend'
 assert(san105.tracked[0].coin==='BTCUSDT'&&san105.tracked[0].side==='BUY'&&san105.strategyNfts[0].rarity==='common'&&san105.strategyNfts[0].score===100,'V105 sanitize fallbacks');
 assert(defaultV105().credits.balance===20&&sanitizeV105('nope').tier==='free','V105 defaults + non-object safe');
 assert(shortcutMap()['Alt+]']==='signalmarket'&&lazyPlan81('signalmarket',[]).run.join()==='v105'&&viewList96().includes('signalmarket')&&viewList96().length===60,'V105 Alt+] + lazy plan + 56 views');
-assert(changelog95()[7].v==='V105'&&featureIndex100('signalmarket','all').features.some(f=>f.view==='signalmarket'),'V105 changelog head + feature index');
+assert(changelog95()[8].v==='V105'&&featureIndex100('signalmarket','all').features.some(f=>f.view==='signalmarket'),'V105 changelog head + feature index');
 
 
 // ---- V106 metaverse ----
@@ -2112,7 +2112,7 @@ assert(san106.avatar.name.length===40&&san106.avatar.style==='robot'&&san106.ava
 assert(san106.office.theme==='neon'&&san106.office.desk==='standard'&&san106.spatial.layout==='arc'&&san106.log.length===1,'V106 sanitize office/spatial/log');
 assert(defaultV106().zone==='BTCUSDT'&&sanitizeV106('nope').avatar.xp===0,'V106 defaults + non-object safe');
 assert(shortcutMap()['Alt+[']==='metaverse'&&lazyPlan81('metaverse',[]).run.join()==='v106'&&viewList96().includes('metaverse')&&viewList96().length===60,'V106 Alt+[ + lazy plan + 56 views');
-assert(changelog95()[6].v==='V106'&&featureIndex100('metaverse','all').features.some(f=>f.view==='metaverse'),'V106 changelog head + feature index');
+assert(changelog95()[7].v==='V106'&&featureIndex100('metaverse','all').features.some(f=>f.view==='metaverse'),'V106 changelog head + feature index');
 
 // ---- V107 hedge fund (all simulated) ----
 const sim107=hedgeFundSim107({seed:107,strategy:'long-short',days:252,leverage:1.5,volatilityPct:1.1,driftPct:0.05,startNav:100});
@@ -2148,7 +2148,7 @@ assert(san107.sim.days===1000&&san107.sim.leverage===4&&san107.investors.length=
 assert(san107.allocations.length===2&&san107.allocations[0].weightPct===200&&san107.allocations[0].side==='long'&&san107.allocations[1].side==='cash'&&san107.log.length===1,'V107 sanitize allocations/log');
 assert(defaultV107().fund.navPerShare===112.5&&sanitizeV107('nope').investors.length===4,'V107 defaults + non-object safe');
 assert(shortcutMap()['Alt+\\']==='hedgefund'&&lazyPlan81('hedgefund',[]).run.join()==='v107'&&viewList96().includes('hedgefund')&&viewList96().length===60,'V107 Alt+\\ + lazy plan + 57 views');
-assert(changelog95()[5].v==='V107'&&featureIndex100('hedgefund','all').features.some(f=>f.view==='hedgefund'),'V107 changelog head + feature index');
+assert(changelog95()[6].v==='V107'&&featureIndex100('hedgefund','all').features.some(f=>f.view==='hedgefund'),'V107 changelog head + feature index');
 
 // ---- V108 exchange (all simulated) ----
 const pairs108=exchangePairs108(108,{BTCUSDT:100000});
@@ -2204,7 +2204,7 @@ assert(san108.listing.ticker==='MECH'&&san108.listing.audit===100&&san108.listin
 assert(san108.ieo.vestingMonths===60&&san108.ieo.tgePct===100&&san108.qex.burnPct===100&&san108.log.length===1,'V108 sanitize IEO/QEX/log');
 assert(defaultV108().book.orders.length===6&&sanitizeV108('nope').ieo.ticker==='ROBO','V108 defaults + non-object safe');
 assert(shortcutMap()['Alt+`']==='exchange'&&lazyPlan81('exchange',[]).run.join()==='v108'&&viewList96().includes('exchange')&&viewList96().length===60,'V108 Alt+` + lazy plan + 58 views');
-assert(changelog95()[4].v==='V108'&&featureIndex100('exchange','all').features.some(f=>f.view==='exchange'),'V108 changelog head + feature index');
+assert(changelog95()[5].v==='V108'&&featureIndex100('exchange','all').features.some(f=>f.view==='exchange'),'V108 changelog head + feature index');
 
 
 // ---- V109 blockchain (all simulated) ----
@@ -2259,7 +2259,7 @@ assert(san109.contracts[0].template==='vault'&&san109.tokens[0].symbol==='MECH'&
 assert(san109.consensus.type==='pos'&&san109.consensus.maliciousPct===100&&san109.log.length===1,'V109 sanitize consensus/log');
 assert(sanitizeV109('nope').chain.height===128&&defaultV109().consensus.type==='pos','V109 defaults + non-object safe');
 assert(shortcutMap()['Alt+-']==='blockchain'&&lazyPlan81('blockchain',[]).run.join()==='v109'&&viewList96().includes('blockchain')&&viewList96().length===60,'V109 Alt+- + lazy plan + 58 views');
-assert(changelog95()[3].v==='V109'&&featureIndex100('blockchain','all').features.some(f=>f.view==='blockchain'),'V109 changelog head + feature index');
+assert(changelog95()[4].v==='V109'&&featureIndex100('blockchain','all').features.some(f=>f.view==='blockchain'),'V109 changelog head + feature index');
 
 
 // ---- V110 AI agents (all simulated) ----
@@ -2341,7 +2341,7 @@ assert(san110.tools.enabled.price_lookup===false&&san110.tools.enabled.indicator
 assert(san110.guardrails.maxPositionPct===50&&san110.guardrails.maxLeverage===5&&san110.guardrails.killSwitch===true&&san110.guardrails.allowedSymbols.join()==='BTCUSDT','V110 sanitize guardrails');
 assert(san110.log.length===1&&sanitizeV110('nope').swarm.cash===10000&&defaultV110().guardrails.maxPositionPct===20,'V110 sanitize log + defaults safe');
 assert(shortcutMap()['Alt+=']==='agents'&&lazyPlan81('agents',[]).run.join()==='v110'&&viewList96().includes('agents')&&viewList96().length===60,'V110 Alt+= + lazy plan + 59 views');
-assert(changelog95()[2].v==='V110'&&featureIndex100('agents','all').features.some(f=>f.view==='agents'),'V110 changelog head + feature index');
+assert(changelog95()[3].v==='V110'&&featureIndex100('agents','all').features.some(f=>f.view==='agents'),'V110 changelog head + feature index');
 
 
 // ---- V111 quantum lab (all simulated) ----
@@ -2420,8 +2420,8 @@ assert(san111.qubit.cash===0&&san111.qubit.units.BTCUSDT===0.1&&!san111.qubit.un
 assert(san111.risk.confidence===99.9&&san111.risk.scenarios===100&&san111.log.length===1,'V111 sanitize risk/log');
 assert(sanitizeV111('nope').qubit.cash===10000&&defaultV111().entanglement.kind==='bell','V111 defaults + non-object safe');
 assert(shortcutMap()['Alt+~']==='quantum'&&lazyPlan81('quantum',[]).run.join()==='v111'&&viewList96().includes('quantum')&&viewList96().length===60,'V111 Alt+~ + lazy plan + 60 views');
-assert(changelog95()[0].v==='V112'&&changelog95()[1].v==='V111'&&featureIndex100('quantum','all').features.some(f=>f.view==='quantum'),'V111 changelog head + feature index');
+assert(changelog95()[0].v==='V113'&&changelog95()[1].v==='V112'&&featureIndex100('quantum','all').features.some(f=>f.view==='quantum'),'V111 changelog head + feature index');
 
-assert(src.includes('dashGuest')&&src.includes('panel.hidden=false'),'V112 guest dashboard visible');
-assert(!src.includes('ar:{refresh'),'V112 Arabic dictionary removed');
+assert(src.includes('dashGuest')&&src.includes('panel.hidden=false'),'V113 guest dashboard visible');
+assert(!src.includes('ar:{refresh'),'V113 Arabic dictionary removed');
 console.log('\nAll robot + V111 quantum circuit-simulator/QAOA-optimization/quantum-random/entanglement-visual/qubit-portfolio/quantum-risk + V110 AI-agents swarm-trading/multi-agent-debate/agent-leaderboard/agent-memory/agent-tools/safety-guardrails + V109 blockchain explorer/block-producer/transaction-pool/smart-contracts/token-factory/consensus + V108 exchange central-simulator/matching-engine/market-maker/listing-simulator/IEO-launchpad/QEX-utility + V107 hedge-fund simulator/manager/investor-dashboard/NAV/performance-fees/report + V106 metaverse floor/VR/3D-chart/avatar/office/spatial + V105 signal-market marketplace/strategy-NFT/copy-leaderboard/accuracy/premium-tiers/QEX-credits + V104 deeper-simulation agent-market/order-book/AMM/liquidation-cascade/flash-crash/whale-education + V103 product-polish onboarding/empty-states/skeletons/toasts/confirm/undo + V102 verified-record hash-chain/proof/certificate/audit/tamper/public-profile + V101 research-lab notebook/hypothesis-tester/experiment-tracker/data-quality/seed-manager/report-export + V100 grand-finale celebration/feature-index/final-QA/deployment-guide/maintenance/V101-roadmap + V99 launch-kit checklist/marketing/share-cards/press-kit/onboarding-tour/feedback-sim + V98 trust-center security-audit/privacy/terms/consent/deletion-sim/status + V97 studio TV/presentation/screenshot/embed/API-playground/developer-docs + V96 copilot/smart-search/timeline/favorites/layouts/shortcuts + V95 final-polish audit/bug-hunt/performance/SEO/landing-hero/changelog + V94 global-settings FR/ES/DE-languages/RTL/MAD-EUR-display/timezone/refresh/simulated-cloud-backup + V93 automation-center voice-assistant/daily-AI-report/smart-alerts/automation-rules/webhook-simulator/telegram-simulator + V92 NFT-Lab avatar-generator/fusion/staking-QEX/collection-floor/trait-rarity/mint-calendar + V91 game-center trading-game/prediction-battle/daily-challenges/spin-wheel/treasure-hunt/leaderboard-seasons + V90 AI-auto-rebalancer/tax-loss-harvesting/dividend-tracker/bond-ladder/real-estate-simulator/retirement-planner + V89 simulated-social-sentiment/influencer-tracker/meme-scanner/airdrop-tracker/presale-scanner/rug-detector + V88 AI-news-summarizer/simulated-earnings/macro/central-banks/inflation/yield-curve + V87 backtest walk-forward-visual/strategy-matrix/parameter-heatmap/overfitting-detector/trade-clustering/seasonality + V86 portfolio VaR/CVaR/stress/factor/frontier/Black-Litterman/risk-parity + V85 Greeks/smile/IV/straddle/strangle/iron-condor/delta-hedging + V84 SMC order-blocks/FVG/liquidity/premium-discount + Wyckoff phases/springs + auction POC/value-area/day-type + pairs stat-arb scanner/simulator + mean-reversion scanner + breakout scanner + V83 order-flow imbalance/delta/CVD/divergence/spread-history/slippage/execution-quality + V82 advanced indicators/overlay-selector + V81 bottom-nav/offline/lazy/a11y/print/FAQ + V80 AI-coach daily-review/habits/journal-insights/attribution/BTC-benchmark/export-all + V79 DeFi-sim dashboard/pools/farms/bridge/DEX-swap/NFT-sniper/gas/wallet-connect + V78 quant-ML neural-net/genetic/Monte-Carlo/walk-forward/regime-HMM/Kelly + V77 patterns/S-R/Fibonacci/Elliott-sim/harmonics/candlestick-scanner + V76 charts-pro multi-chart/depth/tape/footprint/profiles + V75 palette/notifications/watchlists/screener/calendar/import-export + V74 academy/glossary/scenario/risk-suite/FX/clocks + V73 copy-profiles/backtest-report/snapshot/performance/goals/compound + V72 forecast/volatility/liquidation/funding/OI/whale-wallets + V71 pro-orders/margin/prediction/launchpad/referral/security + V70 advisor/sentiment/on-chain/competitions/install/themes + V69 rebalance/staking/lending/NFT-market/tournaments/API + V68 grid/DCA/arbitrage/options/futures/tax + V67 chat/builder/social/badges/drawings/multi-account + V66 lab/QEX/NFT + V27 + V28 + V29 AI + V30 journal/risk/mtf/allocation + V31 live-stream + V32 CoinMarketCap + V33 time/session + V34 AI engine helper tests passed.');

@@ -54,27 +54,36 @@ function cmcMetaLine(quote,short){
  if(quote.circulatingSupply)parts.push('Supply '+fmtSupply(quote.circulatingSupply)+' '+short);
  return parts.join(' · ');
 }
+async function fetchJson113(url,ms){
+ const ctl=('AbortController' in window)?new AbortController():null;
+ const timer=ctl?setTimeout(()=>ctl.abort(),ms||9000):null;
+ try{const r=await fetch(url,ctl?{signal:ctl.signal}:undefined);if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}
+ finally{if(timer)clearTimeout(timer)}
+}
 async function load(){
- $('connection').textContent='Updating public market data…';
- try{
-  const tickersUrl='https://api.binance.com/api/v3/ticker/24hr?symbols='+encodeURIComponent(JSON.stringify(SYMBOLS));
-  const [tickers,...klines]=await Promise.all([
-   fetch(tickersUrl).then(r=>{if(!r.ok)throw Error('Market API unavailable');return r.json()}),
-   ...SYMBOLS.map(s=>fetch(`https://api.binance.com/api/v3/klines?symbol=${s}&interval=${state.timeframe}&limit=250`).then(r=>r.json()))
-  ]);
-  for(const d of tickers){state.prices[d.symbol]=+d.lastPrice;state.changes[d.symbol]=+d.priceChangePercent}
-  SYMBOLS.forEach((s,i)=>{
-   const k=Array.isArray(klines[i])?klines[i]:[];
-   state.ohlcBy[s]=k.map(x=>({t:+x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]}));
-   state.candlesBy[s]=state.ohlcBy[s].map(x=>x.c);
-  });
-  state.candles=state.candlesBy[state.selected]||[];
-  render();try{checkLiquidations()}catch(err){}try{loadMtf()}catch(err){}try{robotTick()}catch(err){}try{checkPriceAlerts()}catch(err){}
-  $('connection').textContent='Market data connected';
-  $('lastUpdated').textContent='Updated '+new Date().toLocaleTimeString();
- }catch(err){
-  $('connection').textContent='Connection issue — retrying';
-  $('signalText').textContent='Could not retrieve live market data. Check internet access or try refresh.';
+ const conn=$('connection');if(conn&&!Object.keys(state.prices).length)conn.textContent='Updating public market data…';
+ const base='https://data-api.binance.vision/api/v3/';
+ const jobs=[fetchJson113(base+'ticker/24hr?symbols='+encodeURIComponent(JSON.stringify(SYMBOLS))).catch(()=>null),
+  ...SYMBOLS.map(sym=>fetchJson113(base+'klines?symbol='+sym+'&interval='+state.timeframe+'&limit=250').catch(()=>null))];
+ const [tickers,...klines]=await Promise.all(jobs);
+ let gotPrices=0,gotCandles=0;
+ if(Array.isArray(tickers))for(const d of tickers){if(+d.lastPrice>0){state.prices[d.symbol]=+d.lastPrice;state.changes[d.symbol]=+d.priceChangePercent;gotPrices++}}
+ SYMBOLS.forEach((sym,i)=>{
+  const k=Array.isArray(klines[i])?klines[i]:[];
+  if(k.length){state.ohlcBy[sym]=k.map(x=>({t:+x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]}));state.candlesBy[sym]=state.ohlcBy[sym].map(x=>x.c);gotCandles++;
+   if(!(state.prices[sym]>0))state.prices[sym]=state.candlesBy[sym][state.candlesBy[sym].length-1];}
+ });
+ state.candles=state.candlesBy[state.selected]||[];
+ if(gotPrices||gotCandles){
+  render();try{checkLiquidations()}catch(e){}try{loadMtf()}catch(e){}try{robotTick()}catch(e){}try{checkPriceAlerts()}catch(e){}
+  if(conn)conn.textContent=state.wsStatus==='live'?'Live WebSocket connected':'Live prices via REST';
+  if(state.wsStatus!=='live')setWsStatus('offline','REST LIVE');
+  const lu=$('lastUpdated');if(lu)lu.textContent='Updated '+new Date().toLocaleTimeString();
+  stopRestFallback();if(state.wsStatus!=='live')startRestFallback();
+ }else{
+  if(conn)conn.textContent='Connection issue — retrying automatically';
+  const st=$('signalText');if(st)st.textContent='Market data unreachable right now — retrying every few seconds.';
+  startRestFallback();
  }
 }
 function ema(a,p){if(a.length<p)return null;let v=a.slice(0,p).reduce((x,y)=>x+y,0)/p;const m=2/(p+1);for(let i=p;i<a.length;i++)v=a[i]*m+v*(1-m);return v}
@@ -299,13 +308,14 @@ function priceDirection(prev,next){
  if(!(prev>0)||!(next>0)||prev===next)return'flat';
  return next>prev?'up':'down';
 }
-function liveStreamUrl(symbols,selected,timeframe){
+const WS_HOSTS113=['wss://data-stream.binance.vision/stream?streams=','wss://stream.binance.com:9443/stream?streams='];
+function liveStreamUrl(symbols,selected,timeframe,host){
  const sel=String(selected||'BTCUSDT').toLowerCase();
  const streams=(symbols||[]).map(s=>String(s).toLowerCase()+'@miniTicker');
  streams.push(sel+'@kline_'+(timeframe||'1h'));
  streams.push(sel+'@aggTrade');
  streams.push(sel+'@depth20@1000ms');
- return 'wss://stream.binance.com:9443/stream?streams='+streams.join('/');
+ return (host||'wss://data-stream.binance.vision/stream?streams=')+streams.join('/');
 }
 function marginOf(s){return state.margins[s]>0?state.margins[s]:(state.entries[s]||0)*(state.units[s]||0)}
 function portfolioValue(){return state.cash+SYMBOLS.reduce((sum,s)=>{
@@ -520,9 +530,11 @@ function checkLiquidations(){
   }
  }
 }
-function trade(side){
+async function trade(side){
  if(!syncAuthFromStorage()){alert('Login with email OTP first.');return}
- const s=$('asset').value,amount=+$('amount').value,price=state.prices[s];
+ const s=$('asset').value,amount=+$('amount').value;
+ try{const d=await fetchJson113('https://data-api.binance.vision/api/v3/ticker/price?symbol='+s,6000);if(+d.price>0){state.prices[s]=+d.price;render()}}catch(e){}
+ const price=state.prices[s];
  if(!price||!Number.isFinite(amount)||amount<10){alert('Enter at least 10 USDT and wait for live prices.');return}
  if(side==='BUY'&&amount>state.cash){alert('Not enough virtual cash for this margin.');return}
  if(side==='SELL'&&amount/price>state.units[s]){alert('Not enough simulated units to sell this amount.');return}
@@ -618,7 +630,7 @@ function robotTick(){
  }
  for(const s of robotSymbols()){
   const now=Date.now();
-  if(cooldownRemaining(state.lastRobotAt[s]||0,state.robot.cooldownMin||15,now)>0)continue; // V67 cooldown 15-30 min per asset
+  const coolingDown=cooldownRemaining(state.lastRobotAt[s]||0,state.robot.cooldownMin||15,now)>0; // cooldown blocks entries only, never SL/TP exits
   const signal=signalForCandles(state.candlesBy[s]||[]);
   if(state.units[s]>0)state.trailingPeaks[s]=Math.max(state.trailingPeaks[s]||0,state.prices[s]||0);else state.trailingPeaks[s]=0;
   const regime=marketRegime(state.ohlcBy[s]||[]);
@@ -627,6 +639,7 @@ function robotTick(){
   const sigKey=s+'|'+signal+'|'+candleT;
   const settings={...state.robot,amount:positionAmount(state.robot,acctValue)};
   const d=robotDecision({signal,price:state.prices[s],entry:state.entries[s],units:state.units[s],cash:state.cash,settings,openPositions:Object.values(state.units).filter(x=>x>0).length,confirmation:entryConfirmation(state.candlesBy[s]||[]),peakPrice:state.trailingPeaks[s],riskGate:state.units[s]>0?'':gate,duplicate:state.units[s]===0&&state.lastSignalKeys[s]===sigKey});
+  if(d.action==='BUY'&&coolingDown)continue;
   if(d.action==='BUY')state.lastSignalKeys[s]=sigKey;
   if(d.action==='HOLD')continue;
   if(executeTrade(d.action,s,d.amount,'robot',state.robot.leverage||1)){
@@ -649,7 +662,7 @@ function setWsStatus(status,text){
  if(dot)dot.className='live-dot '+(status==='live'?'':status);
  const conn=$('connection');
  if(conn&&status==='live')conn.textContent='Live WebSocket connected';
- if(conn&&status==='offline')conn.textContent='REST polling fallback';
+ if(conn&&status==='offline')conn.textContent=Object.keys(state.prices).length?'Live prices via REST (WebSocket reconnecting)':'Connecting to market data…';
 }
 function flashPrice(el,dir){
  if(!el||dir==='flat')return;
@@ -702,8 +715,8 @@ async function seedLivePanels(){
  const symbol=state.selected;
  try{
   const [depthRes,tradesRes]=await Promise.all([
-   fetch(`https://api.binance.com/api/v3/depth?symbol=${symbol}&limit=50`),
-   fetch(`https://api.binance.com/api/v3/aggTrades?symbol=${symbol}&limit=500`)
+   fetch(`https://data-api.binance.vision/api/v3/depth?symbol=${symbol}&limit=50`),
+   fetch(`https://data-api.binance.vision/api/v3/aggTrades?symbol=${symbol}&limit=500`)
   ]);
   if(symbol!==state.selected)return;
   if(depthRes.ok){const d=parseDepth(await depthRes.json(),20);if(d){state.depth=d;renderDepth()}}
@@ -751,11 +764,14 @@ function handleLiveMessage(raw){
 }
 async function pollPricesRest(){
  try{
-  const url='https://api.binance.com/api/v3/ticker/24hr?symbols='+encodeURIComponent(JSON.stringify(SYMBOLS));
-  const r=await fetch(url);if(!r.ok)return;
-  for(const d of await r.json())applyLivePrice(d.symbol,+d.lastPrice,+d.priceChangePercent);
-  seedLivePanels();
- }catch(e){}
+  const url='https://data-api.binance.vision/api/v3/ticker/24hr?symbols='+encodeURIComponent(JSON.stringify(SYMBOLS));
+  const r=await fetch(url);if(!r.ok)throw Error('REST '+r.status);
+  const rows=await r.json();if(!Array.isArray(rows)||!rows.length)throw Error('REST empty');
+  for(const d of rows)applyLivePrice(d.symbol,+d.lastPrice,+d.priceChangePercent);
+  if(state.wsStatus!=='live')setWsStatus('offline','REST LIVE');
+  const conn=$('connection');if(conn&&state.wsStatus!=='live')conn.textContent='Live prices via REST';
+  seedLivePanels();return true;
+ }catch(e){if(!Object.keys(state.prices).length)setWsStatus('offline','Connecting…');return false}
 }
 function startRestFallback(){
  if(liveFallbackTimer)return;
@@ -770,9 +786,10 @@ function connectLive(){
  liveIntentionalClose=false;
  setWsStatus(liveAttempt?'reconnecting':'connecting',liveAttempt?'WS reconnecting…':'WS connecting…');
  let ws;
- try{ws=new WebSocket(liveStreamUrl(SYMBOLS,state.selected,state.timeframe))}
+ try{ws=new WebSocket(liveStreamUrl(SYMBOLS,state.selected,state.timeframe,WS_HOSTS113[liveAttempt%WS_HOSTS113.length]))}
  catch(e){scheduleLiveReconnect();return}
  liveWs=ws;
+ setTimeout(()=>{if(ws===liveWs&&ws.readyState===0){try{ws.close()}catch(e){}}},8000);
  ws.onopen=()=>{
   if(ws!==liveWs)return;
   liveAttempt=0;stopRestFallback();
@@ -787,7 +804,7 @@ function connectLive(){
  };
 }
 function scheduleLiveReconnect(){
- setWsStatus('offline','WS offline · REST fallback');
+ setWsStatus('offline',Object.keys(state.prices).length?'REST LIVE':'Connecting…');
  startRestFallback();
  if(liveReconnectTimer)return;
  const delay=backoffDelay(liveAttempt,Math.random());
@@ -812,7 +829,7 @@ $('buy').onclick=()=>trade('BUY');$('sell').onclick=()=>trade('SELL');$('refresh
 $('asset').addEventListener('change',e=>selectAsset(e.target.value));
 document.querySelectorAll('.tfbtn').forEach(b=>b.onclick=()=>{state.timeframe=b.dataset.tf;load();try{restartLiveStreams()}catch(e){}});
 window.addEventListener('resize',()=>{drawChart();drawEquity();try{drawAllocation()}catch(e){}});
-load();connectLive();startRefresh94();
+/* V113: boot deferred to end of file (TDZ fix) */
 
 // ---- Email OTP login + persistent session, profile & portfolio ----
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1102,7 +1119,7 @@ $('backtestForm').onsubmit=async ev=>{
  const symbol=$('btSymbol').value,tf=$('btTimeframe').value;
  $('runBacktest').disabled=true;$('btMsg').textContent='Fetching 500 '+tf+' candles for '+symbol+'…';
  try{
-  const r=await fetch(`https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${tf}&limit=500`);
+  const r=await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=${tf}&limit=500`);
   if(!r.ok)throw Error('Market API unavailable');
   const klines=await r.json();
   const closes=klines.map(x=>+x[4]);
@@ -1516,7 +1533,7 @@ async function loadMtf(){
  state.mtfSymbol=symbol;state.mtfAt=now;
  try{
   const tfs=['1m','5m','15m','1h','4h','1d'];
-  const results=await Promise.all(tfs.map(tf=>fetch(`https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${tf}&limit=250`).then(r=>r.ok?r.json():[]).catch(()=>[])));
+  const results=await Promise.all(tfs.map(tf=>fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=${tf}&limit=250`).then(r=>r.ok?r.json():[]).catch(()=>[])));
   if(state.selected!==symbol)return;
   state.mtf={};
   tfs.forEach((tf,i)=>{
@@ -2218,7 +2235,7 @@ const learnBtn=$('learnEnsemble');
 if(learnBtn)learnBtn.onclick=async()=>{
  learnBtn.disabled=true;$('ensembleMsg').textContent='Learning weights from 500 '+state.timeframe+' candles for '+coinOf(state.selected).short+'…';
  try{
-  const r=await fetch('https://api.binance.com/api/v3/klines?symbol='+state.selected+'&interval='+state.timeframe+'&limit=500');
+  const r=await fetch('https://data-api.binance.vision/api/v3/klines?symbol='+state.selected+'&interval='+state.timeframe+'&limit=500');
   if(!r.ok)throw Error('Market API unavailable');
   const klines=await r.json();
   const ohlc=klines.map(x=>({t:+x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]}));
@@ -2245,7 +2262,7 @@ if(optForm)optForm.onsubmit=async ev=>{
  $('runOptimizer').disabled=true;$('optimizerMsg').textContent='Fetching 500 '+tf+' candles and running 48 combos for '+symbol+'…';
  try{
   readRobotSettings();
-  const r=await fetch('https://api.binance.com/api/v3/klines?symbol='+symbol+'&interval='+tf+'&limit=500');
+  const r=await fetch('https://data-api.binance.vision/api/v3/klines?symbol='+symbol+'&interval='+tf+'&limit=500');
   if(!r.ok)throw Error('Market API unavailable');
   const closes=(await r.json()).map(x=>+x[4]);
   const candleMinutes={'15m':15,'1h':60,'4h':240,'1d':1440}[tf]||60;
@@ -2370,7 +2387,7 @@ function renderClock(){
  const ld=$('localDate');if(ld)ld.textContent=tz==='auto'?now.toLocaleDateString(loc,{weekday:'short',day:'numeric',month:'short'}):formatInZone94(now.getTime(),tz,loc).date;
  const uc=$('utcClock');if(uc)uc.textContent=`${pad(now.getUTCHours())}:${pad(now.getUTCMinutes())}:${pad(now.getUTCSeconds())}`;
  const ms=$('marketSession');
- if(ms){const s=marketSessionAt(now);ms.textContent=document.documentElement.lang==='ar'?s.labelAr:s.labelEn}
+ if(ms){const s=marketSessionAt(now);ms.textContent=s.labelEn}
 }
 setInterval(renderClock,1000);renderClock();
 setInterval(()=>{
@@ -2638,7 +2655,7 @@ if(addBlockBtn){
  $('testStrategy').onclick=async()=>{
   const s=builderStrategyFromForm();$('builderMsg').textContent='Testing on 500 candles…';
   try{
-   const r=await fetch(`https://api.binance.com/api/v3/klines?symbol=${s.symbol}&interval=1h&limit=500`);
+   const r=await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${s.symbol}&interval=1h&limit=500`);
    const k=await r.json(),closes=k.map(x=>+x[4]);
    const res=testStrategyBlocks(s,closes,{amount:1000});
    $('builderResult').innerHTML=[['SIGNALS',res.signals],['CLOSED',res.closed],['WIN RATE',res.winRate===null?'—':res.winRate+'%'],['FINAL VALUE',fmt(res.finalValue)],['P/L',(res.pnl>=0?'+':'−')+fmt(Math.abs(res.pnl))],['OPEN AT END',res.open?'Yes':'No']].map(([l,v])=>`<div class="dashbox"><label>${l}</label><b>${v}</b><small>500 candles · $1,000/trade · paper</small></div>`).join('');
@@ -7832,7 +7849,7 @@ function a11yClasses81(prefs){
  if(!p.bottomNav)out.push('a11y-no-bottomnav');
  return out;
 }
-var lazyRendered81=null,lastOnline81=Date.now(),lazyRenderCount81=0;
+var lazyRendered81=new Set(),lastOnline81=Date.now(),lazyRenderCount81=0;
 function announce81(view){
  const el=$('a11yAnnouncer');if(el)el.textContent='View: '+view+' (paper mode)';
 }
@@ -7847,7 +7864,7 @@ function scheduleLazyView81(view){
   const plan=lazyPlan81(view,[...lazyRendered81]);
   const run=()=>{
    const fns={chart:()=>drawChart(),equity:()=>drawEquity(),allocation:()=>drawAllocation(),v73:()=>renderV73(),v74:()=>renderV74(),v75:()=>renderV75(),v76:()=>renderV76(),v77:()=>renderV77(),v78:()=>renderV78(),v79:()=>renderV79(),v80:()=>renderV80(),v81:()=>renderV81(),v82:()=>renderV82(),v83:()=>renderV83(),v84:()=>renderV84(),v85:()=>renderV85(),v86:()=>renderV86(),v87:()=>renderV87(),v88:()=>renderV88(),v89:()=>renderV89(),v90:()=>renderV90(),v91:()=>renderV91(),v92:()=>renderV92(),v93:()=>renderV93(),v94:()=>renderV94(),v95:()=>renderV95(),v96:()=>renderV96(),v97:()=>renderV97(),v98:()=>renderV98(),v99:()=>renderV99(),v100:()=>renderV100(),v101:()=>renderV101(),v102:()=>renderV102(),v103:()=>renderV103(),v104:()=>renderV104(),v105:()=>renderV105(),v106:()=>renderV106(),v107:()=>renderV107(),v108:()=>renderV108(),v109:()=>renderV109(),v110:()=>renderV110(),v111:()=>renderV111()};
-   plan.run.forEach(k=>{try{if(fns[k])fns[k]()}catch(e){}lazyRendered81.add(k);lazyRenderCount81++});
+   if(!lazyRendered81)lazyRendered81=new Set();plan.run.forEach(k=>{try{if(fns[k])fns[k]()}catch(e){}lazyRendered81.add(k);lazyRenderCount81++});
    try{renderPerf81()}catch(e){}
   };
   if(window.requestIdleCallback)requestIdleCallback(run,{timeout:400});else requestAnimationFrame(run);
@@ -12573,6 +12590,7 @@ function sanitizeV95(v){const d=defaultV95();if(!v||typeof v!=='object'||Array.i
   log:(Array.isArray(v.log)?v.log:[]).slice(-50).filter(x=>x&&typeof x==='object'&&['audit','changelog','seo','perf'].includes(x.kind))
    .map(x=>({ts:Math.min(4102444800000,Math.max(0,Math.round(Number(x.ts)||0))),kind:x.kind,text:typeof x.text==='string'?x.text.slice(0,300):''}))}}
 function changelog95(){return[
+ {v:'V113',title:'Runtime fix: boot TDZ, Binance Vision data (451 fix), REST LIVE status, fresh-price trades, SL/TP exits ignore cooldown',items:['Fixed startup crash that left nav/language/clock dead','Market data via data-api.binance.vision + data-stream (api.binance.com is geo-restricted)','Accurate REST LIVE / WS LIVE status','Manual trades fetch a fresh price first; robot cooldown never blocks stop-loss/take-profit exits']},
  {v:'V112',title:'Dashboard fix + full mobile responsive + Arabic removed + cookie banner fix',items:['Dashboard works for guests with login prompt','100% mobile responsive: tables scroll, grids stack, no horizontal overflow','Arabic and RTL removed — EN/FR/ES/DE only, default EN','Accept all cookie button fixed with early inline handler and top z-index']},
  {v:'V111',title:'Quantum Lab: circuit simulator + QAOA portfolio optimization + quantum random + entanglement visual + qubit portfolio + quantum risk (all simulated)',items:['Quantum computing simulator: state-vector up to 6 qubits, H/X/Y/Z/S/T/RX/RY/RZ/CNOT/CZ/SWAP gates, presets, measurement shots, entropy, Bloch vector (Alt+~ Quantum Lab)','Portfolio quantum optimization: QUBO asset selection solved with simulated QAOA (grid-searched angles, 1-3 layers) vs exact classical optimum','Quantum random: simulated QRNG bits from a seeded PRNG with balance/chi-square/runs stats — reproducible, not true quantum entropy','Entanglement visual: Bell/singlet/GHZ/W/product states, correlation graph, concurrence, reduced entropy, CHSH vs classical bound 2','Qubit portfolio: separate $10,000 paper account rebalanced to QAOA weights at live prices, 0.1% simulated fees','Quantum risk: Monte Carlo VaR/CVaR plus simulated amplitude-estimation error model, noise/decoherence reliability','Worker persists/sanitizes v111; health reports V111 — simulated quantum, no hardware, no real orders']},
  {v:'V110',title:'AI Agents: swarm trading + multi-agent debate + agent leaderboard + agent memory + agent tools + safety guardrails (all simulated)',items:['Agent swarm: 8 specialist personas vote from live price/RSI/EMA/MACD/ATR/volume/sentiment, weighted consensus sizes a paper trade on a separate $10,000 virtual account (Alt+= AI Agents)','Multi-agent debate: bull vs bear vs risk over 1–5 rounds with a judge score, verdict and named dissent — simulated reasoning, not a real LLM','Agent leaderboard: seeded simulated season stats merged with attribution from your paper swarm sells — not real traders or performance','Agent memory: store observations/lessons/risk rules per agent (cap 50) and recall by keyword + importance','Agent tools: allowlisted local tools only (price, RSI, position sizer, risk check, sentiment scan, memory recall) — no network, real-order attempts refused','Safety guardrails: kill switch, allowlist, agreement/position/leverage/daily caps and human approval override consensus — paper only, always','Worker persists/sanitizes v110; health reports V110 — simulated agents, no real orders']},
@@ -14261,7 +14279,7 @@ function futureRoadmap100(){
   {v:'V109',horizon:'Now',title:'Blockchain',items:['Simulated explorer, transaction pool, block producer, smart contracts, token factory and consensus simulator — shipped in V109, all simulated.','Simulated bridge between QuantChain and the exchange book (paper only).','Contract audit checklist simulator (educational).']},
   {v:'V110',horizon:'Shipped',title:'AI Agents',items:['Simulated swarm trading, multi-agent debate, agent leaderboard, agent memory, agent tools and safety guardrails — shipped in V110, paper only.']},
   {v:'V111',horizon:'Now',title:'Quantum Lab',items:['Simulated quantum circuit simulator, QAOA portfolio optimization, quantum random, entanglement visual, qubit portfolio and quantum risk — shipped in V111, paper only.','Quantum annealing portfolio sampler (simulated).','Grover search over strategy space (simulated).']},
-  {v:'V112+',horizon:'Later',title:'Next paper research',items:['Multi-asset paper portfolios (stocks/indices data permitting).','Walk-forward optimizer validation out-of-sample.','Per-coin ensemble weights.']}],
+  {v:'V113+',horizon:'Later',title:'Next paper research',items:['Multi-asset paper portfolios (stocks/indices data permitting).','Walk-forward optimizer validation out-of-sample.','Per-coin ensemble weights.']}],
   guardrails:['Paper mode is a hard boundary, not a setting.','No fake performance, users or testimonials — ever.','QEX and NFTs stay simulated points/artwork with no monetary value.','Real money stays off without explicit approval, legal review and hard risk limits.']};
 }
 function finalePackMarkdown100(ctx,doneIds,now){
@@ -18660,3 +18678,9 @@ function renderV111(){
 })();
 
 window.__applyConsent112=function(choice){try{applyConsent98(consentModel98(choice))}catch(e){}};
+
+
+/* ===== V113 boot (must stay last): all declarations above are initialized ===== */
+try{load()}catch(e){console.error('load',e)}
+try{connectLive()}catch(e){console.error('connectLive',e)}
+try{startRefresh94()}catch(e){console.error('startRefresh94',e)}

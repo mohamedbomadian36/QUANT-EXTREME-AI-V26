@@ -1,6 +1,11 @@
-# QUANT EXTREME AI V68
+# QUANT EXTREME AI V113
 
 A browser-based multi-coin market dashboard (BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB) with public Binance data, indicators, email OTP accounts, P/L statistics and an automated paper-trading robot.
+
+## V113 runtime fix (paper / simulation)
+- Fixed a startup crash (TDZ) that killed nav, language switcher, clock, menu and status wiring; boot now runs at end of app.js with guards.
+- Market data uses Binance public-data hosts (data-api.binance.vision / data-stream.binance.vision) because api.binance.com returns HTTP 451 in restricted regions; REST fallback shows REST LIVE, prices/candles load independently, indicators compute from candles.
+- Trades refresh the price first; robot cooldown blocks entries only, never SL/TP exits. Simulation banner labels paper/simulated parts clearly. No real orders or money.
 
 ## Run on Windows / macOS / Linux
 1. Install Python 3 if it is not already installed.
