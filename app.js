@@ -1,4 +1,4 @@
-// QUANT EXTREME AI V111 — Quantum (circuit simulator/QAOA portfolio optimization/quantum random/entanglement visual/qubit portfolio/quantum risk, all simulated) on V110 AI agents — 3Commas-style terminal: sidebar, top bar, smart trade, time-sorted lists
+// QUANT EXTREME AI V126 — real settings sync + real server backups (theme/timeframe/coin sync to account, KV backup snapshots with safety restore) on V125 accessibility / V124 performance/code-split / V123 alerts / V111 Quantum (circuit simulator/QAOA portfolio optimization/quantum random/entanglement visual/qubit portfolio/quantum risk, all simulated) on V110 AI agents — 3Commas-style terminal: sidebar, top bar, smart trade, time-sorted lists
 // Auth API (Cloudflare Worker). No secrets belong here.
 const AUTH_API_BASE='https://quant-extreme-ai-auth.mbomadian23.workers.dev';
 const auth={token:localStorage.getItem('quant_token')||'',email:localStorage.getItem('quant_email')||''};
@@ -6,21 +6,194 @@ let profile={username:'',name:'',phone:'',country:'',avatar:'',leaderboardOptIn:
 function sessionFromStorage(store){const token=(store&&store.getItem('quant_token'))||'',email=(store&&store.getItem('quant_email'))||'';return{token,email,loggedIn:Boolean(token&&email)}}
 function syncAuthFromStorage(){try{const s=sessionFromStorage(localStorage);auth.token=s.token;auth.email=s.email;return s.loggedIn}catch(e){return Boolean(auth.token&&auth.email)}}
 const $=id=>document.getElementById(id);
+
+// ---- V124 performance: lazy data chunk + render/load plans (pure helpers) ----
+function quantData124(){return (typeof window!=='undefined'&&window.__quantData124)||null}
+function chunkNeededForView124(view){return view==='changelog'||view==='academy'}
+function prioritySymbols124(symbols,selected,held,robotAssets,robotOn){
+ const all=Array.isArray(symbols)?symbols:[];
+ const want=new Set(['BTCUSDT','ETHUSDT',selected]);
+ (Array.isArray(held)?held:[]).forEach(s=>want.add(s));
+ if(robotOn){
+  if(robotAssets==='ALL')all.forEach(s=>want.add(s));
+  else if(robotAssets==='BOTH'){want.add('BTCUSDT');want.add('ETHUSDT')}
+  else if(Array.isArray(robotAssets))robotAssets.forEach(s=>want.add(s));
+  else if(typeof robotAssets==='string'&&robotAssets)want.add(robotAssets);
+ }
+ return all.filter(s=>want.has(s));
+}
+function tickRenderPlan124(view,kind){
+ if(kind==='kline'){
+  if(view==='trade')return['chart','ai'];
+  if(view==='charts')return['chart','v76'];
+  if(view==='patterns')return['v77'];
+  if(view==='engine'||view==='insights')return['ai'];
+  return[];
+ }
+ if(kind==='depth'){
+  if(view==='trade'||view==='flow')return['depth'];
+  if(view==='charts')return['depthchart'];
+  return[];
+ }
+ if(kind==='feed'){
+  if(view==='trade'||view==='flow')return['feed'];
+  if(view==='charts')return['tape'];
+  return[];
+ }
+ return[];
+}
+
+// ---- V125 accessibility: pure helpers (focus trap, sidebar, palette, chart keys) ----
+function focusTrapIndex125(count,current,shiftKey){
+ if(!(count>0))return -1;
+ if(current<0||current>=count)return shiftKey?count-1:0;
+ if(shiftKey)return current===0?count-1:current-1;
+ return current===count-1?0:current+1;
+}
+function sidebarHidden125(viewportWidth,open,layoutHidden){
+ const offCanvas=viewportWidth<=860||Boolean(layoutHidden);
+ return offCanvas&&!open;
+}
+function paletteOptionId125(index){return 'paletteOpt125-'+Math.max(0,Math.round(Number(index)||0))}
+function chartKeyIndex125(key,current,length){
+ const n=Math.round(Number(length)||0);if(n<=0)return null;
+ const cur=(current===null||current===undefined||!Number.isFinite(Number(current)))?n-1:Math.min(n-1,Math.max(0,Math.round(Number(current))));
+ if(key==='ArrowLeft')return Math.max(0,cur-1);
+ if(key==='ArrowRight')return Math.min(n-1,cur+1);
+ if(key==='Home')return 0;
+ if(key==='End')return n-1;
+ if(key==='PageDown')return Math.max(0,cur-10);
+ if(key==='PageUp')return Math.min(n-1,cur+10);
+ return null;
+}
+function announce125(message){
+ const el=document.getElementById('a11yAnnouncer');if(!el)return;
+ el.textContent='';setTimeout(()=>{el.textContent=String(message||'')},30);
+}
+const modalStack125=[];
+function focusable125(container){
+ if(!container)return[];
+ return [...container.querySelectorAll('button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')]
+  .filter(el=>!el.hidden&&el.offsetParent!==null);
+}
+function openModal125(el,focusEl){
+ if(!el)return;
+ const already=modalStack125.some(m=>m.el===el);
+ if(!already)modalStack125.push({el,returnTo:document.activeElement});
+ el.hidden=false;if(already)return;
+ const target=focusEl||focusable125(el)[0];
+ if(target)setTimeout(()=>{try{target.focus()}catch(e){}},30);
+}
+function closeModal125(el){
+ if(!el)return;
+ el.hidden=true;
+ const i=modalStack125.map(m=>m.el).lastIndexOf(el);
+ const entry=i>=0?modalStack125.splice(i,1)[0]:null;
+ const back=entry&&entry.returnTo;
+ if(back&&document.contains(back)&&typeof back.focus==='function')setTimeout(()=>{try{back.focus()}catch(e){}},30);
+}
+document.addEventListener('keydown',ev=>{
+ if(ev.key!=='Tab'||!modalStack125.length)return;
+ const top=modalStack125[modalStack125.length-1];
+ if(!top.el||top.el.hidden){modalStack125.pop();return}
+ const items=focusable125(top.el);if(!items.length)return;
+ const idx=items.indexOf(document.activeElement);
+ if(idx===-1||(ev.shiftKey&&idx===0)||(!ev.shiftKey&&idx===items.length-1)){
+  ev.preventDefault();items[focusTrapIndex125(items.length,idx,ev.shiftKey)].focus();
+ }
+},true);
+function syncSidebarA11y125(){
+ const sb=document.getElementById('sidebar');if(!sb)return;
+ const layoutHidden=document.body&&document.body.dataset&&document.body.dataset.sidebar96==='hidden';
+ const hidden=sidebarHidden125(window.innerWidth||1200,sb.classList.contains('open'),layoutHidden);
+ if('inert' in sb)sb.inert=hidden;
+ if(hidden)sb.setAttribute('aria-hidden','true');else sb.removeAttribute('aria-hidden');
+ const more=document.getElementById('bottomMore');
+ if(more)more.setAttribute('aria-expanded',String(sb.classList.contains('open')));
+}
+window.addEventListener('resize',()=>{try{syncSidebarA11y125()}catch(e){}});
+function syncPressed125(selector,attr,value){
+ document.querySelectorAll(selector).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===value)));
+}
+const chunkPromise124={data:null};
+function loadDataChunk124(){
+ if(quantData124())return Promise.resolve(quantData124());
+ if(chunkPromise124.data)return chunkPromise124.data;
+ chunkPromise124.data=new Promise((resolve,reject)=>{
+  const s=document.createElement('script');
+  s.src='chunks/data124.js';s.async=true;
+  s.onload=()=>{if(quantData124())resolve(quantData124());else{chunkPromise124.data=null;reject(Error('data chunk empty'))}};
+  s.onerror=()=>{chunkPromise124.data=null;s.remove();reject(Error('data chunk failed to load'))};
+  document.head.appendChild(s);
+ });
+ return chunkPromise124.data;
+}
+function ensureDataChunk124(then){
+ if(quantData124()){if(then)then();return}
+ loadDataChunk124().then(()=>{try{mergeI18n124()}catch(e){}if(then)then()}).catch(()=>{});
+}
+function idle124(fn,timeout){
+ if(window.requestIdleCallback)requestIdleCallback(fn,{timeout:timeout||2000});
+ else setTimeout(fn,Math.min(timeout||2000,1200));
+}
 let multiGridSig='';
+// V117: top-20 coin universe (original 8 kept first for saved portfolios, +12 majors). Live Binance USDT pairs.
 const COINS=[
- {s:'BTCUSDT',name:'Bitcoin',short:'BTC'},{s:'ETHUSDT',name:'Ethereum',short:'ETH'},
- {s:'SOLUSDT',name:'Solana',short:'SOL'},{s:'BNBUSDT',name:'BNB',short:'BNB'},
- {s:'XRPUSDT',name:'XRP',short:'XRP'},{s:'ADAUSDT',name:'Cardano',short:'ADA'},
- {s:'DOGEUSDT',name:'Dogecoin',short:'DOGE'},{s:'SHIBUSDT',name:'Shiba Inu',short:'SHIB'}
+ {s:'BTCUSDT',name:'Bitcoin',short:'BTC'}, {s:'ETHUSDT',name:'Ethereum',short:'ETH'}, {s:'SOLUSDT',name:'Solana',short:'SOL'}, {s:'BNBUSDT',name:'BNB',short:'BNB'}, {s:'XRPUSDT',name:'XRP',short:'XRP'}, {s:'ADAUSDT',name:'Cardano',short:'ADA'}, {s:'DOGEUSDT',name:'Dogecoin',short:'DOGE'}, {s:'SHIBUSDT',name:'Shiba Inu',short:'SHIB'}, {s:'TRXUSDT',name:'TRON',short:'TRX'}, {s:'LINKUSDT',name:'Chainlink',short:'LINK'}, {s:'AVAXUSDT',name:'Avalanche',short:'AVAX'}, {s:'XLMUSDT',name:'Stellar',short:'XLM'}, {s:'SUIUSDT',name:'Sui',short:'SUI'}, {s:'HBARUSDT',name:'Hedera',short:'HBAR'}, {s:'LTCUSDT',name:'Litecoin',short:'LTC'}, {s:'DOTUSDT',name:'Polkadot',short:'DOT'}, {s:'BCHUSDT',name:'Bitcoin Cash',short:'BCH'}, {s:'NEARUSDT',name:'NEAR Protocol',short:'NEAR'}, {s:'UNIUSDT',name:'Uniswap',short:'UNI'}, {s:'PEPEUSDT',name:'Pepe',short:'PEPE'}
 ];
 const SYMBOLS=COINS.map(c=>c.s);
 const coinOf=s=>COINS.find(c=>c.s===s)||COINS[0];
+// V121: every Binance spot interval, real candles on all of them.
+const TIMEFRAMES121=['1m','5m','15m','30m','1h','2h','4h','6h','12h','1d','3d','1w','1M'];
+const TF_MS121={'1m':6e4,'5m':3e5,'15m':9e5,'30m':18e5,'1h':36e5,'2h':72e5,'4h':144e5,'6h':216e5,'12h':432e5,'1d':864e5,'3d':2592e5,'1w':6048e5,'1M':2592e6};
+function validTimeframe121(tf){return TIMEFRAMES121.includes(tf)?tf:'1h'}
+function candleCacheKey121(sym,tf){return sym+'|'+validTimeframe121(tf)}
+function candleCacheFresh121(entry,tf,now){return Boolean(entry&&Array.isArray(entry.ohlc)&&entry.ohlc.length>=20&&(now-entry.at)<(TF_MS121[validTimeframe121(tf)]||36e5))}
+function chartTimeLabel121(t,tf){
+ const n=+t;if(!Number.isFinite(n)||n<=0)return'';const d=new Date(n);
+ const p=n=>String(n).padStart(2,'0');
+ if(['1d','3d','1w','1M'].includes(tf))return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
+ if(['4h','6h','12h'].includes(tf))return p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());
+ return p(d.getHours())+':'+p(d.getMinutes());
+}
+function cumulativeDepth121(rows){
+ let cumQty=0,cumUsd=0;
+ const out=(rows||[]).map(r=>{cumQty+=+r.qty||0;cumUsd+=(+r.price||0)*(+r.qty||0);return{...r,totalQty:cumQty,totalUsd:cumUsd}});
+ const max=out.length?out[out.length-1].totalUsd:0;
+ for(const r of out)r.pct=max?Math.round(r.totalUsd/max*100):0;
+ return out;
+}
+function bookStats121(depth){
+ const bids=(depth&&depth.bids)||[],asks=(depth&&depth.asks)||[];
+ const bestBid=bids.length?+bids[0].price:null,bestAsk=asks.length?+asks[0].price:null;
+ const bidUsd=bids.reduce((a,r)=>a+(+r.price||0)*(+r.qty||0),0);
+ const askUsd=asks.reduce((a,r)=>a+(+r.price||0)*(+r.qty||0),0);
+ const mid=bestBid&&bestAsk?(bestBid+bestAsk)/2:null;
+ const spread=bestBid&&bestAsk?bestAsk-bestBid:null;
+ return{bestBid,bestAsk,mid,spread,spreadPct:mid&&spread!==null?spread/mid*100:null,
+  bidUsd,askUsd,imbalancePct:(bidUsd+askUsd)>0?(bidUsd-askUsd)/(bidUsd+askUsd)*100:null};
+}
 const zeroMap=()=>Object.fromEntries(SYMBOLS.map(s=>[s,0]));
-const state={prices:{},changes:{},candles:[],candlesBy:{},ohlcBy:{},selected:'BTCUSDT',timeframe:'1h',
+// V117: every coin <select> in the static HTML only listed the old 8 coins;
+// rebuild any select whose options are coin symbols from the live COINS list.
+function populateCoinSelects117(){
+ document.querySelectorAll('select').forEach(sel=>{
+  const vals=[...sel.options].map(o=>o.value);
+  const coinVals=vals.filter(v=>SYMBOLS.includes(v));
+  if(coinVals.length<2||coinVals.length!==vals.filter(v=>v!=='ALL'&&v!=='BOTH').length)return;
+  const cur=sel.value;
+  const onlyStyle=[...sel.options].some(o=>/ only$/.test(o.textContent.trim()));
+  const shortStyle=[...sel.options].some(o=>o.textContent.trim()===o.value.replace('USDT',''));
+  const head=vals.filter(v=>v==='ALL'||v==='BOTH').map(v=>`<option value="${v}">${v==='ALL'?'All '+COINS.length+' coins':'BTC + ETH'}</option>`).join('');
+  sel.innerHTML=head+COINS.map(c=>`<option value="${c.s}">${onlyStyle?c.short+' only':shortStyle?c.short:c.s}</option>`).join('');
+  if([...sel.options].some(o=>o.value===cur))sel.value=cur;
+ });
+}
+const state={prices:{},changes:{},candles:[],candlesBy:{},ohlcBy:{},selected:'BTCUSDT',timeframe:validTimeframe121((()=>{try{return localStorage.getItem('quant_timeframe121')}catch(e){return'1h'}})()),
  cash:10000,units:zeroMap(),entries:zeroMap(),trades:[],equity:[],lastEquityAt:0,
  robot:{on:false,amount:100,stopLoss:2,takeProfit:4,maxPositions:1,assets:'BOTH',emailAlerts:false,soundAlerts:false,leverage:1,cooldownMin:15,sizingMode:'fixed',sizePct:2,dcaEnabled:false,requireConfirmation:true,trailingStopEnabled:false,trailingStopPct:1.5,maxDrawdownPct:10,dailyTradeLimit:5,minRiskReward:1.5,emergencyStop:false},
  margins:zeroMap(),leverageBy:zeroMap(),scan:[],peakValue:10000,trailingPeaks:zeroMap(),lastSignalKeys:{},
- robotLog:[],lastRobotAt:{},priceAlerts:[],liveTrades:[],depth:{bids:[],asks:[]},wsStatus:'connecting',risk:{riskPct:1,stopDistancePct:2,maxDailyLoss:200,maxDailyLossEnabled:true},mtf:{},mtfAt:0,mtfSymbol:'',cmc:{quotes:{},global:null},cmcError:false,
+ robotLog:[],lastRobotAt:{},robotLastTickAt:0,robotStartedAt:0,portfolioRevision:null,priceAlerts:[],emailPrefs:{priceAlerts:true,robotTrades:false},alertUi123:{q:'',status:'all',sort:'newest',editingId:''},liveTrades:[],depth:{bids:[],asks:[],symbol:'',at:0,source:''},chartHover121:null,wsStatus:'connecting',risk:{riskPct:1,stopDistancePct:2,maxDailyLoss:200,maxDailyLossEnabled:true},mtf:{},mtfAt:0,mtfSymbol:'',cmc:{quotes:{},global:null},cmcError:false,
  lab:{whaleThresholdUsd:50000,whaleMultiplier:8,ensembleWeights:null,ensembleSamples:0,ensembleTrainedAt:0},whaleAlerts:[],optimizerBest:null,
  qex:{points:0,lifetimeEarned:0,lifetimeSpent:0,awardedIds:[]},nfts:{ownedIds:[],mintedAt:{}},
  v67:{strategies:[],following:[],achievements:{},drawings:[],activePaperAccount:'main',paperAccounts:[{id:'main',name:'Main',snapshot:null}]},v68:defaultV68(),v69:defaultV69(),v70:defaultV70(),v71:defaultV71(),v72:defaultV72(),v73:defaultV73(),v74:defaultV74(),v75:defaultV75(),v76:defaultV76(),v77:defaultV77(),v78:defaultV78(),v79:defaultV79(),v80:defaultV80(),v81:defaultV81(),v82:defaultV82(),v83:defaultV83(),v84:defaultV84(),v85:defaultV85(),v86:defaultV86(),v87:defaultV87(),v88:defaultV88(),v89:defaultV89(),v90:defaultV90(),v91:defaultV91(),v92:defaultV92(),v93:defaultV93(),v94:defaultV94(),v95:defaultV95(),v96:defaultV96(),v97:defaultV97(),v98:defaultV98(),v99:defaultV99(),v100:defaultV100(),v101:defaultV101(),v102:defaultV102(),v103:defaultV103(),v104:defaultV104(),v105:defaultV105(),v106:defaultV106(),v107:defaultV107(),v108:defaultV108(),v109:defaultV109(),v110:defaultV110(),v111:defaultV111(),newsItems:[],drawTool:'none',drawPending:null,chartGeom:null};
@@ -51,6 +224,7 @@ function cmcMetaLine(quote,short){
  if(quote.rank)parts.push('#'+quote.rank);
  if(quote.marketCap)parts.push('MCap '+fmtCompactUsd(quote.marketCap));
  if(quote.volume24h)parts.push('Vol 24h '+fmtCompactUsd(quote.volume24h));
+ if(quote.percentChange7d!==null&&quote.percentChange7d!==undefined)parts.push('7d '+(quote.percentChange7d>=0?'+':'')+Number(quote.percentChange7d).toFixed(2)+'%');
  if(quote.circulatingSupply)parts.push('Supply '+fmtSupply(quote.circulatingSupply)+' '+short);
  return parts.join(' · ');
 }
@@ -60,32 +234,81 @@ async function fetchJson113(url,ms){
  try{const r=await fetch(url,ctl?{signal:ctl.signal}:undefined);if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}
  finally{if(timer)clearTimeout(timer)}
 }
-async function load(){
+let loadSeq121=0;const candleCache121={};
+function fetchKlines124(sym,tf,force){
+ const hit=candleCache121[candleCacheKey121(sym,tf)];
+ if(!force&&candleCacheFresh121(hit,tf,Date.now()))return Promise.resolve(hit.ohlc);
+ return fetchJson113('https://data-api.binance.vision/api/v3/klines?symbol='+sym+'&interval='+tf+'&limit=500').then(k=>{
+  if(Array.isArray(k)&&k.length){const ohlc=k.map(x=>({t:+x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]}));candleCache121[candleCacheKey121(sym,tf)]={at:Date.now(),ohlc};return ohlc}
+  return hit?hit.ohlc:null;
+ }).catch(()=>hit?hit.ohlc:null);
+}
+function applyKlines124(sym,ohlc){
+ if(!Array.isArray(ohlc)||!ohlc.length)return 0;
+ state.ohlcBy[sym]=ohlc;state.candlesBy[sym]=ohlc.map(x=>x.c);
+ if(!(state.prices[sym]>0))state.prices[sym]=state.candlesBy[sym][state.candlesBy[sym].length-1];
+ return 1;
+}
+let pendingDeferred124=null;
+function scheduleDeferredCandles124(list,tf,seq,force){
+ if(!list.length)return;
+ const job={list:list.slice(),tf,seq,force,started:false};
+ pendingDeferred124=job;
+ const run=async()=>{
+  if(job.started||pendingDeferred124!==job)return;
+  job.started=true;
+  for(let i=0;i<job.list.length;i+=5){
+   if(job.seq!==loadSeq121||job.tf!==state.timeframe)return;
+   const batch=job.list.slice(i,i+5);
+   const rows=await Promise.all(batch.map(s=>fetchKlines124(s,job.tf,job.force)));
+   if(job.seq!==loadSeq121||job.tf!==state.timeframe)return;
+   batch.forEach((s,j)=>applyKlines124(s,rows[j]));
+  }
+  if(pendingDeferred124===job)pendingDeferred124=null;
+  if(job.seq!==loadSeq121)return;
+  state.candles=state.candlesBy[state.selected]||[];
+  try{saveMarketSnapshot119()}catch(e){}
+  try{render()}catch(e){}
+  try{robotTick()}catch(e){}
+ };
+ job.run=run;
+ idle124(run,1500);
+}
+function flushDeferredCandles124(){
+ if(pendingDeferred124&&!pendingDeferred124.started&&pendingDeferred124.run)pendingDeferred124.run();
+}
+async function load(force){
+ const seq=++loadSeq121,tf=state.timeframe;
  const conn=$('connection');if(conn&&!Object.keys(state.prices).length)conn.textContent='Updating public market data…';
  const base='https://data-api.binance.vision/api/v3/';
+ // V124: priority candles first (selected/BTC/ETH/held/robot assets);
+ // the rest load deferred in idle batches so first paint is not blocked
+ // behind 20 x 500-candle requests.
+ const held=SYMBOLS.filter(s=>state.units[s]>0);
+ const priority=prioritySymbols124(SYMBOLS,state.selected,held,state.robot&&state.robot.assets,state.robot&&state.robot.on);
+ const deferred=SYMBOLS.filter(s=>!priority.includes(s));
  const jobs=[fetchJson113(base+'ticker/24hr?symbols='+encodeURIComponent(JSON.stringify(SYMBOLS))).catch(()=>null),
-  ...SYMBOLS.map(sym=>fetchJson113(base+'klines?symbol='+sym+'&interval='+state.timeframe+'&limit=250').catch(()=>null))];
+  ...priority.map(sym=>fetchKlines124(sym,tf,force))];
  const [tickers,...klines]=await Promise.all(jobs);
+ if(seq!==loadSeq121||tf!==state.timeframe)return; // a newer timeframe load owns the chart now
  let gotPrices=0,gotCandles=0;
  if(Array.isArray(tickers))for(const d of tickers){if(+d.lastPrice>0){state.prices[d.symbol]=+d.lastPrice;state.changes[d.symbol]=+d.priceChangePercent;gotPrices++}}
- SYMBOLS.forEach((sym,i)=>{
-  const k=Array.isArray(klines[i])?klines[i]:[];
-  if(k.length){state.ohlcBy[sym]=k.map(x=>({t:+x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]}));state.candlesBy[sym]=state.ohlcBy[sym].map(x=>x.c);gotCandles++;
-   if(!(state.prices[sym]>0))state.prices[sym]=state.candlesBy[sym][state.candlesBy[sym].length-1];}
- });
+ priority.forEach((sym,i)=>{gotCandles+=applyKlines124(sym,klines[i])});
  state.candles=state.candlesBy[state.selected]||[];
- if(gotPrices||gotCandles){marketFailures114=0;
+ if(gotPrices||gotCandles){marketFailures114=0;state.snapshotStale119=false;try{saveMarketSnapshot119()}catch(e){}
   render();try{checkLiquidations()}catch(e){}try{loadMtf()}catch(e){}try{robotTick()}catch(e){}try{checkPriceAlerts()}catch(e){}
   if(conn)conn.textContent=state.wsStatus==='live'?'Live WebSocket connected':'Live prices via REST';
   if(state.wsStatus!=='live')setWsStatus('offline','REST LIVE');
   const lu=$('lastUpdated');if(lu)lu.textContent='Updated '+new Date().toLocaleTimeString();
   stopRestFallback();if(state.wsStatus!=='live')startRestFallback();
+  scheduleDeferredCandles124(deferred,tf,seq,force);
  }else{
-  marketFailures114++;if(conn)conn.textContent='Market data unreachable — retrying automatically';setWsStatus('offline','RETRYING');
+  marketFailures114++;if(state.snapshotStale119&&Object.keys(state.prices).length){if(conn)conn.textContent='Offline — showing last saved prices from '+snapshotAge119(state.snapshotTs119,Date.now())+' (stale, not live)';setWsStatus('offline','STALE DATA')}else{if(conn)conn.textContent='Market data unreachable — retrying automatically';setWsStatus('offline','RETRYING')}
   const st=$('signalText');if(st)st.textContent='Market data unreachable right now — retrying every few seconds.';
   startRestFallback();
  }
 }
+
 function ema(a,p){if(a.length<p)return null;let v=a.slice(0,p).reduce((x,y)=>x+y,0)/p;const m=2/(p+1);for(let i=p;i<a.length;i++)v=a[i]*m+v*(1-m);return v}
 function emaSeries(a,p){
  const out=new Array(a.length).fill(null);if(a.length<p)return out;
@@ -174,9 +397,45 @@ function runBacktest(closes,settings,startingBalance,opts){
  return{trades,equity,finalValue,totalTrades:trades.length,openUnits:units,feesPaid:fees,leverage:lev,
   ...backtestMetrics(trades,equity,start,finalValue)};
 }
-function priceAlertTriggered(alert,price){
+function priceAlertTriggered(alert,price,now){
  if(!alert||alert.active===false||!(price>0)||!(alert.price>0))return false;
+ const at=Number.isFinite(+now)?+now:Date.now();
+ if(+alert.expiresAt>0&&at>=+alert.expiresAt)return false;
+ if(+alert.repeatHours>0&&+alert.lastTriggeredAt>0&&at-+alert.lastTriggeredAt<+alert.repeatHours*3600000)return false;
  return alert.condition==='above'?price>=alert.price:price<=alert.price;
+}
+// ---- V123 pure helpers: real alerts management + email preferences ----
+function sanitizeEmailPrefs123(prefs,robotEmail){
+ const p=prefs&&typeof prefs==='object'?prefs:{};
+ return{priceAlerts:p.priceAlerts!==false,robotTrades:p.robotTrades!==undefined?p.robotTrades===true:robotEmail===true};
+}
+function alertStatus123(alert,now){
+ const at=Number.isFinite(+now)?+now:Date.now();
+ if(!alert)return'paused';
+ if(+alert.expiresAt>0&&at>=+alert.expiresAt)return'expired';
+ if(alert.active===false)return'paused';
+ if(+alert.repeatHours>0&&+alert.lastTriggeredAt>0&&at-+alert.lastTriggeredAt<+alert.repeatHours*3600000)return'cooldown';
+ return'active';
+}
+function alertDistancePct123(alert,price){
+ if(!alert||!(+price>0)||!(+alert.price>0))return null;
+ return Math.round(((+alert.price-+price)/+price*100)*100)/100;
+}
+function filterAlerts123(alerts,opts,prices,now){
+ const o=opts||{},q=String(o.q||'').trim().toLowerCase(),status=o.status||'all',sort=o.sort||'newest';
+ let rows=(Array.isArray(alerts)?alerts:[]).filter(x=>x&&typeof x==='object');
+ if(status!=='all')rows=rows.filter(x=>alertStatus123(x,now)===status);
+ if(q)rows=rows.filter(x=>String(x.symbol||'').toLowerCase().includes(q)||String(x.note||'').toLowerCase().includes(q)||String(x.condition||'').includes(q));
+ const dist=x=>{const d=alertDistancePct123(x,(prices||{})[x.symbol]);return d===null?Infinity:Math.abs(d)};
+ if(sort==='closest')rows.sort((x,y)=>dist(x)-dist(y));
+ else if(sort==='symbol')rows.sort((x,y)=>String(x.symbol).localeCompare(String(y.symbol))||(+y.createdAt||0)-(+x.createdAt||0));
+ else rows.sort((x,y)=>(+y.createdAt||0)-(+x.createdAt||0));
+ return rows;
+}
+function alertSummary123(alerts,now){
+ const s={total:0,active:0,paused:0,expired:0,cooldown:0,repeat:0,emailOff:0};
+ for(const x of(Array.isArray(alerts)?alerts:[])){if(!x)continue;s.total++;s[alertStatus123(x,now)]++;if(+x.repeatHours>0)s.repeat++;if(x.email===false)s.emailOff++}
+ return s;
 }
 // ---- V30 pure helpers: journal, risk, multi-timeframe, allocation ----
 function parseTags(text){
@@ -258,6 +517,205 @@ function perCoinPnl(trades,units,entries,prices,symbols){
  });
 }
 
+
+// ---- V122 pure helpers: real portfolio analytics + CSV export ----
+// Computed only from the actual paper account: cash, open positions at live
+// prices, closed-trade P/L and the recorded equity curve. No invented data:
+// metrics that need history return null until that history exists.
+function portfolioAnalytics122(input){
+ const inp=input||{},start=+inp.startingBalance>0?+inp.startingBalance:10000;
+ const cash=+inp.cash||0,units=inp.units||{},entries=inp.entries||{},margins=inp.margins||{},
+  leverageBy=inp.leverageBy||{},prices=inp.prices||{},changes=inp.changes||{},
+  symbols=Array.isArray(inp.symbols)&&inp.symbols.length?inp.symbols:Object.keys(units);
+ const now=+inp.now>0?+inp.now:Date.now();
+ const r2=n=>Math.round(n*100)/100;
+ const positions=[];
+ for(const sym of symbols){
+  const qty=+units[sym]||0;if(!(qty>0))continue;
+  const entry=+entries[sym]||0,price=+prices[sym]>0?+prices[sym]:entry;
+  const margin=+margins[sym]>0?+margins[sym]:entry*qty;
+  const leverage=+leverageBy[sym]>0?+leverageBy[sym]:(margin>0?Math.max(1,qty*entry/margin):1);
+  const unrealized=entry>0?(price-entry)*qty:0;
+  const equity=Math.max(0,margin+unrealized);
+  const change24h=Number.isFinite(+changes[sym])?+changes[sym]:null;
+  positions.push({symbol:sym,units:qty,entry,price,margin:r2(margin),leverage,
+   notional:r2(qty*price),equity:r2(equity),unrealized:r2(unrealized),
+   unrealizedPct:margin>0?unrealized/margin*100:null,
+   priceChangePct:entry>0?(price/entry-1)*100:null,change24hPct:change24h,
+   estDayPnl:change24h===null?null:r2(qty*price*change24h/(100+change24h))});
+ }
+ const positionEquity=positions.reduce((a,p)=>a+p.equity,0);
+ const value=cash+positionEquity;
+ for(const p of positions)p.weightPct=value>0?p.equity/value*100:0;
+ positions.sort((a,b)=>b.equity-a.equity);
+ const exposure=positions.reduce((a,p)=>a+p.notional,0);
+ const marginUsed=positions.reduce((a,p)=>a+p.margin,0);
+ const unrealized=positions.reduce((a,p)=>a+p.unrealized,0);
+ const weights=positions.map(p=>value>0?p.equity/value:0);
+ const cashWeight=value>0?Math.max(0,cash)/value:0;
+ const hhi=weights.reduce((a,w)=>a+w*w,0)+cashWeight*cashWeight;
+ const trades=Array.isArray(inp.trades)?inp.trades:[];
+ const sells=trades.filter(t=>t&&t.side==='SELL'&&Number.isFinite(+t.pnl))
+  .slice().sort((a,b)=>(+a.ts||Date.parse(a.time||'')||0)-(+b.ts||Date.parse(b.time||'')||0));
+ const pnls=sells.map(t=>+t.pnl);
+ const wins=pnls.filter(p=>p>0),losses=pnls.filter(p=>p<0);
+ const grossWin=wins.reduce((a,p)=>a+p,0),grossLoss=Math.abs(losses.reduce((a,p)=>a+p,0));
+ const realized=pnls.reduce((a,p)=>a+p,0);
+ let streak=0,longestWin=0,longestLoss=0,run=0;
+ for(const p of pnls){
+  if(p>0){run=run>0?run+1:1;longestWin=Math.max(longestWin,run)}
+  else if(p<0){run=run<0?run-1:-1;longestLoss=Math.max(longestLoss,-run)}
+  else run=0;
+ }
+ streak=run;
+ const volume=trades.reduce((a,t)=>a+Math.abs(+t.amount||0),0);
+ const fees=trades.reduce((a,t)=>a+(Number.isFinite(+t.fee)?Math.abs(+t.fee):0),0);
+ const realizedSince=days=>r2(sells.filter(t=>{
+   const ts=+t.ts||Date.parse(t.time||'');return Number.isFinite(ts)&&ts>=now-days*86400000;
+  }).reduce((a,t)=>a+(+t.pnl),0));
+ const equityPts=(Array.isArray(inp.equity)?inp.equity:[])
+  .filter(p=>p&&Number.isFinite(+p.v)&&+p.v>0)
+  .map(p=>({t:+p.t||0,v:+p.v})).sort((a,b)=>a.t-b.t);
+ let peak=null,maxDrawdownPct=null,currentDrawdownPct=null,equityVolatilityPct=null,bestSamplePct=null,worstSamplePct=null;
+ if(equityPts.length){
+  peak=Math.max(...equityPts.map(p=>p.v));
+  let runPeak=equityPts[0].v;maxDrawdownPct=0;
+  for(const p of equityPts){runPeak=Math.max(runPeak,p.v);if(runPeak>0)maxDrawdownPct=Math.max(maxDrawdownPct,(runPeak-p.v)/runPeak*100)}
+  const last=equityPts[equityPts.length-1].v;
+  currentDrawdownPct=peak>0?(peak-last)/peak*100:0;
+  const rets=[];
+  for(let i=1;i<equityPts.length;i++)rets.push(equityPts[i].v/equityPts[i-1].v-1);
+  if(rets.length){
+   bestSamplePct=Math.max(...rets)*100;worstSamplePct=Math.min(...rets)*100;
+   if(rets.length>1){
+    const mean=rets.reduce((a,b)=>a+b,0)/rets.length;
+    equityVolatilityPct=Math.sqrt(rets.reduce((a,b)=>a+(b-mean)**2,0)/(rets.length-1))*100;
+   }
+  }
+ }
+ return{startingBalance:start,cash:r2(cash),value:r2(value),positionEquity:r2(positionEquity),
+  totalPnl:r2(value-start),totalPnlPct:start?(value-start)/start*100:0,
+  realizedPnl:r2(realized),unrealizedPnl:r2(unrealized),
+  cashPct:value>0?cash/value*100:0,investedPct:value>0?positionEquity/value*100:0,
+  exposure:r2(exposure),grossLeverage:value>0?exposure/value:0,marginUsed:r2(marginUsed),
+  openPositions:positions.length,positions,
+  largestWeightPct:positions.length?positions[0].weightPct:0,
+  top3WeightPct:positions.slice(0,3).reduce((a,p)=>a+p.weightPct,0),
+  hhi,effectivePositions:hhi>0?1/hhi:null,
+  estDayPnl:positions.some(p=>p.estDayPnl!==null)?r2(positions.reduce((a,p)=>a+(p.estDayPnl||0),0)):null,
+  totalTrades:trades.length,closedTrades:sells.length,
+  winRate:sells.length?wins.length/sells.length*100:null,
+  profitFactor:grossLoss>0?grossWin/grossLoss:(grossWin>0?Infinity:null),
+  expectancy:sells.length?r2(realized/sells.length):null,
+  avgWin:wins.length?r2(grossWin/wins.length):null,
+  avgLoss:losses.length?r2(-grossLoss/losses.length):null,
+  payoffRatio:wins.length&&losses.length?(grossWin/wins.length)/(grossLoss/losses.length):null,
+  bestTrade:pnls.length?Math.max(...pnls):null,worstTrade:pnls.length?Math.min(...pnls):null,
+  grossWin:r2(grossWin),grossLoss:r2(grossLoss),currentStreak:streak,
+  longestWinStreak:longestWin,longestLossStreak:longestLoss,
+  volume:r2(volume),turnover:start?volume/start:null,feesPaid:r2(fees),
+  realized7d:realizedSince(7),realized30d:realizedSince(30),
+  equityPoints:equityPts.length,equityPeak:peak===null?null:r2(peak),
+  maxDrawdownPct,currentDrawdownPct,equityVolatilityPct,bestSamplePct,worstSamplePct};
+}
+function csvSafe122(v){
+ // Neutralise spreadsheet formula injection from notes/symbols, then quote.
+ let text=String(v===null||v===undefined?'':v);
+ if(/^[=+\-@\t\r]/.test(text))text="'"+text;
+ return csvCell(text);
+}
+function positionsCsv122(a){
+ const head=['symbol','units','entry_price_usd','live_price_usd','margin_usd','leverage','notional_usd','equity_usd','weight_pct','unrealized_pnl_usd','unrealized_pct_on_margin','price_change_since_entry_pct','change_24h_pct','est_day_pnl_usd'];
+ const rows=((a&&a.positions)||[]).map(p=>[p.symbol,p.units,p.entry,p.price,p.margin,p.leverage,p.notional,p.equity,
+  p.weightPct===undefined?'':Math.round(p.weightPct*100)/100,p.unrealized,
+  p.unrealizedPct===null?'':Math.round(p.unrealizedPct*100)/100,
+  p.priceChangePct===null?'':Math.round(p.priceChangePct*100)/100,
+  p.change24hPct===null?'':p.change24hPct,p.estDayPnl===null?'':p.estDayPnl].map(csvSafe122).join(','));
+ return [head.join(',')].concat(rows).join('\n');
+}
+function portfolioAnalyticsCsv122(a,generatedAt){
+ const x=a||{};
+ const num=v=>v===null||v===undefined?'':(v===Infinity?'Infinity':Math.round(+v*10000)/10000);
+ const summary=[
+  ['generated_at',generatedAt||new Date().toISOString()],['mode','paper'],
+  ['starting_balance_usd',num(x.startingBalance)],['portfolio_value_usd',num(x.value)],
+  ['cash_usd',num(x.cash)],['cash_pct',num(x.cashPct)],['invested_pct',num(x.investedPct)],
+  ['total_pnl_usd',num(x.totalPnl)],['total_pnl_pct',num(x.totalPnlPct)],
+  ['realized_pnl_usd',num(x.realizedPnl)],['unrealized_pnl_usd',num(x.unrealizedPnl)],
+  ['realized_7d_usd',num(x.realized7d)],['realized_30d_usd',num(x.realized30d)],
+  ['exposure_notional_usd',num(x.exposure)],['gross_leverage_x',num(x.grossLeverage)],
+  ['margin_used_usd',num(x.marginUsed)],['open_positions',num(x.openPositions)],
+  ['largest_position_weight_pct',num(x.largestWeightPct)],['top3_weight_pct',num(x.top3WeightPct)],
+  ['concentration_hhi',num(x.hhi)],['effective_positions',num(x.effectivePositions)],
+  ['est_day_pnl_usd',num(x.estDayPnl)],
+  ['total_trades',num(x.totalTrades)],['closed_trades',num(x.closedTrades)],
+  ['win_rate_pct',num(x.winRate)],['profit_factor',num(x.profitFactor)],
+  ['expectancy_usd',num(x.expectancy)],['avg_win_usd',num(x.avgWin)],['avg_loss_usd',num(x.avgLoss)],
+  ['payoff_ratio',num(x.payoffRatio)],['best_trade_usd',num(x.bestTrade)],['worst_trade_usd',num(x.worstTrade)],
+  ['gross_win_usd',num(x.grossWin)],['gross_loss_usd',num(x.grossLoss)],
+  ['current_streak',num(x.currentStreak)],['longest_win_streak',num(x.longestWinStreak)],
+  ['longest_loss_streak',num(x.longestLossStreak)],
+  ['traded_volume_usd',num(x.volume)],['turnover_x_starting_balance',num(x.turnover)],
+  ['fees_paid_usd',num(x.feesPaid)],
+  ['equity_points',num(x.equityPoints)],['equity_peak_usd',num(x.equityPeak)],
+  ['max_drawdown_pct',num(x.maxDrawdownPct)],['current_drawdown_pct',num(x.currentDrawdownPct)],
+  ['equity_volatility_pct_per_sample',num(x.equityVolatilityPct)],
+  ['best_equity_sample_pct',num(x.bestSamplePct)],['worst_equity_sample_pct',num(x.worstSamplePct)]
+ ];
+ return ['section,metric,value']
+  .concat(summary.map(r=>['summary',r[0],r[1]].map(csvSafe122).join(',')))
+  .concat(['','positions'].concat(positionsCsv122(x).split('\n')))
+  .join('\n');
+}
+function currentAnalytics122(){
+ return portfolioAnalytics122({cash:state.cash,units:state.units,entries:state.entries,
+  margins:state.margins,leverageBy:state.leverageBy,prices:state.prices,changes:state.changes,
+  trades:state.trades,equity:state.equity,symbols:SYMBOLS,startingBalance:10000,now:Date.now()});
+}
+function downloadCsv122(filename,text){
+ const blob=new Blob([text],{type:'text/csv'}),url=URL.createObjectURL(blob);
+ const a=document.createElement('a');a.href=url;a.download=filename;
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function renderAnalytics122(){
+ const grid=$('analyticsGrid122');if(!grid)return;
+ const a=currentAnalytics122();
+ const signed=n=>(n>=0?'+':'−')+fmt(Math.abs(n));
+ const pct=v=>v===null||v===undefined?'—':v.toFixed(2)+'%';
+ const box=(label,value,sub,color)=>'<div class="dashbox"><label>'+label+'</label><b'+(color?' style="color:'+color+'"':'')+'>'+value+'</b><small>'+sub+'</small></div>';
+ grid.innerHTML=
+  box('PORTFOLIO VALUE',fmt(a.value),signed(a.totalPnl)+' ('+(a.totalPnlPct>=0?'+':'')+a.totalPnlPct.toFixed(2)+'%) vs $10,000',a.totalPnl>=0?'#a7f36b':'#ff8995')+
+  box('CASH / INVESTED',a.cashPct.toFixed(1)+'% / '+a.investedPct.toFixed(1)+'%',fmt(a.cash)+' cash · '+a.openPositions+' open position(s)')+
+  box('EXPOSURE',fmt(a.exposure),a.grossLeverage.toFixed(2)+'× gross leverage · margin '+fmt(a.marginUsed))+
+  box('UNREALIZED P/L',signed(a.unrealizedPnl),'open positions at live prices',a.unrealizedPnl>=0?'#a7f36b':'#ff8995')+
+  box('REALIZED 7D / 30D',signed(a.realized7d)+' / '+signed(a.realized30d),'closed paper trades',a.realized30d>=0?'#a7f36b':'#ff8995')+
+  box('EST. DAY P/L',a.estDayPnl===null?'—':signed(a.estDayPnl),'from live 24h change on open notional',(a.estDayPnl||0)>=0?'#a7f36b':'#ff8995')+
+  box('CONCENTRATION',a.largestWeightPct.toFixed(1)+'% largest','top 3 '+a.top3WeightPct.toFixed(1)+'% · HHI '+a.hhi.toFixed(3))+
+  box('PROFIT FACTOR',a.profitFactor===null?'—':(a.profitFactor===Infinity?'∞':a.profitFactor.toFixed(2)),'expectancy '+(a.expectancy===null?'—':signed(a.expectancy))+' / closed trade')+
+  box('AVG WIN / LOSS',(a.avgWin===null?'—':signed(a.avgWin))+' / '+(a.avgLoss===null?'—':signed(a.avgLoss)),'payoff '+(a.payoffRatio===null?'—':a.payoffRatio.toFixed(2)+'×'))+
+  box('STREAK',(a.currentStreak>0?'+':'')+a.currentStreak,'longest win '+a.longestWinStreak+' · longest loss '+a.longestLossStreak)+
+  box('MAX DRAWDOWN',pct(a.maxDrawdownPct),'current '+pct(a.currentDrawdownPct)+' · '+a.equityPoints+' equity points')+
+  box('VOLUME / TURNOVER',fmt(a.volume),(a.turnover===null?'—':a.turnover.toFixed(2)+'× starting balance')+' · fees '+fmt(a.feesPaid));
+ const table=$('analyticsPositions122');
+ if(table){
+  table.innerHTML=a.positions.length
+   ?'<table><thead><tr><th>Coin</th><th>Weight</th><th>Entry → live</th><th>Margin ×lev</th><th>Notional</th><th>Equity</th><th>Open P/L</th></tr></thead><tbody>'+
+    a.positions.map(p=>'<tr><td><b>'+esc(coinOf(p.symbol).short)+'</b></td><td>'+p.weightPct.toFixed(1)+'%</td><td>'+fmtPrice(p.entry)+' → '+fmtPrice(p.price)+'</td><td>'+fmt(p.margin)+' ×'+p.leverage+'</td><td>'+fmt(p.notional)+'</td><td>'+fmt(p.equity)+'</td><td style="color:'+(p.unrealized>=0?'#a7f36b':'#ff8995')+'">'+signed(p.unrealized)+(p.unrealizedPct===null?'':' ('+(p.unrealizedPct>=0?'+':'')+p.unrealizedPct.toFixed(2)+'%)')+'</td></tr>').join('')+
+    '</tbody></table>'
+   :'<p class="muted">No open paper positions. Analytics above still track cash, closed trades and the equity curve.</p>';
+ }
+ const stamp=()=>new Date().toISOString().slice(0,10);
+ const wire=(id,fn)=>{const el=$(id);if(el&&!el.dataset.wired122){el.dataset.wired122='1';el.onclick=fn}};
+ wire('exportAnalyticsCsv122',()=>{
+  downloadCsv122('quant-extreme-ai-v122-portfolio-analytics-'+stamp()+'.csv',portfolioAnalyticsCsv122(currentAnalytics122()));
+  const m=$('analyticsMsg122');if(m)m.textContent='⬇ Analytics CSV exported (summary + positions). Paper data only.';
+ });
+ wire('exportPositionsCsv122',()=>{
+  downloadCsv122('quant-extreme-ai-v122-positions-'+stamp()+'.csv',positionsCsv122(currentAnalytics122()));
+  const m=$('analyticsMsg122');if(m)m.textContent='⬇ Positions CSV exported. Paper data only.';
+ });
+}
+
 // ---- V31 pure helpers: Binance live stream parsing ----
 function parseMiniTicker(msg){
  const d=msg&&msg.data?msg.data:msg;
@@ -283,11 +741,11 @@ function parseDepth(msg,limit){
  if(!Array.isArray(rawBids)||!Array.isArray(rawAsks))return null;
  const clean=(rows,desc)=>rows.map(r=>({price:+r[0],qty:+r[1]})).filter(r=>r.price>0&&r.qty>0)
   .sort((x,y)=>desc?y.price-x.price:x.price-y.price).slice(0,limit||10);
- const bids=clean(rawBids,true),asks=clean(rawAsks,false);
- const maxQty=Math.max(0,...bids.map(r=>r.qty),...asks.map(r=>r.qty));
- for(const r of bids.concat(asks))r.pct=maxQty?Math.round(r.qty/maxQty*100):0;
- const spread=bids.length&&asks.length?asks[0].price-bids[0].price:null;
- return{bids,asks,spread,lastUpdateId:+d.lastUpdateId||+d.u||0};
+ const bids=cumulativeDepth121(clean(rawBids,true)),asks=cumulativeDepth121(clean(rawAsks,false));
+ const stats=bookStats121({bids,asks});
+ return{bids,asks,spread:stats.spread,mid:stats.mid,spreadPct:stats.spreadPct,
+  bidUsd:stats.bidUsd,askUsd:stats.askUsd,imbalancePct:stats.imbalancePct,
+  lastUpdateId:+d.lastUpdateId||+d.u||0};
 }
 function mergeKline(candles,kline,cap){
  const out=(candles||[]).slice();
@@ -337,26 +795,54 @@ function selectAsset(s){
  render();
  try{restartLiveStreams()}catch(e){}
 }
+// V115 performance: heavy per-view renderers only run for the visible view
+// (activateView re-renders on open). Background ticks that must keep running
+// (grid/DCA bots, smart alerts, automation rules) stay ungated.
+function renderPlan115(view){
+ const heavy={market:['watch'],trade:['watch','chart','stats','ai','alloc','risk','mtf','engine'],bots:['watch'],engine:['engine'],lab:['lab'],marketplace:['qex','nft'],portfolio:['stats','alloc'],journal:['stats'],insights:['v67'],derivatives:['v68'],earn:['v69'],social:['v67'],assistant:['v67'],builder:['v67'],qex:['qex'],pro:['v71'],derivs:['v72'],indicators:['v82'],flow:['v83']};
+ return heavy[view]||[];
+}
+let watchSig115='';const watchRowCache124={};
+function renderWatch115(){
+ const el=$('watchlist');if(!el)return;
+ const sig=state.selected+'|'+COINS.map(c=>state.cmc.quotes[c.short]?'1':'0').join('')+'|'+(state.cmcError?'e':'');
+ if(watchSig115===sig&&el.children.length===COINS.length){
+  COINS.forEach((c,i)=>{
+   const row=el.children[i];if(!row)return;
+   const v=state.changes[c.s]||0;
+   const px=row.querySelector('.liveprice');if(px)px.textContent=fmtPrice(state.prices[c.s]);
+   const ch=row.querySelector('.watchprice small');
+   if(ch){ch.textContent=(v>=0?'+':'')+v.toFixed(2)+'%';ch.style.color=v>=0?'#a7f36b':'#ff8995'}
+  });
+  return;
+ }
+ watchSig115=sig;
+ el.innerHTML=COINS.map(c=>{
+  const v=state.changes[c.s]||0;
+  const meta=cmcMetaLine(state.cmc.quotes[c.short],c.short);
+  const cmcLine=meta?`<small class="cmcmeta">${meta}</small>`:`<small class="cmcmeta">${state.cmcError?'CoinMarketCap unavailable':'CoinMarketCap loading…'}</small>`;
+  return `<button type="button" class="watchrow${c.s===state.selected?' selected':''}" data-symbol="${c.s}"><span><b>${c.short} / USDT</b><small>${c.name} · Spot</small>${cmcLine}</span><span class="watchprice"><b class="liveprice">${fmtPrice(state.prices[c.s])}</b><small style="color:${v>=0?'#a7f36b':'#ff8995'}">${v>=0?'+':''}${v.toFixed(2)}%</small></span></button>`;
+ }).join('');
+ el.querySelectorAll('.watchrow').forEach(el2=>{el2.onclick=()=>selectAsset(el2.dataset.symbol);watchRowCache124[el2.dataset.symbol]={price:el2.querySelector('.liveprice'),change:el2.querySelector('.watchprice small')}});
+}
+let indicatorCache124={key:'',r:null,e20:null,e50:null,m:null};
 function render(){
+ const plan124=renderPlan115(currentView);
  $('btcPrice').textContent=fmtPrice(state.prices.BTCUSDT);$('ethPrice').textContent=fmtPrice(state.prices.ETHUSDT);
  for(const [s,prefix] of [['BTCUSDT','btc'],['ETHUSDT','eth']]){
   const v=state.changes[s]||0;
   $(prefix+'Change').textContent=(v>=0?'+':'')+v.toFixed(2)+'% / 24h';
   $(prefix+'Change').style.color=v>=0?'#a7f36b':'#ff8995';
  }
- $('watchlist').innerHTML=COINS.map(c=>{
-  const v=state.changes[c.s]||0;
-  const meta=cmcMetaLine(state.cmc.quotes[c.short],c.short);
-  const cmcLine=meta?`<small class="cmcmeta">${meta}</small>`:`<small class="cmcmeta">${state.cmcError?'CoinMarketCap unavailable':'CoinMarketCap loading…'}</small>`;
-  return `<button type="button" class="watchrow${c.s===state.selected?' selected':''}" data-symbol="${c.s}"><span><b>${c.short} / USDT</b><small>${c.name} · Spot</small>${cmcLine}</span><span class="watchprice"><b class="liveprice">${fmtPrice(state.prices[c.s])}</b><small style="color:${v>=0?'#a7f36b':'#ff8995'}">${v>=0?'+':''}${v.toFixed(2)}%</small></span></button>`;
- }).join('');
- document.querySelectorAll('.watchrow').forEach(el=>el.onclick=()=>selectAsset(el.dataset.symbol));
+ if(plan124.includes('watch'))renderWatch115();
  const coin=coinOf(state.selected);
  $('chartTitle').textContent=`${coin.short} / USDT`;
  $('chartSub').textContent=`${coin.name} · ${state.timeframe} candlesticks · EMA 20/50 · volume · Binance public data`;
- document.querySelectorAll('.tfbtn').forEach(b=>b.classList.toggle('active',b.dataset.tf===state.timeframe));
+ document.querySelectorAll('.tfbtn').forEach(b=>{const on=b.dataset.tf===state.timeframe;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))});
  const a=state.candlesBy[state.selected]||[];
- const r=rsi(a),e20=ema(a,20),e50=ema(a,50),m=macd(a);
+ const indKey124=state.selected+'|'+state.timeframe+'|'+a.length+'|'+(a.length?a[a.length-1]:0);
+ if(indicatorCache124.key!==indKey124)indicatorCache124={key:indKey124,r:rsi(a),e20:ema(a,20),e50:ema(a,50),m:macd(a)};
+ const r=indicatorCache124.r,e20=indicatorCache124.e20,e50=indicatorCache124.e50,m=indicatorCache124.m;
  $('rsi').textContent=r===null?'—':r.toFixed(1);
  $('ema').textContent=e20&&e50?`${fmtPrice(e20)} / ${fmtPrice(e50)}`:'—';
  $('macd').textContent=m===null?'—':(Math.abs(m)>=0.01?m.toFixed(2):m.toExponential(2));
@@ -366,29 +852,50 @@ function render(){
   else if(r>70&&e20<e50){sig='SELL BIAS';desc=`${coin.short} RSI is relatively high and EMA20 is below EMA50. This is not a confirmed entry.`}
  }
  $('signal').textContent=sig;$('btcSignal').textContent=sig;$('signalText').textContent=desc;
- drawChart();
+ if(plan124.includes('chart'))drawChart();
  $('portfolio').textContent=fmt(portfolioValue());
  const tb=$('topBalance');if(tb)tb.textContent=fmt(portfolioValue());
  $('positions').textContent=Object.values(state.units).filter(x=>x>0).length;
  recordEquity(false);
- try{renderDashboard()}catch(e){}
- try{renderStats()}catch(e){}
- try{renderAiAnalysis()}catch(e){}
- try{renderAllocation()}catch(e){}try{renderRisk()}catch(e){}try{renderMtf()}catch(e){}try{renderEngine()}catch(e){}try{renderLab()}catch(e){}try{renderQex()}catch(e){}try{renderNfts()}catch(e){}try{renderV67()}catch(e){}try{v68Tick(false)}catch(e){}try{renderV68()}catch(e){}try{renderV69()}catch(e){}try{renderV70()}catch(e){}try{v71Tick()}catch(e){}try{renderV71()}catch(e){}try{renderV72()}catch(e){}try{renderV73()}catch(e){}try{renderV74()}catch(e){}try{renderV75()}catch(e){}try{renderV76()}catch(e){}try{renderV77()}catch(e){}try{renderV78()}catch(e){}try{renderV79()}catch(e){}try{renderV80()}catch(e){}try{renderV82()}catch(e){}try{renderV83()}catch(e){}try{if(currentView==='structure')renderV84()}catch(e){}try{if(currentView==='options')renderV85()}catch(e){}try{if(currentView==='portfoliorisk')renderV86()}catch(e){}try{if(currentView==='backtestlab')renderV87()}catch(e){}try{if(currentView==='macro')renderV88()}catch(e){}try{if(currentView==='socialbuzz')renderV89()}catch(e){}try{if(currentView==='wealth')renderV90()}catch(e){}try{if(currentView==='gamecenter')renderV91()}catch(e){}try{if(currentView==='nftlab')renderV92()}catch(e){}try{if(currentView==='automation')renderV93()}catch(e){}try{if(currentView==='global')renderV94()}catch(e){}try{if(currentView==='changelog')renderV95()}catch(e){}try{if(currentView==='copilot')renderV96()}catch(e){}try{if(currentView==='studio')renderV97()}catch(e){}try{if(currentView==='trust')renderV98()}catch(e){}try{if(currentView==='launch')renderV99()}catch(e){}try{if(currentView==='finale')renderV100()}catch(e){}try{if(currentView==='research')renderV101()}catch(e){}try{if(currentView==='verified')renderV102()}catch(e){}try{if(currentView==='polish')renderV103()}catch(e){}try{if(currentView==='simlab')renderV104()}catch(e){}try{if(currentView==='signalmarket')renderV105()}catch(e){}try{if(currentView==='metaverse')renderV106()}catch(e){}try{if(currentView==='hedgefund')renderV107()}catch(e){}try{if(currentView==='exchange')renderV108()}catch(e){}try{if(currentView==='blockchain')renderV109()}catch(e){}try{if(currentView==='agents')renderV110()}catch(e){}try{if(currentView==='quantum')renderV111()}catch(e){}try{renderConsentBanner98()}catch(e){}try{renderPins96()}catch(e){}try{applyDisplayCurrency94()}catch(e){}try{checkSmartAlerts93(false)}catch(e){}try{runRules93(false)}catch(e){}
+ if(currentView==='dashboard')try{renderDashboard()}catch(e){}
+ if(plan124.includes('stats'))try{renderStats()}catch(e){}
+ if(plan124.includes('ai'))try{renderAiAnalysis()}catch(e){}
+ const plan115=plan124;
+ if(plan115.includes('alloc'))try{renderAllocation()}catch(e){}
+ if(plan115.includes('risk'))try{renderRisk()}catch(e){}
+ if(plan115.includes('mtf'))try{renderMtf()}catch(e){}
+ if(plan115.includes('engine'))try{renderEngine()}catch(e){}
+ if(plan115.includes('lab'))try{renderLab()}catch(e){}
+ if(plan115.includes('qex'))try{renderQex()}catch(e){}
+ if(plan115.includes('nft'))try{renderNfts()}catch(e){}
+ if(plan115.includes('v67'))try{if(typeof currentView!=='undefined'&&['insights','social','assistant','builder'].includes(currentView))renderV67()}catch(e){}
+ try{v68Tick(false)}catch(e){}try{v71Tick()}catch(e){}
+ const viewRender115={derivatives:renderV68,earn:renderV69,insights:renderV70,pro:renderV71,derivs:renderV72,reports:renderV73,academy:renderV74,workspace:renderV75,charts:renderV76,patterns:renderV77,quant:renderV78,defi:renderV79,coach:renderV80,help:renderV81,indicators:renderV82,flow:renderV83,structure:renderV84,options:renderV85,portfoliorisk:renderV86,backtestlab:renderV87,macro:renderV88,socialbuzz:renderV89,wealth:renderV90,gamecenter:renderV91,nftlab:renderV92,automation:renderV93,global:renderV94,changelog:renderV95,copilot:renderV96,studio:renderV97,trust:renderV98,launch:renderV99,finale:renderV100,research:renderV101,verified:renderV102,polish:renderV103,simlab:renderV104,signalmarket:renderV105,metaverse:renderV106,hedgefund:renderV107,exchange:renderV108,blockchain:renderV109,agents:renderV110,quantum:renderV111};
+ const vr115=viewRender115[currentView];if(vr115)try{vr115()}catch(e){}
+ try{renderConsentBanner98()}catch(e){}try{renderPins96()}catch(e){}try{applyDisplayCurrency94()}catch(e){}try{checkSmartAlerts93(false)}catch(e){}try{runRules93(false)}catch(e){}
+}
+function renderChartOhlc121(data){
+ const el=$('chartOhlc121');if(!el)return;
+ const rows=data||(state.ohlcBy[state.selected]||[]).slice(-120);
+ if(!rows.length){el.textContent='Waiting for candles…';return}
+ const i=state.chartHover121!==null&&state.chartHover121!==undefined&&rows[state.chartHover121]?state.chartHover121:rows.length-1;
+ const d=rows[i],chg=d.o>0?(d.c-d.o)/d.o*100:0;
+ el.innerHTML='<b>'+esc(chartTimeLabel121(d.t,state.timeframe))+'</b> O '+fmtPrice(d.o)+' · H '+fmtPrice(d.h)+' · L '+fmtPrice(d.l)+' · C '+fmtPrice(d.c)+' · <span style="color:'+(chg>=0?'#a7f36b':'#ff8995')+'">'+(chg>=0?'+':'')+chg.toFixed(2)+'%</span> · Vol '+Number(d.v||0).toLocaleString('en-US',{maximumFractionDigits:2});
 }
 function drawChart(){
  const c=$('chart');if(!c)return;
  const ctx=c.getContext('2d'),w=c.clientWidth||600,h=300,dpr=devicePixelRatio||1;
  c.width=w*dpr;c.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
  const all=state.ohlcBy[state.selected]||[];if(!all.length)return;
- const data=all.slice(-80),closes=all.map(x=>x.c),offset=all.length-data.length;
+ const data=all.slice(-120),closes=all.map(x=>x.c),offset=all.length-data.length;
  const ema20=emaSeries(closes,20),ema50=emaSeries(closes,50);
  const padL=8,padR=64,padT=12,volH=42,priceH=h-padT-volH-22;
  let lo=Math.min(...data.map(x=>x.l)),hi=Math.max(...data.map(x=>x.h));try{const ovs=(state.v82&&state.v82.overlays)||[];const extra=[];if(ovs.includes('vwap'))extra.push(...vwap82(all).slice(offset));if(ovs.includes('supertrend'))extra.push(...supertrend82(all).line.slice(offset));if(ovs.includes('sar'))extra.push(...parabolicSar82(all).line.slice(offset));if(ovs.includes('ichimoku')){const ic=ichimoku82(all);extra.push(...ic.senkouA.slice(offset),...ic.senkouB.slice(offset))}if(ovs.includes('bollinger')){const bb=bollingerSeries82(all);extra.push(...bb.upper.slice(offset),...bb.lower.slice(offset))}const fin=extra.filter(v=>v!==null&&v!==undefined&&Number.isFinite(v));if(fin.length){lo=Math.min(lo,...fin);hi=Math.max(hi,...fin)}}catch(e){}const range=(hi-lo)||1;
  const maxVol=Math.max(...data.map(x=>x.v))||1;
  const plotW=w-padL-padR,step=plotW/data.length,bodyW=Math.max(2,step*0.62);
  const X=i=>padL+step*(i+0.5),Y=v=>padT+(hi-v)/range*priceH;
- state.chartGeom={padL,padR,padT,priceH,lo,hi,range,step,w,h,offset,data:data.map(d=>({t:d.t,c:d.c}))};
+ state.chartGeom={padL,padR,padT,priceH,lo,hi,range,step,w,h,offset,data:data.map(d=>({t:d.t,o:d.o,h:d.h,l:d.l,c:d.c,v:d.v}))};
+ try{renderChartOhlc121(data)}catch(e){}
  ctx.font='10px system-ui';ctx.textBaseline='middle';
  for(let j=0;j<=4;j++){
   const v=lo+range*j/4,y=Y(v);
@@ -446,6 +953,24 @@ function drawChart(){
   }
   if(state.drawPending){ctx.fillStyle='#c084fc';ctx.beginPath();ctx.arc(xForT(state.drawPending.t),Y(state.drawPending.y),4,0,Math.PI*2);ctx.fill()}
  }catch(e){}
+ // V121: time axis (5 real candle timestamps), last-price line, crosshair
+ ctx.fillStyle='#72869c';ctx.font='10px system-ui';
+ for(let j=0;j<5;j++){
+  const i=Math.round(j*(data.length-1)/4);
+  const label=chartTimeLabel121(data[i].t,state.timeframe);
+  ctx.fillText(label,Math.max(padL,Math.min(w-padR-ctx.measureText(label).width,X(i)-ctx.measureText(label).width/2)),h-20);
+ }
+ const lastC=data[data.length-1].c,lastY=Y(lastC);
+ if(lastY>=padT&&lastY<=padT+priceH){
+  ctx.strokeStyle=data[data.length-1].c>=data[data.length-1].o?'rgba(74,222,128,.65)':'rgba(255,122,138,.65)';
+  ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(padL,lastY);ctx.lineTo(w-padR,lastY);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle=ctx.strokeStyle;ctx.fillText(fmtPrice(lastC),w-padR+6,lastY);
+ }
+ if(state.chartHover121!==null&&state.chartHover121!==undefined&&data[state.chartHover121]){
+  const hx=X(state.chartHover121);
+  ctx.strokeStyle='rgba(236,217,143,.55)';ctx.setLineDash([4,4]);
+  ctx.beginPath();ctx.moveTo(hx,padT);ctx.lineTo(hx,padT+priceH);ctx.stroke();ctx.setLineDash([]);
+ }
  ctx.fillStyle='#72869c';
  ctx.fillText(`${state.timeframe} · ${data.length} candles`,padL,h-7);
  const legend82=[['ema','— EMA20/50','#38e1ff'],['ichimoku','— Ichimoku','#7dd3fc'],['vwap','— VWAP','#f0abfc'],['supertrend','— Supertrend','#4ade80'],['sar','• SAR','#a7f36b'],['bollinger','— Bollinger','#c084fc']].filter(x=>((state.v82&&state.v82.overlays)||['ema']).includes(x[0]));
@@ -482,6 +1007,7 @@ function renderStats(){
  set('statBest',stats.best===null?'—':signed(stats.best),'#a7f36b');
  set('statWorst',stats.worst===null?'—':signed(stats.worst),'#ff8995');
  drawEquity();
+ try{renderAnalytics122()}catch(e){}
 }
 function executeTrade(side,s,amount,source,leverage){
  const price=state.prices[s];
@@ -533,7 +1059,8 @@ function checkLiquidations(){
 async function trade(side){
  if(!syncAuthFromStorage()){alert('Login with email OTP first.');return}
  const s=$('asset').value,amount=+$('amount').value;
- try{const d=await fetchJson113('https://data-api.binance.vision/api/v3/ticker/price?symbol='+s,6000);if(+d.price>0){state.prices[s]=+d.price;render()}}catch(e){}
+ let fresh119=false;try{const d=await fetchJson113('https://data-api.binance.vision/api/v3/ticker/price?symbol='+s,6000);if(+d.price>0){state.prices[s]=+d.price;fresh119=true;render()}}catch(e){}
+ if(!fresh119&&state.snapshotStale119){alert('You are offline — prices shown are a stale snapshot. Paper trades need a live price, reconnect first.');return}
  const price=state.prices[s];
  if(!price||!Number.isFinite(amount)||amount<10){alert('Enter at least 10 USDT and wait for live prices.');return}
  if(side==='BUY'&&amount>state.cash){alert('Not enough virtual cash for this margin.');return}
@@ -542,8 +1069,9 @@ async function trade(side){
  executeTrade(side,s,amount,'manual',lev);
 }
 async function sendTradeAlert(t,reason){
- if(!state.robot.emailAlerts||!auth.token)return;
+ if(!auth.token||!(state.emailPrefs&&state.emailPrefs.robotTrades)&&!state.robot.emailAlerts)return;
  try{
+  await savePortfolio(); // V116: server verifies the stored trade before emailing
   await apiFetch('/alerts/trade',{method:'POST',body:JSON.stringify({
    symbol:t.s,side:t.side,amount:t.amount,price:t.price,pnl:t.pnl,reason:reason||'',balance:portfolioValue()
   })});
@@ -583,6 +1111,7 @@ function renderRobot(){
  setIf('robotDailyLimit',state.robot.dailyTradeLimit||5);setIf('robotMinRR',state.robot.minRiskReward||1.5);
  const tr=$('robotTrailing');if(tr)tr.checked=Boolean(state.robot.trailingStopEnabled);
  const es=$('emergencyStop');if(es)es.textContent=state.robot.emergencyStop?'🟢 Clear emergency stop':'🛑 EMERGENCY STOP';
+ const srv=$('robotServerStatus');if(srv)srv.textContent=on?('Server robot ON: checks every 5 minutes and paper-trades even with the browser closed (skips while this browser is active).'+(state.robotLastTickAt?' Last tick '+relativeTime(state.robotLastTickAt)+' ('+fmtTimestamp(state.robotLastTickAt)+').':'')):'Server robot: when ON, the server checks every 5 minutes and paper-trades even with the browser closed (skips while this browser is active, so no double trades).';
  renderRobotLog();
 }
 function readRobotSettings(){
@@ -590,9 +1119,9 @@ function readRobotSettings(){
  state.robot.amount=clamp($('robotAmount').value,10,100000,100);
  state.robot.stopLoss=clamp($('robotStopLoss').value,0.1,90,2);
  state.robot.takeProfit=clamp($('robotTakeProfit').value,0.1,500,4);
- state.robot.maxPositions=Math.round(clamp($('robotMaxPositions').value,1,8,2));
+ state.robot.maxPositions=Math.round(clamp($('robotMaxPositions').value,1,20,2));
  state.robot.assets=['ALL','BOTH',...SYMBOLS].includes($('robotAssets').value)?$('robotAssets').value:'BOTH';
- state.robot.emailAlerts=Boolean($('robotEmailAlerts')&&$('robotEmailAlerts').checked);
+ state.robot.emailAlerts=Boolean($('robotEmailAlerts')&&$('robotEmailAlerts').checked);state.emailPrefs=sanitizeEmailPrefs123({...state.emailPrefs,robotTrades:state.robot.emailAlerts},state.robot.emailAlerts);
  state.robot.soundAlerts=Boolean($('robotSoundAlerts')&&$('robotSoundAlerts').checked);
  if($('robotLeverage'))state.robot.leverage=Math.round(clamp($('robotLeverage').value,1,5,1));
  if($('robotCooldown'))state.robot.cooldownMin=Math.round(clamp($('robotCooldown').value,15,30,15));
@@ -611,9 +1140,11 @@ function robotSymbols(){
  return[state.robot.assets];
 }
 function robotTick(){
+ if(state.snapshotStale119)return; // V119: never trade on an offline stale snapshot
  if(!auth.token)return;
  try{checkLiquidations()}catch(e){}
  if(!state.robot.on)return;
+ state.robotLastTickAt=Date.now();
  const acctValue=portfolioValue();state.peakValue=Math.max(state.peakValue||acctValue,acctValue);
  if(state.robot.emergencyStop){state.robot.on=false;robotLogAdd('ROBOT STOPPED: emergency stop active — PAPER');renderRobot();savePortfolio();return}
  if(state.robot.maxDrawdownPct>0&&drawdownPct(acctValue,state.peakValue)>=state.robot.maxDrawdownPct){
@@ -650,6 +1181,9 @@ function robotTick(){
   }
  }
  renderRobot();
+ // Persist cooldown/duplicate guards even when no trade fired, so a refresh
+ // cannot reset them. Small merge save, not a full portfolio PUT.
+ saveRobotState115();
 }
 
 // ---- V31 live data engine: Binance WebSocket + REST fallback ----
@@ -679,14 +1213,15 @@ function applyLivePrice(symbol,price,changePct){
  if(Number.isFinite(changePct))state.changes[symbol]=changePct;
  const dir=priceDirection(prev,price);
  const now=Date.now();
- if(now-liveRenderAt>=200){
+ if(now-liveRenderAt>=200&&!document.hidden){
   liveRenderAt=now;
   for(const [s,id] of [['BTCUSDT','btcPrice'],['ETHUSDT','ethPrice']]){
    const el=$(id);if(el){el.textContent=fmtPrice(state.prices[s]);if(s===symbol)flashPrice(el,dir)}
   }
-  const row=document.querySelector('.watchrow[data-symbol="'+symbol+'"] .liveprice');
+  const cached124=watchRowCache124[symbol]||{};
+  const row=cached124.price&&cached124.price.isConnected?cached124.price:document.querySelector('.watchrow[data-symbol="'+symbol+'"] .liveprice');
   if(row){row.textContent=fmtPrice(price);flashPrice(row,dir)}
-  const ch=document.querySelector('.watchrow[data-symbol="'+symbol+'"] .watchprice small');
+  const ch=cached124.change&&cached124.change.isConnected?cached124.change:document.querySelector('.watchrow[data-symbol="'+symbol+'"] .watchprice small');
   if(ch&&Number.isFinite(changePct)){ch.textContent=(changePct>=0?'+':'')+changePct.toFixed(2)+'%';ch.style.color=changePct>=0?'#a7f36b':'#ff8995'}
   const pf=$('portfolio');if(pf)pf.textContent=fmt(portfolioValue());
   const tb=$('topBalance');if(tb)tb.textContent=fmt(portfolioValue());
@@ -706,23 +1241,35 @@ function renderLiveTrades(){
 }
 function renderDepth(){
  const bidsEl=$('depthBids'),asksEl=$('depthAsks');if(!bidsEl||!asksEl)return;
- const row=(r,side)=>`<div class="depthrow ${side}"><span class="depthbar" style="width:${r.pct}%"></span><b>${fmtPrice(r.price)}</b><span>${Number(r.qty).toLocaleString('en-US',{maximumFractionDigits:6})}</span></div>`;
- bidsEl.innerHTML=state.depth.bids.length?state.depth.bids.map(r=>row(r,'bid')).join(''):'<p class="muted">'+(seedFailed114?'Order book unavailable — retrying…':'Loading bids…')+'</p>';
- asksEl.innerHTML=state.depth.asks.length?state.depth.asks.map(r=>row(r,'ask')).join(''):'<p class="muted">'+(seedFailed114?'Order book unavailable — retrying…':'Loading asks…')+'</p>';
+ const book=state.depth.symbol&&state.depth.symbol!==state.selected?{bids:[],asks:[]}:state.depth;
+ const row=(r,side)=>`<div class="depthrow ${side}"><span class="depthbar" style="width:${r.pct}%"></span><b>${fmtPrice(r.price)}</b><span>${Number(r.qty).toLocaleString('en-US',{maximumFractionDigits:6})}</span><span class="depthtotal">${fmtCompactUsd(r.totalUsd)}</span></div>`;
+ const empty=side=>'<p class="muted">'+(seedFailed114?'Order book unavailable — retrying…':'Loading '+side+'…')+'</p>';
+ bidsEl.innerHTML=book.bids.length?book.bids.map(r=>row(r,'bid')).join(''):empty('bids');
+ asksEl.innerHTML=book.asks.length?book.asks.map(r=>row(r,'ask')).join(''):empty('asks');
+ const stats=bookStats121(book);
  const sp=$('depthSpread');
- if(sp)sp.textContent=state.depth.spread===null||state.depth.spread===undefined?'Spread —':'Spread '+fmtPrice(state.depth.spread);
+ if(sp)sp.textContent=stats.spread===null?'Spread —':'Spread '+fmtPrice(stats.spread)+(stats.spreadPct!==null?' ('+stats.spreadPct.toFixed(3)+'%)':'');
+ const meta=$('depthMeta121');
+ if(meta){
+  meta.textContent=stats.mid===null?'Mid — · imbalance —':
+   'Mid '+fmtPrice(stats.mid)+' · Bids '+fmtCompactUsd(stats.bidUsd)+' vs Asks '+fmtCompactUsd(stats.askUsd)+
+   ' · Imbalance '+(stats.imbalancePct>=0?'+':'')+stats.imbalancePct.toFixed(1)+'% '+(stats.imbalancePct>=0?'(bid-heavy)':'(ask-heavy)')+
+   (state.depth.at?' · '+(state.depth.source||'')+' '+new Date(state.depth.at).toLocaleTimeString():'');
+ }
  try{recordSpread83(false);scheduleFlowRender83()}catch(e){}
 }
-let seedFailed114=false,seedRetry114=null;
-async function seedLivePanels(){
+let seedFailed114=false,seedRetry114=null,seedAt121=0,seedSymbol121='';
+async function seedLivePanels(force){
  const symbol=state.selected;
+ if(!force&&seedSymbol121===symbol&&Date.now()-seedAt121<15000)return;
+ seedAt121=Date.now();seedSymbol121=symbol;
  try{
   const [depthRes,tradesRes]=await Promise.all([
-   fetch(`https://data-api.binance.vision/api/v3/depth?symbol=${symbol}&limit=50`),
+   fetch(`https://data-api.binance.vision/api/v3/depth?symbol=${symbol}&limit=100`),
    fetch(`https://data-api.binance.vision/api/v3/aggTrades?symbol=${symbol}&limit=500`)
   ]);
   if(symbol!==state.selected)return;
-  if(depthRes.ok){const d=parseDepth(await depthRes.json(),20);if(d){state.depth=d;seedFailed114=false;renderDepth()}}else throw Error('depth '+depthRes.status);
+  if(depthRes.ok){const d=parseDepth(await depthRes.json(),20);if(d){d.symbol=symbol;d.at=Date.now();d.source='REST';state.depth=d;seedFailed114=false;renderDepth()}}else throw Error('depth '+depthRes.status);
   if(tradesRes.ok){
    const rows=await tradesRes.json();
    if(Array.isArray(rows)&&symbol===state.selected){
@@ -740,12 +1287,12 @@ function handleLiveMessage(raw){
  }else if(stream.includes('@kline_')||data.e==='kline'){
   const k=parseKline(msg);
   if(k&&k.symbol===state.selected&&k.interval===state.timeframe){
-   state.ohlcBy[k.symbol]=mergeKline(state.ohlcBy[k.symbol]||[],k,100);
+   state.ohlcBy[k.symbol]=mergeKline(state.ohlcBy[k.symbol]||[],k,500);const ck=candleCache121[candleCacheKey121(k.symbol,state.timeframe)];if(ck){ck.ohlc=state.ohlcBy[k.symbol];ck.at=Date.now()}
    state.candlesBy[k.symbol]=state.ohlcBy[k.symbol].map(x=>x.c);
    state.candles=state.candlesBy[k.symbol];
    applyLivePrice(k.symbol,k.c,state.changes[k.symbol]);
    const now=Date.now();
-   if(now-liveChartAt>=1000){liveChartAt=now;drawChart();try{renderAiAnalysis()}catch(e){}try{renderV76()}catch(e){}try{renderV77()}catch(e){}}
+   if(now-liveChartAt>=1000&&!document.hidden){liveChartAt=now;const plan=tickRenderPlan124(currentView,'kline');if(plan.includes('chart'))drawChart();if(plan.includes('ai'))try{renderAiAnalysis()}catch(e){}if(plan.includes('v76'))try{if(typeof currentView!=='undefined'&&currentView==='charts')renderV76()}catch(e){}if(plan.includes('v77'))try{if(typeof currentView!=='undefined'&&currentView==='patterns')renderV77()}catch(e){}}
   }
  }else if(stream.includes('@aggTrade')||data.e==='aggTrade'){
   const t=parseAggTrade(msg);
@@ -754,14 +1301,14 @@ function handleLiveMessage(raw){
    state.liveTrades.unshift(t);state.liveTrades=state.liveTrades.slice(0,500);
    applyLivePrice(t.symbol,t.price,state.changes[t.symbol]);
    const now=Date.now();
-   if(now-liveFeedAt>=250){liveFeedAt=now;renderLiveTrades();try{renderTape76()}catch(e){}}
+   if(now-liveFeedAt>=250&&!document.hidden){liveFeedAt=now;const plan=tickRenderPlan124(currentView,'feed');if(plan.includes('feed'))renderLiveTrades();if(plan.includes('tape'))try{renderTape76()}catch(e){}}
   }
  }else if(stream.includes('@depth')){
   const d=parseDepth(msg,20);
   if(d){
-   state.depth=d;
+   d.symbol=state.selected;d.at=Date.now();d.source='WS';state.depth=d;
    const now=Date.now();
-   if(now-liveDepthAt>=500){liveDepthAt=now;renderDepth();try{renderDepthChart76()}catch(e){}}
+   if(now-liveDepthAt>=500&&!document.hidden){liveDepthAt=now;const plan=tickRenderPlan124(currentView,'depth');if(plan.includes('depth'))renderDepth();if(plan.includes('depthchart'))try{renderDepthChart76()}catch(e){}}
   }
  }
 }
@@ -814,9 +1361,9 @@ function scheduleLiveReconnect(){
  liveAttempt=Math.min(liveAttempt+1,6);
  liveReconnectTimer=setTimeout(()=>{liveReconnectTimer=null;connectLive()},delay);
 }
-function restartLiveStreams(){
- state.liveTrades=[];state.depth={bids:[],asks:[]};
- renderLiveTrades();renderDepth();seedLivePanels();
+function restartLiveStreams(keepPanels){
+ if(!keepPanels){state.liveTrades=[];state.depth={bids:[],asks:[],symbol:'',at:0,source:''};renderLiveTrades();renderDepth()}
+ seedLivePanels(!keepPanels);
  if(liveReconnectTimer){clearTimeout(liveReconnectTimer);liveReconnectTimer=null}
  liveAttempt=0;
  if(liveWs&&(liveWs.readyState===0||liveWs.readyState===1)){
@@ -828,10 +1375,17 @@ function restartLiveStreams(){
 }
 window.addEventListener('online',()=>{if(state.wsStatus!=='live')connectLive()});
 window.addEventListener('beforeunload',()=>{liveIntentionalClose=true;try{if(liveWs)liveWs.close()}catch(e){}});
-$('buy').onclick=()=>trade('BUY');$('sell').onclick=()=>trade('SELL');$('refresh').onclick=load;
-$('asset').addEventListener('change',e=>selectAsset(e.target.value));
-document.querySelectorAll('.tfbtn').forEach(b=>b.onclick=()=>{state.timeframe=b.dataset.tf;load();try{restartLiveStreams()}catch(e){}});
-window.addEventListener('resize',()=>{drawChart();drawEquity();try{drawAllocation()}catch(e){}});
+$('buy').onclick=()=>trade('BUY');$('sell').onclick=()=>trade('SELL');$('refresh').onclick=()=>load(true);
+$('asset').addEventListener('change',e=>{selectAsset(e.target.value);try{queueSettingsSync126()}catch(_){}});
+document.querySelectorAll('.tfbtn').forEach(b=>b.onclick=()=>{
+ const tf=validTimeframe121(b.dataset.tf);if(tf===state.timeframe)return;
+ state.timeframe=tf;state.chartHover121=null;
+ try{localStorage.setItem('quant_timeframe121',tf)}catch(e){}
+ document.querySelectorAll('.tfbtn').forEach(x=>{const on=x.dataset.tf===tf;x.classList.toggle('active',on);x.setAttribute('aria-pressed',String(on))});
+ load();try{restartLiveStreams(true)}catch(e){}try{queueSettingsSync126()}catch(e){}
+});
+let resizeRaf124=0;
+window.addEventListener('resize',()=>{if(resizeRaf124)return;resizeRaf124=requestAnimationFrame(()=>{resizeRaf124=0;if(currentView==='trade'||currentView==='charts')drawChart();if(currentView==='dashboard'||currentView==='portfolio')drawEquity();if(currentView==='trade'||currentView==='portfolio')try{drawAllocation()}catch(e){}})});
 /* V113: boot deferred to end of file (TDZ fix) */
 
 // ---- Email OTP login + persistent session, profile & portfolio ----
@@ -839,8 +1393,130 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 function authMsg(t){$('authMsg').textContent=t}
 function dashMsg(t){const el=$('dashMsg');if(el)el.textContent=t}
 function cacheKey(kind){return `quant_${kind}_${auth.email}`}
+
+// ---- V126: real user settings sync + server backups ----
+// Theme/custom colours, language, timeframe, selected coin, density/layout
+// and accessibility prefs used to live only in localStorage on one device.
+// They now sync to the account (ui126 in the portfolio + PUT /settings).
+function sanitizeUiSettings126(input){
+ const v=input&&typeof input==='object'&&!Array.isArray(input)?input:{};
+ const hex=(x,d)=>(typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x)?x.toLowerCase():d);
+ const ct=v.customTheme&&typeof v.customTheme==='object'?v.customTheme:{};
+ const a11y=v.a11y&&typeof v.a11y==='object'?v.a11y:{};
+ return{theme:['dark','light','custom'].includes(v.theme)?v.theme:'dark',
+  customTheme:{preset:['dark','light','midnight','emerald','sunset','custom'].includes(ct.preset)?ct.preset:'dark',
+   accent:hex(ct.accent,'#a7f36b'),bg:hex(ct.bg,'#060b12'),surface:hex(ct.surface,'#0e1722'),text:hex(ct.text,'#e9f1f9'),
+   radius:Math.min(28,Math.max(0,Math.round(+ct.radius||16)))},
+  lang:['en','fr','es','de'].includes(v.lang)?v.lang:'en',
+  timeframe:['1m','5m','15m','30m','1h','2h','4h','6h','12h','1d','3d','1w','1M'].includes(v.timeframe)?v.timeframe:'1h',
+  selected:SYMBOLS.includes(v.selected)?v.selected:'BTCUSDT',
+  density:['comfortable','compact'].includes(v.density)?v.density:'comfortable',
+  layout:typeof v.layout==='string'?(v.layout.slice(0,40).replace(/[^a-z0-9-]/gi,'')||'classic'):'classic',
+  a11y:{largeText:a11y.largeText===true,reduceMotion:a11y.reduceMotion===true,highContrast:a11y.highContrast===true,bottomNav:a11y.bottomNav!==false},
+  updatedAt:Number.isFinite(+v.updatedAt)&&+v.updatedAt>0?Math.round(+v.updatedAt):0};
+}
+function collectUiSettings126(){
+ let customTheme=null;try{customTheme=JSON.parse(localStorage.getItem('quant_custom_theme')||'null')}catch(e){}
+ if(!customTheme&&state.v70)customTheme=state.v70.theme;
+ return sanitizeUiSettings126({
+  theme:document.documentElement.dataset.theme||localStorage.getItem('quant_theme')||'dark',
+  customTheme,
+  lang:(state.v94&&state.v94.lang)||document.documentElement.lang||'en',
+  timeframe:state.timeframe,selected:state.selected,
+  density:state.v96&&state.v96.density,layout:state.v96&&state.v96.layout,
+  a11y:state.v81,updatedAt:Date.now()});
+}
+let applyingUi126=false,settingsSyncTimer126=0,settingsSyncInFlight126=false;
+function applyUiSettings126(input){
+ if(!input||typeof input!=='object')return false;
+ const ui=sanitizeUiSettings126(input);state.ui126=ui;applyingUi126=true;
+ try{
+  if(ui.customTheme){try{localStorage.setItem('quant_custom_theme',JSON.stringify(ui.customTheme))}catch(e){}if(state.v70)state.v70.theme=ui.customTheme}
+  if(typeof applyTheme==='function')applyTheme(ui.theme);
+  if(state.v94)state.v94.lang=ui.lang;
+  if(typeof applyLang==='function')applyLang(ui.lang);
+  if(ui.timeframe!==state.timeframe){state.timeframe=ui.timeframe;try{localStorage.setItem('quant_timeframe121',ui.timeframe)}catch(e){}
+   document.querySelectorAll('.tfbtn').forEach(x=>{const on=x.dataset.tf===ui.timeframe;x.classList.toggle('active',on);x.setAttribute('aria-pressed',String(on))})}
+  if(ui.selected!==state.selected&&typeof selectAsset==='function')selectAsset(ui.selected);
+  if(state.v96){state.v96.density=ui.density;state.v96.layout=ui.layout;try{applyLayout96()}catch(e){}}
+  if(state.v81){state.v81={...state.v81,...ui.a11y};try{applyA11y81()}catch(e){}}
+ }catch(e){}
+ applyingUi126=false;return true;
+}
+function queueSettingsSync126(){
+ if(applyingUi126)return;
+ state.ui126=collectUiSettings126();cacheLocal();
+ if(!auth.token)return;
+ clearTimeout(settingsSyncTimer126);
+ settingsSyncTimer126=setTimeout(()=>{syncSettings126()},800);
+}
+async function syncSettings126(){
+ if(!auth.token||settingsSyncInFlight126)return false;
+ settingsSyncInFlight126=true;
+ try{
+  const body={uiSettings:collectUiSettings126()};
+  if(state.portfolioRevision!==null&&state.portfolioRevision!==undefined)body.baseRevision=state.portfolioRevision;
+  const res=await apiFetch('/settings',{method:'PUT',body:JSON.stringify(body)});
+  if(res&&Number.isFinite(+res.revision))state.portfolioRevision=+res.revision;
+  if(res&&res.uiSettings)state.ui126=sanitizeUiSettings126(res.uiSettings);
+  return true;
+ }catch(e){
+  if(e.status===409&&e.data){if(Number.isFinite(+e.data.revision))state.portfolioRevision=+e.data.revision;
+   if(e.data.uiSettings)applyUiSettings126(e.data.uiSettings);return false}
+  return false;
+ }finally{settingsSyncInFlight126=false}
+}
+// Server backups (real KV snapshots, max 5) — replaces simulated cloud.
+let serverBackups126=null;
+async function loadServerBackups126(){
+ if(!auth.token){serverBackups126=null;renderServerBackups126();return null}
+ try{const res=await apiFetch('/backups');serverBackups126=Array.isArray(res.backups)?res.backups:[]}
+ catch(e){serverBackups126=null}
+ renderServerBackups126();return serverBackups126;
+}
+function renderServerBackups126(){
+ const list=$('serverBackupList126');if(!list)return;
+ if(!auth.token){list.innerHTML='<p class="muted">Login with email OTP to use real server backups — snapshots stored on your account, restorable on any device.</p>';return}
+ if(serverBackups126===null){list.innerHTML='<p class="muted">Server backups not loaded yet.</p>';return}
+ list.innerHTML=serverBackups126.length?serverBackups126.map(b=>
+  '<div class="dashbox"><label>'+esc(new Date(b.ts).toLocaleString())+(b.auto?' · AUTO':'')+'</label><b>'+esc(b.name)+'</b><small>'+b.trades+' trades · cash '+esc(fmt(b.cash))+' · '+Math.round(b.size/102.4)/10+' KB · hash '+esc(b.hash)+' · rev '+b.revision+'</small>'
+  +'<div><button type="button" data-serverrestore126="'+esc(b.id)+'">↩ Restore</button> <button type="button" data-serverdel126="'+esc(b.id)+'">🗑 Delete</button></div></div>').join('')
+  :'<p class="muted">No server backups yet. Create one — it snapshots your whole paper portfolio on the server.</p>';
+ list.querySelectorAll('[data-serverrestore126]').forEach(btn=>btn.onclick=()=>restoreServerBackup126(btn.dataset.serverrestore126));
+ list.querySelectorAll('[data-serverdel126]').forEach(btn=>btn.onclick=()=>deleteServerBackup126(btn.dataset.serverdel126));
+}
+async function createServerBackup126(name){
+ if(!auth.token)return null;
+ await savePortfolio(); // snapshot the latest state, not a stale server copy
+ const res=await apiFetch('/backups',{method:'POST',body:JSON.stringify({name:name||''})});
+ serverBackups126=Array.isArray(res.backups)?res.backups:serverBackups126;
+ renderServerBackups126();return res.backup||null;
+}
+async function restoreServerBackup126(id){
+ if(!auth.token)return false;
+ try{
+  const body={id};if(state.portfolioRevision!==null&&state.portfolioRevision!==undefined)body.baseRevision=state.portfolioRevision;
+  const res=await apiFetch('/backups/restore',{method:'POST',body:JSON.stringify(body)});
+  if(res.portfolio)applyPortfolio(res.portfolio);
+  if(Number.isFinite(+res.revision))state.portfolioRevision=+res.revision;
+  serverBackups126=Array.isArray(res.backups)?res.backups:serverBackups126;
+  cacheLocal();renderServerBackups126();try{render()}catch(e){}
+  const el=$('globalMsg94');if(el)el.textContent='↩ Restored server backup "'+((res.restored||{}).name||'')+'". '+(res.safetyBackup?'A safety backup of the previous state was saved first. ':'')+'Paper only.';
+  return true;
+ }catch(e){
+  if(e.status===409&&e.data&&e.data.portfolio){applyPortfolio(e.data.portfolio);if(Number.isFinite(+e.data.revision))state.portfolioRevision=+e.data.revision;cacheLocal()}
+  const el=$('globalMsg94');if(el)el.textContent='⚠ Restore failed: '+e.message;
+  return false;
+ }
+}
+async function deleteServerBackup126(id){
+ if(!auth.token)return false;
+ try{const res=await apiFetch('/backups/delete',{method:'POST',body:JSON.stringify({id})});
+  serverBackups126=Array.isArray(res.backups)?res.backups:[];
+  renderServerBackups126();return true}catch(e){return false}
+}
 function portfolioPayload(){
- return{cash:state.cash,positions:state.units,entries:state.entries,margins:state.margins,leverageBy:state.leverageBy,trades:state.trades,equity:state.equity,robot:state.robot,robotLog:state.robotLog,priceAlerts:state.priceAlerts,risk:state.risk,peakValue:state.peakValue,trailingPeaks:state.trailingPeaks,lab:state.lab,qex:state.qex,nfts:state.nfts,v67:state.v67,v68:state.v68,v69:state.v69,v70:state.v70,v71:state.v71,v72:state.v72,v73:state.v73,v74:state.v74,v75:state.v75,v76:state.v76,v77:state.v77,v78:state.v78,v79:state.v79,v80:state.v80,v81:state.v81,v82:state.v82,v83:state.v83,v84:state.v84,v85:state.v85,v86:state.v86,v87:state.v87,v88:state.v88,v89:state.v89,v90:state.v90,v91:state.v91,v92:state.v92,v93:state.v93,v94:state.v94,v95:state.v95,v96:state.v96,v97:state.v97,v98:state.v98,v99:state.v99,v100:state.v100,v101:state.v101,v102:state.v102,v103:state.v103,v104:state.v104,v105:state.v105,v106:state.v106,v107:state.v107,v108:state.v108,v109:state.v109,v110:state.v110,v111:state.v111};
+ return{cash:state.cash,positions:state.units,entries:state.entries,margins:state.margins,leverageBy:state.leverageBy,trades:state.trades,equity:state.equity,robot:state.robot,robotRuntime:{lastRobotAt:state.lastRobotAt,lastSignalKeys:state.lastSignalKeys,lastTickAt:state.robotLastTickAt||0,startedAt:state.robotStartedAt||0},robotLog:state.robotLog,priceAlerts:state.priceAlerts,emailPrefs:sanitizeEmailPrefs123(state.emailPrefs,state.robot&&state.robot.emailAlerts),risk:state.risk,peakValue:state.peakValue,trailingPeaks:state.trailingPeaks,lab:state.lab,qex:state.qex,nfts:state.nfts,v67:state.v67,v68:state.v68,v69:state.v69,v70:state.v70,v71:state.v71,v72:state.v72,v73:state.v73,v74:state.v74,v75:state.v75,v76:state.v76,v77:state.v77,v78:state.v78,v79:state.v79,v80:state.v80,v81:state.v81,v82:state.v82,v83:state.v83,v84:state.v84,v85:state.v85,v86:state.v86,v87:state.v87,v88:state.v88,v89:state.v89,v90:state.v90,v91:state.v91,v92:state.v92,v93:state.v93,v94:state.v94,v95:state.v95,v96:state.v96,v97:state.v97,v98:state.v98,v99:state.v99,v100:state.v100,v101:state.v101,v102:state.v102,v103:state.v103,v104:state.v104,v105:state.v105,v106:state.v106,v107:state.v107,v108:state.v108,v109:state.v109,v110:state.v110,v111:state.v111,ui126:collectUiSettings126()};
 }
 function cacheLocal(){
  if(!auth.email)return;
@@ -870,7 +1546,9 @@ function applyPortfolio(pf){
  if(Array.isArray(pf.equity))state.equity=pf.equity.filter(p=>p&&Number.isFinite(+p.v)).slice(-200);
  if(pf.robot&&typeof pf.robot==='object')state.robot={...state.robot,...pf.robot};
  if(Array.isArray(pf.robotLog))state.robotLog=pf.robotLog.slice(0,50);
+ if(pf.robotRuntime&&typeof pf.robotRuntime==='object'){const rr=pf.robotRuntime;state.lastRobotAt=(rr.lastRobotAt&&typeof rr.lastRobotAt==='object')?rr.lastRobotAt:{};state.lastSignalKeys=(rr.lastSignalKeys&&typeof rr.lastSignalKeys==='object')?rr.lastSignalKeys:{};state.robotLastTickAt=+rr.lastTickAt||0;state.robotStartedAt=+rr.startedAt||0}
  if(Array.isArray(pf.priceAlerts))state.priceAlerts=pf.priceAlerts.slice(0,20);
+ state.emailPrefs=sanitizeEmailPrefs123(pf.emailPrefs,state.robot&&state.robot.emailAlerts);if(state.robot)state.robot.emailAlerts=state.emailPrefs.robotTrades;
  if(pf.risk&&typeof pf.risk==='object')state.risk={...state.risk,...pf.risk};
  if(Number.isFinite(+pf.peakValue))state.peakValue=+pf.peakValue;
  if(pf.trailingPeaks)for(const sym of SYMBOLS)if(Number.isFinite(+pf.trailingPeaks[sym]))state.trailingPeaks[sym]=+pf.trailingPeaks[sym];
@@ -889,8 +1567,8 @@ function applyPortfolio(pf){
  if(pf.v75&&typeof pf.v75==='object'){const d=defaultV75(),v=pf.v75;state.v75={notifications:Array.isArray(v.notifications)?v.notifications.slice(0,50):[],notifFilter:['all','price','robot','trade','system'].includes(v.notifFilter)?v.notifFilter:'all',watchlists:(Array.isArray(v.watchlists)&&v.watchlists.length)?v.watchlists.slice(0,10).map(w=>({id:String((w||{}).id||'main').slice(0,40),name:String((w||{}).name||'Watchlist').slice(0,40),symbols:Array.isArray((w||{}).symbols)?w.symbols.filter(x=>SYMBOLS.includes(x)):[]})):d.watchlists,activeWatchlist:typeof v.activeWatchlist==='string'?v.activeWatchlist:'main',screener:Object.assign({},d.screener,v.screener||{}),calendarCategory:['all','macro','crypto','expiry'].includes(v.calendarCategory)?v.calendarCategory:'all',recentCommands:Array.isArray(v.recentCommands)?v.recentCommands.filter(x=>typeof x==='string').slice(0,8):[]};if(!state.v75.watchlists.some(w=>w.id===state.v75.activeWatchlist))state.v75.activeWatchlist=state.v75.watchlists[0].id}
  if(pf.v76&&typeof pf.v76==='object'){const d=defaultV76(),v=pf.v76;const grid=[];for(const x of (Array.isArray(v.gridSymbols)?v.gridSymbols:[])){if(SYMBOLS.includes(x)&&!grid.includes(x)&&grid.length<4)grid.push(x)}for(const x of d.gridSymbols){if(grid.length>=4)break;if(!grid.includes(x))grid.push(x)}state.v76={gridSymbols:grid,tapeWindowSec:[10,30,60,120,300].includes(+v.tapeWindowSec)?+v.tapeWindowSec:60,footprintCandles:[4,6,8].includes(+v.footprintCandles)?+v.footprintCandles:6,footprintRows:[6,8,10].includes(+v.footprintRows)?+v.footprintRows:8,profileBins:Math.min(50,Math.max(10,Math.round(+v.profileBins||24))),valueAreaPct:Math.min(95,Math.max(50,Math.round(+v.valueAreaPct||70)))};multiGridSig=''}
  if(pf.v77&&typeof pf.v77==='object'){const v=pf.v77;state.v77={swingStrength:Math.min(5,Math.max(2,Math.round(+v.swingStrength||3))),srLevels:Math.min(10,Math.max(3,Math.round(+v.srLevels||6))),fibDirection:['auto','up','down'].includes(v.fibDirection)?v.fibDirection:'auto',minConfidence:Math.min(90,Math.max(0,Math.round(+v.minConfidence||40)))}}
- if(pf.v78&&typeof pf.v78==='object'){const v=pf.v78,d=defaultV78();state.v78={hidden:Math.min(16,Math.max(2,Math.round(+v.hidden||d.hidden))),epochs:Math.min(200,Math.max(1,Math.round(+v.epochs||d.epochs))),popSize:Math.min(60,Math.max(6,Math.round(+v.popSize||d.popSize))),generations:Math.min(40,Math.max(1,Math.round(+v.generations||d.generations))),mcPaths:Math.min(5000,Math.max(50,Math.round(+v.mcPaths||d.mcPaths))),mcHorizon:Math.min(365,Math.max(1,Math.round(+v.mcHorizon||d.mcHorizon))),wfFolds:Math.min(8,Math.max(2,Math.round(+v.wfFolds||d.wfFolds))),kellyFraction:[0.25,0.5,1].includes(+v.kellyFraction)?+v.kellyFraction:d.kellyFraction,seed:Math.min(999999,Math.max(1,Math.round(+v.seed||d.seed)))}}  if(pf.v79&&typeof pf.v79==='object')state.v79=sanitizeV79(pf.v79);  if(pf.v80&&typeof pf.v80==='object')state.v80=sanitizeV80(pf.v80);  if(pf.v81&&typeof pf.v81==='object')state.v81=sanitizeV81(pf.v81);  if(pf.v82&&typeof pf.v82==='object')state.v82=sanitizeV82(pf.v82);  if(pf.v83&&typeof pf.v83==='object')state.v83=sanitizeV83(pf.v83);  if(pf.v84&&typeof pf.v84==='object')state.v84=sanitizeV84(pf.v84);  if(pf.v85&&typeof pf.v85==='object')state.v85=sanitizeV85(pf.v85);  if(pf.v86&&typeof pf.v86==='object')state.v86=sanitizeV86(pf.v86);  if(pf.v87&&typeof pf.v87==='object')state.v87=sanitizeV87(pf.v87);  if(pf.v88&&typeof pf.v88==='object')state.v88=sanitizeV88(pf.v88);  if(pf.v89&&typeof pf.v89==='object')state.v89=sanitizeV89(pf.v89);  if(pf.v90&&typeof pf.v90==='object')state.v90=sanitizeV90(pf.v90);  if(pf.v91&&typeof pf.v91==='object')state.v91=sanitizeV91(pf.v91);  if(pf.v92&&typeof pf.v92==='object')state.v92=sanitizeV92(pf.v92);  if(pf.v93&&typeof pf.v93==='object')state.v93=sanitizeV93(pf.v93);  if(pf.v94&&typeof pf.v94==='object')state.v94=sanitizeV94(pf.v94);  if(pf.v95&&typeof pf.v95==='object')state.v95=sanitizeV95(pf.v95);  if(pf.v96&&typeof pf.v96==='object')state.v96=sanitizeV96(pf.v96);  if(pf.v97&&typeof pf.v97==='object')state.v97=sanitizeV97(pf.v97);  if(pf.v98&&typeof pf.v98==='object')state.v98=sanitizeV98(pf.v98);  if(pf.v99&&typeof pf.v99==='object')state.v99=sanitizeV99(pf.v99);  if(pf.v100&&typeof pf.v100==='object')state.v100=sanitizeV100(pf.v100);  if(pf.v101&&typeof pf.v101==='object')state.v101=sanitizeV101(pf.v101);  if(pf.v102&&typeof pf.v102==='object')state.v102=sanitizeV102(pf.v102);  if(pf.v103&&typeof pf.v103==='object')state.v103=sanitizeV103(pf.v103);  if(pf.v104&&typeof pf.v104==='object')state.v104=sanitizeV104(pf.v104);  if(pf.v105&&typeof pf.v105==='object')state.v105=sanitizeV105(pf.v105);  if(pf.v106&&typeof pf.v106==='object')state.v106=sanitizeV106(pf.v106);  if(pf.v107&&typeof pf.v107==='object')state.v107=sanitizeV107(pf.v107);  if(pf.v108&&typeof pf.v108==='object')state.v108=sanitizeV108(pf.v108);  if(pf.v109&&typeof pf.v109==='object')state.v109=sanitizeV109(pf.v109);  if(pf.v110&&typeof pf.v110==='object')state.v110=sanitizeV110(pf.v110);  if(pf.v111&&typeof pf.v111==='object')state.v111=sanitizeV111(pf.v111);try{applyLayout96()}catch(e){}try{applyLang(state.v94.lang);startRefresh94()}catch(e){}
- renderTrades();try{renderV78()}catch(e){}try{renderV77()}catch(e){}try{renderV76()}catch(e){}try{renderV75()}catch(e){}try{renderV74()}catch(e){}try{renderV68()}catch(e){}try{renderV69()}catch(e){}try{renderV70()}catch(e){}try{renderV71()}catch(e){}try{renderV72()}catch(e){}try{renderV73()}catch(e){}try{renderV67()}catch(e){}try{renderRobot()}catch(e){}try{renderStats()}catch(e){}try{renderRisk()}catch(e){}try{renderAllocation()}catch(e){}try{renderLab()}catch(e){}try{renderQex()}catch(e){}try{renderNfts()}catch(e){}
+ if(pf.v78&&typeof pf.v78==='object'){const v=pf.v78,d=defaultV78();state.v78={hidden:Math.min(16,Math.max(2,Math.round(+v.hidden||d.hidden))),epochs:Math.min(200,Math.max(1,Math.round(+v.epochs||d.epochs))),popSize:Math.min(60,Math.max(6,Math.round(+v.popSize||d.popSize))),generations:Math.min(40,Math.max(1,Math.round(+v.generations||d.generations))),mcPaths:Math.min(5000,Math.max(50,Math.round(+v.mcPaths||d.mcPaths))),mcHorizon:Math.min(365,Math.max(1,Math.round(+v.mcHorizon||d.mcHorizon))),wfFolds:Math.min(8,Math.max(2,Math.round(+v.wfFolds||d.wfFolds))),kellyFraction:[0.25,0.5,1].includes(+v.kellyFraction)?+v.kellyFraction:d.kellyFraction,seed:Math.min(999999,Math.max(1,Math.round(+v.seed||d.seed)))}}  if(pf.v79&&typeof pf.v79==='object')state.v79=sanitizeV79(pf.v79);  if(pf.v80&&typeof pf.v80==='object')state.v80=sanitizeV80(pf.v80);  if(pf.v81&&typeof pf.v81==='object')state.v81=sanitizeV81(pf.v81);  if(pf.v82&&typeof pf.v82==='object')state.v82=sanitizeV82(pf.v82);  if(pf.v83&&typeof pf.v83==='object')state.v83=sanitizeV83(pf.v83);  if(pf.v84&&typeof pf.v84==='object')state.v84=sanitizeV84(pf.v84);  if(pf.v85&&typeof pf.v85==='object')state.v85=sanitizeV85(pf.v85);  if(pf.v86&&typeof pf.v86==='object')state.v86=sanitizeV86(pf.v86);  if(pf.v87&&typeof pf.v87==='object')state.v87=sanitizeV87(pf.v87);  if(pf.v88&&typeof pf.v88==='object')state.v88=sanitizeV88(pf.v88);  if(pf.v89&&typeof pf.v89==='object')state.v89=sanitizeV89(pf.v89);  if(pf.v90&&typeof pf.v90==='object')state.v90=sanitizeV90(pf.v90);  if(pf.v91&&typeof pf.v91==='object')state.v91=sanitizeV91(pf.v91);  if(pf.v92&&typeof pf.v92==='object')state.v92=sanitizeV92(pf.v92);  if(pf.v93&&typeof pf.v93==='object')state.v93=sanitizeV93(pf.v93);  if(pf.v94&&typeof pf.v94==='object')state.v94=sanitizeV94(pf.v94);  if(pf.v95&&typeof pf.v95==='object')state.v95=sanitizeV95(pf.v95);  if(pf.v96&&typeof pf.v96==='object')state.v96=sanitizeV96(pf.v96);  if(pf.v97&&typeof pf.v97==='object')state.v97=sanitizeV97(pf.v97);  if(pf.v98&&typeof pf.v98==='object')state.v98=sanitizeV98(pf.v98);  if(pf.v99&&typeof pf.v99==='object')state.v99=sanitizeV99(pf.v99);  if(pf.v100&&typeof pf.v100==='object')state.v100=sanitizeV100(pf.v100);  if(pf.v101&&typeof pf.v101==='object')state.v101=sanitizeV101(pf.v101);  if(pf.v102&&typeof pf.v102==='object')state.v102=sanitizeV102(pf.v102);  if(pf.v103&&typeof pf.v103==='object')state.v103=sanitizeV103(pf.v103);  if(pf.v104&&typeof pf.v104==='object')state.v104=sanitizeV104(pf.v104);  if(pf.v105&&typeof pf.v105==='object')state.v105=sanitizeV105(pf.v105);  if(pf.v106&&typeof pf.v106==='object')state.v106=sanitizeV106(pf.v106);  if(pf.v107&&typeof pf.v107==='object')state.v107=sanitizeV107(pf.v107);  if(pf.v108&&typeof pf.v108==='object')state.v108=sanitizeV108(pf.v108);  if(pf.v109&&typeof pf.v109==='object')state.v109=sanitizeV109(pf.v109);  if(pf.v110&&typeof pf.v110==='object')state.v110=sanitizeV110(pf.v110);  if(pf.v111&&typeof pf.v111==='object')state.v111=sanitizeV111(pf.v111);if(pf.ui126&&typeof pf.ui126==='object'&&(+pf.ui126.updatedAt>0))applyUiSettings126(pf.ui126);try{applyLayout96()}catch(e){}try{applyLang(state.v94.lang);startRefresh94()}catch(e){}
+ renderTrades();try{renderNotifications75()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='quant')renderV78()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='patterns')renderV77()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='charts')renderV76()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='workspace')renderV75()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='academy')renderV74()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='derivatives')renderV68()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='earn')renderV69()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='insights')renderV70()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='pro')renderV71()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='derivs')renderV72()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='reports')renderV73()}catch(e){}try{if(typeof currentView!=='undefined'&&['insights','social','assistant','builder'].includes(currentView))renderV67()}catch(e){}try{renderRobot()}catch(e){}try{renderStats()}catch(e){}try{renderRisk()}catch(e){}try{renderAllocation()}catch(e){}try{renderLab()}catch(e){}try{renderQex()}catch(e){}try{renderNfts()}catch(e){}
 }
 function applyProfile(p){
  if(!p)return;
@@ -944,6 +1622,8 @@ function openMenu(open){
  $('menuBtn').setAttribute('aria-expanded',String(open));
  $('menuOverlay').hidden=!open;
  document.body.style.overflow=open?'hidden':'';
+ try{syncSidebarA11y125()}catch(e){}
+ if(open){const cur=sb&&sb.querySelector('.sidenavbtn.active');if(cur)setTimeout(()=>{try{cur.focus()}catch(e){}},60)}
 }
 function scrollToId(id){
  const el=$(id);if(!el)return;
@@ -953,7 +1633,7 @@ function scrollToId(id){
 }
 $('menuBtn').onclick=()=>openMenu(!$('sidebar').classList.contains('open'));
 $('menuOverlay').onclick=()=>openMenu(false);
-document.addEventListener('keydown',e=>{if(e.key==='Escape')openMenu(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('sidebar')&&$('sidebar').classList.contains('open')){openMenu(false);const mb=$('menuBtn');if(mb)mb.focus()}});
 $('accountBtn').onclick=()=>{
  if(auth.token&&auth.email)activateView('dashboard',{scroll:true});
  else{activateView('settings',{scroll:true});setTimeout(()=>$('authEmail').focus(),350)}
@@ -1008,16 +1688,59 @@ function renderAuth(){
 async function apiFetch(path,opts={}){
  const r=await fetch(AUTH_API_BASE+path,{...opts,headers:{'Content-Type':'application/json',...(auth.token?{Authorization:'Bearer '+auth.token}:{}),...(opts.headers||{})}});
  const data=await r.json().catch(()=>({}));
- if(!r.ok){const e=Error(data.error||'Request failed. Is the auth worker deployed?');e.status=r.status;throw e}
+ if(!r.ok){const e=Error(data.error||'Request failed. Is the auth worker deployed?');e.status=r.status;e.data=data;throw e}
  return data;
 }
 const authPost=(path,body)=>apiFetch(path,{method:'POST',body:JSON.stringify(body)});
+// V115: saves are serialized and coalesced — a burst of savePortfolio() calls
+// becomes one in-flight PUT plus at most one follow-up with the latest state,
+// instead of parallel full-payload PUTs racing each other. baseRevision makes
+// a stale device fail with 409 instead of silently overwriting newer data;
+// on conflict we adopt the server copy.
+let saveInFlight115=null,saveQueued115=false;
+function savePlan115(inFlight,queued){return inFlight?'queue':queued?'run-again':'run'}
 async function savePortfolio(){
  try{if(state.v94&&state.v94.autoBackup){const last=state.v94.backupSlots.find(s=>s.name==='Auto backup');if(!last||Date.now()-last.ts>3600000){const payload=JSON.stringify(portfolioPayload());const slot=backupSlot94(payload,'Auto backup',Date.now());localStorage.setItem('quant_backup94_'+slot.id,payload);if(last)localStorage.removeItem('quant_backup94_'+last.id);state.v94.backupSlots=backupSlots94(state.v94.backupSlots.filter(s=>s.name!=='Auto backup'),slot)}}}catch(e){}
  cacheLocal();renderDashboard();
  if(!auth.token)return;
- try{await apiFetch('/portfolio',{method:'PUT',body:JSON.stringify(portfolioPayload())});$('dashState').textContent='SAVED';dashMsg('Balance and trades saved to your account.')}
- catch(e){$('dashState').textContent='LOCAL ONLY';dashMsg('Saved on this device; server save failed: '+e.message)}
+ if(saveInFlight115){saveQueued115=true;return saveInFlight115}
+ saveInFlight115=(async()=>{
+  do{
+   saveQueued115=false;
+   try{
+    const body=portfolioPayload();
+    if(state.portfolioRevision!==null)body.baseRevision=state.portfolioRevision;
+    const res=await apiFetch('/portfolio',{method:'PUT',body:JSON.stringify(body)});
+    if(res&&Number.isFinite(+res.revision))state.portfolioRevision=+res.revision;
+    $('dashState').textContent='SAVED';dashMsg('Balance and trades saved to your account.');
+    try{if(state.v94&&state.v94.autoBackup&&auth.token){const lastAuto=+localStorage.getItem('quant_auto_backup126')||0;if(Date.now()-lastAuto>3600000){localStorage.setItem('quant_auto_backup126',String(Date.now()));apiFetch('/backups',{method:'POST',body:JSON.stringify({name:'Auto backup'})}).then(res=>{serverBackups126=Array.isArray(res.backups)?res.backups:serverBackups126;renderServerBackups126()}).catch(()=>{})}}}catch(e){}
+   }catch(e){
+    if(e.status===409&&e.data&&e.data.portfolio){
+     applyPortfolio(e.data.portfolio);
+     if(Number.isFinite(+e.data.revision))state.portfolioRevision=+e.data.revision;
+     cacheLocal();try{render()}catch(_){}
+     $('dashState').textContent='SAVED';dashMsg('Account was updated on another device — latest version loaded.');
+     break;
+    }
+    $('dashState').textContent='LOCAL ONLY';dashMsg('Saved on this device; server save failed: '+e.message);
+   }
+  }while(saveQueued115);
+ })();
+ try{await saveInFlight115}finally{saveInFlight115=null}
+}
+// V115: robot-only persistence — settings/runtime/log/risk via PUT /robot,
+// a small merge on the server that cannot clobber trades or cash.
+async function saveRobotState115(){
+ cacheLocal();
+ if(!auth.token)return;
+ try{
+  const body={robot:state.robot,robotRuntime:{lastRobotAt:state.lastRobotAt,lastSignalKeys:state.lastSignalKeys,lastTickAt:state.robotLastTickAt||0,startedAt:state.robotStartedAt||0},robotLog:state.robotLog.slice(0,50),risk:state.risk,peakValue:state.peakValue,trailingPeaks:state.trailingPeaks};
+  if(state.portfolioRevision!==null)body.baseRevision=state.portfolioRevision;
+  const res=await apiFetch('/robot',{method:'PUT',body:JSON.stringify(body)});
+  if(res&&Number.isFinite(+res.revision))state.portfolioRevision=+res.revision;
+ }catch(e){
+  if(e.status===409)await savePortfolio();
+ }
 }
 async function saveProfile(){
  cacheLocal();renderDashboard();
@@ -1031,7 +1754,7 @@ function clearSession(msg){
  state.cash=10000;state.units=zeroMap();state.entries=zeroMap();state.trades=[];state.equity=[];
  state.robot={on:false,amount:100,stopLoss:2,takeProfit:4,maxPositions:1,assets:'BOTH',emailAlerts:false,soundAlerts:false,leverage:1,cooldownMin:15,sizingMode:'fixed',sizePct:2,dcaEnabled:false,requireConfirmation:true,trailingStopEnabled:false,trailingStopPct:1.5,maxDrawdownPct:10,dailyTradeLimit:5,minRiskReward:1.5,emergencyStop:false};state.peakValue=10000;state.trailingPeaks=zeroMap();state.lastSignalKeys={};
  state.risk={riskPct:1,stopDistancePct:2,maxDailyLoss:200,maxDailyLossEnabled:true};state.mtf={};
- state.robotLog=[];state.priceAlerts=[];state.lab={whaleThresholdUsd:50000,whaleMultiplier:8,ensembleWeights:null,ensembleSamples:0,ensembleTrainedAt:0};state.whaleAlerts=[];state.optimizerBest=null;state.qex={points:0,lifetimeEarned:0,lifetimeSpent:0,awardedIds:[]};state.nfts={ownedIds:[],mintedAt:{}};state.v67={strategies:[],following:[],achievements:{},drawings:[],activePaperAccount:'main',paperAccounts:[{id:'main',name:'Main',snapshot:null}]};state.v68=defaultV68();state.v69=defaultV69();state.v70=defaultV70();state.v71=defaultV71();state.v72=defaultV72();state.v73=defaultV73();state.v74=defaultV74();state.v75=defaultV75();state.v76=defaultV76();state.v77=defaultV77();state.v78=defaultV78();state.v79=defaultV79();state.v80=defaultV80();state.v81=defaultV81();state.v82=defaultV82();state.v83=defaultV83();state.v84=defaultV84();state.v85=defaultV85();state.v86=defaultV86();state.v87=defaultV87();state.v88=defaultV88();state.v89=defaultV89();state.v90=defaultV90();state.v91=defaultV91();state.v92=defaultV92();state.v93=defaultV93();state.v94=defaultV94();state.v95=defaultV95();state.v96=defaultV96();state.v97=defaultV97();state.v98=defaultV98();state.v99=defaultV99();state.v100=defaultV100();state.v101=defaultV101();state.v102=defaultV102();state.v103=defaultV103();state.v104=defaultV104();state.v105=defaultV105();state.v106=defaultV106();state.v107=defaultV107();state.v108=defaultV108();state.v109=defaultV109();state.v110=defaultV110();state.v111=defaultV111();state.margins=zeroMap();state.leverageBy=zeroMap();lastReport93=null;lastLab87=null;lastLabSig87='';lastPairsSim84=null;lastStrategies85=[];v78Results={nn:null,ga:null,mc:null,wf:null};multiGridSig='';arbResults=[];try{renderV68()}catch(e){}try{renderV69()}catch(e){}try{renderV70()}catch(e){}try{renderV71()}catch(e){}try{renderV72()}catch(e){}try{renderV73()}catch(e){}try{renderV74()}catch(e){}try{renderV75()}catch(e){}try{renderV76()}catch(e){}try{renderV77()}catch(e){}try{renderV78()}catch(e){}try{renderV79()}catch(e){}try{renderV80()}catch(e){}try{renderRobot()}catch(e){}try{renderAlerts()}catch(e){}try{renderQex()}catch(e){}try{renderNfts()}catch(e){}
+ state.robotLog=[];state.priceAlerts=[];state.emailPrefs={priceAlerts:true,robotTrades:false};state.alertUi123={q:'',status:'all',sort:'newest',editingId:''};state.lab={whaleThresholdUsd:50000,whaleMultiplier:8,ensembleWeights:null,ensembleSamples:0,ensembleTrainedAt:0};state.whaleAlerts=[];state.optimizerBest=null;state.qex={points:0,lifetimeEarned:0,lifetimeSpent:0,awardedIds:[]};state.nfts={ownedIds:[],mintedAt:{}};state.v67={strategies:[],following:[],achievements:{},drawings:[],activePaperAccount:'main',paperAccounts:[{id:'main',name:'Main',snapshot:null}]};state.v68=defaultV68();state.v69=defaultV69();state.v70=defaultV70();state.v71=defaultV71();state.v72=defaultV72();state.v73=defaultV73();state.v74=defaultV74();state.v75=defaultV75();state.v76=defaultV76();state.v77=defaultV77();state.v78=defaultV78();state.v79=defaultV79();state.v80=defaultV80();state.v81=defaultV81();state.v82=defaultV82();state.v83=defaultV83();state.v84=defaultV84();state.v85=defaultV85();state.v86=defaultV86();state.v87=defaultV87();state.v88=defaultV88();state.v89=defaultV89();state.v90=defaultV90();state.v91=defaultV91();state.v92=defaultV92();state.v93=defaultV93();state.v94=defaultV94();state.v95=defaultV95();state.v96=defaultV96();state.v97=defaultV97();state.v98=defaultV98();state.v99=defaultV99();state.v100=defaultV100();state.v101=defaultV101();state.v102=defaultV102();state.v103=defaultV103();state.v104=defaultV104();state.v105=defaultV105();state.v106=defaultV106();state.v107=defaultV107();state.v108=defaultV108();state.v109=defaultV109();state.v110=defaultV110();state.v111=defaultV111();state.margins=zeroMap();state.leverageBy=zeroMap();lastReport93=null;lastLab87=null;lastLabSig87='';lastPairsSim84=null;lastStrategies85=[];v78Results={nn:null,ga:null,mc:null,wf:null};multiGridSig='';arbResults=[];try{if(typeof currentView!=='undefined'&&currentView==='derivatives')renderV68()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='earn')renderV69()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='insights')renderV70()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='pro')renderV71()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='derivs')renderV72()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='reports')renderV73()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='academy')renderV74()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='workspace')renderV75()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='charts')renderV76()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='patterns')renderV77()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='quant')renderV78()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='defi')renderV79()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='coach')renderV80()}catch(e){}try{renderRobot()}catch(e){}try{renderAlerts()}catch(e){}try{renderQex()}catch(e){}try{renderNfts()}catch(e){}
  applyProfile(profile);renderTrades();renderAuth();try{render()}catch(e){}
  if(msg)authMsg(msg);
 }
@@ -1043,8 +1766,8 @@ async function restoreSession(){
  try{
   const me=await apiFetch('/auth/me');
   auth.email=me.email;localStorage.setItem('quant_email',auth.email);
-  applyProfile(me.profile);applyPortfolio(me.portfolio);cacheLocal();
-  renderAuth();try{render()}catch(e){}
+  applyProfile(me.profile);applyPortfolio(me.portfolio);if(Number.isFinite(+me.revision))state.portfolioRevision=+me.revision;cacheLocal();
+  renderAuth();try{render()}catch(e){}try{loadServerBackups126()}catch(e){}
   dashMsg('Account restored. Balance, trades and personal info loaded.');
  }catch(e){
   if(e.status===401)clearSession('Session expired. Login again with email OTP.');
@@ -1088,7 +1811,7 @@ $('profileForm').onsubmit=async(ev)=>{
 $('robotForm').onsubmit=async(ev)=>{
  ev.preventDefault();readRobotSettings();renderRobot();
  if(!syncAuthFromStorage()){$('robotMsg').textContent='Login with email OTP first — settings shown here only.';return}
- $('robotMsg').textContent='Saving robot settings…';await savePortfolio();
+ $('robotMsg').textContent='Saving robot settings…';await saveRobotState115();
  $('robotMsg').textContent='Robot settings saved to your account.';
 };
 $('robotToggle').onclick=async()=>{
@@ -1096,10 +1819,23 @@ $('robotToggle').onclick=async()=>{
  readRobotSettings();
  if(state.robot.emergencyStop&&!state.robot.on){$('robotMsg').textContent='Emergency stop is active — clear it first.';return}
  state.robot.on=!state.robot.on;
+ if(state.robot.on)state.robotStartedAt=Date.now();
  robotLogAdd(state.robot.on?'Robot STARTED (paper mode)':'Robot STOPPED');
- renderRobot();await savePortfolio();
- $('robotMsg').textContent=state.robot.on?'Robot is ON — paper trades only, checking signals on each refresh.':'Robot is OFF.';
+ renderRobot();await saveRobotState115();
+ $('robotMsg').textContent=state.robot.on?'Robot is ON — paper trades only. It checks on each refresh here, and on the server every 5 minutes even with the browser closed.':'Robot is OFF (browser + server).';
  if(state.robot.on)robotTick();
+};
+$('robotServerTick').onclick=async()=>{
+ if(!syncAuthFromStorage()){alert('Login with email OTP first.');activateView('settings',{scroll:true});return}
+ readRobotSettings();renderRobot();
+ $('robotMsg').textContent='Saving settings, then running one server tick…';
+ await saveRobotState115();
+ try{
+  const res=await apiFetch('/robot/tick',{method:'POST',body:JSON.stringify({})});
+  if(res&&res.portfolio){applyPortfolio(res.portfolio);if(Number.isFinite(+res.revision))state.portfolioRevision=+res.revision}
+  try{renderRobot();renderTrades()}catch(e){}
+  $('robotMsg').textContent=(res&&res.message?res.message:'Server tick done.')+(res&&res.emailed?' Email alert sent.':'');
+ }catch(e){$('robotMsg').textContent='Server tick failed: '+e.message}
 };
 
 // ---- V28: backtesting, price alerts, leaderboard, theme, language ----
@@ -1120,71 +1856,141 @@ function drawLineChart(canvasId,pts,baseline){
 $('backtestForm').onsubmit=async ev=>{
  ev.preventDefault();readRobotSettings();
  const symbol=$('btSymbol').value,tf=$('btTimeframe').value;
- $('runBacktest').disabled=true;$('btMsg').textContent='Fetching 500 '+tf+' candles for '+symbol+'…';
- try{
-  const r=await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=${tf}&limit=500`);
-  if(!r.ok)throw Error('Market API unavailable');
-  const klines=await r.json();
-  const closes=klines.map(x=>+x[4]);
-  const candleTimes=klines.map(x=>+x[0]);
-  const signed=n=>(n>=0?'+':'−')+fmt(Math.abs(n));
-  const feePct=+$('btFee')?.value||0,slipPct=+$('btSlippage')?.value||0;
-  const res=runBacktest(closes,state.robot,10000,{feePct,slippagePct:slipPct,cooldownBars:1});
-  lastBacktestReport={result:res,symbol,timeframe:tf,feePct,slippagePct:slipPct,robot:Object.assign({},state.robot),candles:closes.length,generatedAt:Date.now()};
-  const legacy=runBacktest(closes,state.robot,10000,{legacy:true});
+ const limit=+$('btCandles')?.value||500;
+ const feePct=+$('btFee')?.value||0,slipPct=+$('btSlippage')?.value||0;
+ const signed=n=>(n>=0?'+':'−')+fmt(Math.abs(n));
+ $('runBacktest').disabled=true;$('btMsg').textContent='Running server backtest: '+limit+' '+tf+' candles for '+symbol+'…';
+ const renderBt118=(res,legacy,candlesCount,candleTimes,sourceNote)=>{
+  lastBacktestReport={result:res,symbol,timeframe:tf,feePct,slippagePct:slipPct,robot:Object.assign({},state.robot),candles:candlesCount,generatedAt:Date.now()};
   const cmp=$('btCompare');if(cmp){const row=(n,r)=>`<tr><td>${n}</td><td>${signed(r.totalPnl)}</td><td>${r.winRate===null?'—':r.winRate.toFixed(0)+'%'}</td><td>${r.profitFactor===null?'—':r.profitFactor===Infinity?'∞':r.profitFactor.toFixed(2)}</td><td>${r.maxDrawdownPct.toFixed(2)}%</td><td>${r.expectancy===null?'—':signed(r.expectancy)}</td><td>${r.sharpe===null?'—':r.sharpe.toFixed(2)}</td><td>${r.closedTrades}</td></tr>`;
-   cmp.innerHTML='<table class="scannertable"><thead><tr><th>Strategy</th><th>P/L</th><th>Win%</th><th>Profit factor</th><th>Max DD</th><th>Expectancy</th><th>Sharpe</th><th>Closed</th></tr></thead><tbody>'+row('V33 legacy (no fees/confirmation)',legacy)+row('Current V100 (fees '+feePct+'%, slippage '+slipPct+'%, confirmation)',res)+'</tbody></table><p class="muted">Fees paid current: '+fmt(res.feesPaid)+' · No look-ahead: each signal uses candles up to that bar only. Past backtest ≠ future profit.</p>';}
+   cmp.innerHTML='<table class="scannertable"><thead><tr><th>Strategy</th><th>P/L</th><th>Win%</th><th>Profit factor</th><th>Max DD</th><th>Expectancy</th><th>Sharpe</th><th>Closed</th></tr></thead><tbody>'+row('Legacy (no fees/confirmation)',legacy)+row('Current (fees '+feePct+'%, slippage '+slipPct+'%, confirmation)',res)+'</tbody></table><p class="muted">Fees paid current: '+fmt(res.feesPaid)+(res.buyHold?' · Buy & hold: '+signed(res.buyHold.finalValue-10000)+' ('+(res.buyHold.totalPnlPct>=0?'+':'')+res.buyHold.totalPnlPct.toFixed(2)+'%)':'')+(res.exposurePct!==undefined?' · Exposure '+res.exposurePct.toFixed(1)+'% of bars':'')+(res.haltedByDrawdown?' · ⚠ Entries halted by max-drawdown guard':'')+' · No look-ahead: each signal uses candles up to that bar only. Past backtest ≠ future profit.</p>';}
   $('btTrades').textContent=res.totalTrades+' ('+res.closedTrades+' closed)';
   $('btWinRate').textContent=res.winRate===null?'—':res.winRate.toFixed(0)+'%';
   $('btPnl').textContent=signed(res.totalPnl)+' ('+(res.totalPnlPct>=0?'+':'')+res.totalPnlPct.toFixed(2)+'%)';
   $('btPnl').style.color=res.totalPnl>=0?'#a7f36b':'#ff8995';
   $('btFinal').textContent=fmt(res.finalValue);
-  drawLineChart('btChart',res.equity.length?res.equity:[10000,res.finalValue],10000);
+  const eq=(res.equity||[]).map(x=>typeof x==='number'?x:x.v);
+  drawLineChart('btChart',eq.length?eq:[10000,res.finalValue],10000);
   $('btTradesList').innerHTML=res.trades.length
-   ?res.trades.slice(-12).reverse().map(t=>`<li>${candleTimes[t.index]?`<time class="ts" title="${esc(fmtTimestamp(candleTimes[t.index]))}">${esc(fmtTimestamp(candleTimes[t.index]))}</time> · `:''}#${t.index} ${t.side} ${symbol} ${fmt(t.amount)} @ ${fmtPrice(t.price)} (${esc(t.reason)})${t.pnl===null?'':' · P/L '+signed(t.pnl)}</li>`).join('')
-   :'<li class="muted">Strategy made no trades on these 500 candles. Try another coin/timeframe or robot settings.</li>';
-  $('btMsg').textContent='Backtest done: '+closes.length+' candles, robot settings amount '+fmt(state.robot.amount)+', SL '+state.robot.stopLoss+'%, TP '+state.robot.takeProfit+'%. Live paper portfolio untouched.';
- }catch(e){$('btMsg').textContent='Backtest failed: '+e.message}
- finally{$('runBacktest').disabled=false}
+   ?res.trades.slice(-12).reverse().map(t=>{const ts=t.ts||candleTimes[t.index];return `<li>${ts?`<time class="ts" title="${esc(fmtTimestamp(ts))}">${esc(fmtTimestamp(ts))}</time> · `:''}#${t.index} ${t.side} ${symbol} ${fmt(t.amount)} @ ${fmtPrice(t.price)} (${esc(t.reason)})${t.pnl===null?'':' · P/L '+signed(t.pnl)}</li>`}).join('')
+   :'<li class="muted">Strategy made no trades on these candles. Try another coin/timeframe or robot settings.</li>';
+  $('btMsg').textContent=sourceNote+'Backtest done: '+candlesCount+' candles, robot settings amount '+fmt(state.robot.amount)+', SL '+state.robot.stopLoss+'%, TP '+state.robot.takeProfit+'%. Live paper portfolio untouched.';
+ };
+ try{
+  // V118: real server backtest — Worker fetches historical candles and runs
+  // the same robot logic with fees/slippage/liquidation/drawdown halt.
+  const r=await fetch(AUTH_API_BASE+'/backtest',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({symbol,interval:tf,limit,feePct,slippagePct:slipPct,cooldownBars:1,settings:state.robot})});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok||!data.ok||!data.result)throw Error(data.error||'Server backtest unavailable');
+  renderBt118(data.result,data.legacy,data.candles,[],'☁ Server · ');
+ }catch(serverErr){
+  // Honest fallback: same math locally on browser-fetched candles.
+  try{
+   $('btMsg').textContent='Server backtest unavailable ('+serverErr.message+') — running locally in your browser…';
+   const r=await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=${tf}&limit=${limit}`);
+   if(!r.ok)throw Error('Market API unavailable');
+   const klines=await r.json();
+   const closes=klines.map(x=>+x[4]);
+   const candleTimes=klines.map(x=>+x[0]);
+   const res=runBacktest(closes,state.robot,10000,{feePct,slippagePct:slipPct,cooldownBars:1});
+   const legacy=runBacktest(closes,state.robot,10000,{legacy:true});
+   renderBt118(res,legacy,closes.length,candleTimes,'Local fallback · ');
+  }catch(e){$('btMsg').textContent='Backtest failed: '+e.message}
+ }finally{$('runBacktest').disabled=false}
 };
 function renderAlerts(){
  const el=$('alertsList');if(!el)return;
- el.innerHTML=state.priceAlerts.length
-  ?sortByTimeDesc(state.priceAlerts,a=>a.createdAt||0).map(a=>`<li>🔔 ${esc(coinOf(a.symbol).short)} ${a.condition==='above'?'↑ above':'↓ below'} ${fmtPrice(a.price)} <small>(now ${fmtPrice(state.prices[a.symbol])})</small>${a.createdAt?` <time class="ts" data-ts="${a.createdAt}" title="${esc(fmtTimestamp(a.createdAt))}">${esc(relativeTime(a.createdAt))}</time>`:''} <button type="button" class="alertdel" data-id="${esc(a.id)}">✕ Delete</button></li>`).join('')
-  :'<li class="muted">No price alerts yet.</li>';
- el.querySelectorAll('.alertdel').forEach(b=>b.onclick=async()=>{
-  state.priceAlerts=state.priceAlerts.filter(x=>x.id!==b.dataset.id);
-  renderAlerts();await savePortfolio();$('alertMsg').textContent='Alert deleted.';
- });
+ state.emailPrefs=sanitizeEmailPrefs123(state.emailPrefs,state.robot&&state.robot.emailAlerts);
+ const ui=state.alertUi123||(state.alertUi123={q:'',status:'all',sort:'newest',editingId:''});
+ const bindOnce=(id,fn)=>{const n=$(id);if(n&&!n.dataset.bound123){n.dataset.bound123='1';fn(n)}return n};
+ const pp=bindOnce('emailPrefPrice123',n=>n.onchange=async()=>{state.emailPrefs.priceAlerts=n.checked;renderAlerts();await savePortfolio();$('alertMsg').textContent=n.checked?'Price alert emails ON (server-enforced).':'Price alert emails OFF — alerts still trigger in-app and on the server, no email.'});
+ if(pp)pp.checked=state.emailPrefs.priceAlerts!==false;
+ const pr=bindOnce('emailPrefRobot123',n=>n.onchange=async()=>{state.emailPrefs.robotTrades=n.checked;state.robot.emailAlerts=n.checked;const rb=$('robotEmailAlerts');if(rb)rb.checked=n.checked;renderAlerts();await savePortfolio();$('alertMsg').textContent=n.checked?'Robot trade emails ON (server-enforced).':'Robot trade emails OFF.'});
+ if(pr)pr.checked=state.emailPrefs.robotTrades===true;
+ const sq=bindOnce('alertSearch123',n=>n.oninput=()=>{ui.q=n.value;renderAlerts()});if(sq&&document.activeElement!==sq)sq.value=ui.q||'';
+ const sf=bindOnce('alertFilter123',n=>n.onchange=()=>{ui.status=n.value;renderAlerts()});if(sf)sf.value=ui.status||'all';
+ const ss=bindOnce('alertSort123',n=>n.onchange=()=>{ui.sort=n.value;renderAlerts()});if(ss)ss.value=ui.sort||'newest';
+ bindOnce('alertPauseAll123',n=>n.onclick=async()=>{state.priceAlerts.forEach(x=>x.active=false);renderAlerts();await savePortfolio();$('alertMsg').textContent='All alerts paused.'});
+ bindOnce('alertResumeAll123',n=>n.onclick=async()=>{state.priceAlerts.forEach(x=>{if(alertStatus123(x)!=='expired')x.active=true});renderAlerts();await savePortfolio();$('alertMsg').textContent='Alerts resumed (expired stay expired).'});
+ bindOnce('alertClearExpired123',n=>n.onclick=async()=>{const before=state.priceAlerts.length;state.priceAlerts=state.priceAlerts.filter(x=>alertStatus123(x)!=='expired');renderAlerts();await savePortfolio();$('alertMsg').textContent='Cleared '+(before-state.priceAlerts.length)+' expired alert(s).'});
+ bindOnce('alertCancelEdit123',n=>n.onclick=()=>{ui.editingId='';const b=$('addAlert');if(b)b.textContent='🔔 Add alert';n.hidden=true;$('alertMsg').textContent='Edit cancelled.'});
+ const sum=alertSummary123(state.priceAlerts);
+ const stats=$('alertStats123');
+ if(stats)stats.textContent=sum.total?`${sum.total}/20 alerts · ${sum.active} active · ${sum.paused} paused · ${sum.cooldown} in cooldown · ${sum.expired} expired · ${sum.repeat} repeating · email ${state.emailPrefs.priceAlerts?'ON':'OFF (preferences)'}`:'No price alerts yet. Add one above — it is checked on the server every 5 minutes.';
+ const rows=filterAlerts123(state.priceAlerts,ui,state.prices);
+ el.innerHTML=rows.length?rows.map(x=>{
+  const st=alertStatus123(x),d=alertDistancePct123(x,state.prices[x.symbol]);
+  const dist=d===null?'':` · ${d>0?'+':''}${d}% to target`;
+  const meta=[st,x.repeatHours>0?`repeat ≤1/${x.repeatHours}h`:'once',x.email===false?'no email':'email',x.triggerCount>0?`fired ${x.triggerCount}×`:'',x.expiresAt>0?`expires ${fmtTimestamp(x.expiresAt)}`:'',x.note?esc(x.note):''].filter(Boolean).join(' · ');
+  return `<li>${st==='active'?'🔔':st==='paused'?'⏸':st==='expired'?'⌛':'⏳'} ${esc(coinOf(x.symbol).short)} ${x.condition==='above'?'↑ above':'↓ below'} ${fmtPrice(x.price)} <small>(now ${fmtPrice(state.prices[x.symbol])}${dist})</small> <small>${meta}</small>${x.createdAt?` <time class="ts" data-ts="${x.createdAt}" title="${esc(fmtTimestamp(x.createdAt))}">${esc(relativeTime(x.createdAt))}</time>`:''} <button type="button" class="alerttoggle123" data-id="${esc(x.id)}">${x.active===false?'▶ Resume':'⏸ Pause'}</button> <button type="button" class="alertedit123" data-id="${esc(x.id)}">✏️ Edit</button> <button type="button" class="alertdup123" data-id="${esc(x.id)}">⧉ Duplicate</button> <button type="button" class="alertdel" data-id="${esc(x.id)}">✕ Delete</button></li>`;
+ }).join(''):'<li class="muted">No alerts match. Change the search/filter or add an alert above.</li>';
+ const te=$('alertTestEmail');
+ if(te&&!te.dataset.bound115){te.dataset.bound115='1';te.onclick=async()=>{
+  if(!auth.token){$('alertMsg').textContent='Login with email OTP first — the test email goes to your account email.';return}
+  te.disabled=true;$('alertMsg').textContent='Sending test email…';
+  try{const r=await apiFetch('/alerts/test-email',{method:'POST',body:'{}'});$('alertMsg').textContent=r.message||'Test email sent.'}
+  catch(e){$('alertMsg').textContent=e.message}
+  finally{te.disabled=false}
+ }}
+ const byId=id=>state.priceAlerts.find(x=>x.id===id);
+ el.querySelectorAll('.alertdel').forEach(b=>b.onclick=async()=>{state.priceAlerts=state.priceAlerts.filter(x=>x.id!==b.dataset.id);if(ui.editingId===b.dataset.id)ui.editingId='';renderAlerts();await savePortfolio();$('alertMsg').textContent='Alert deleted.'});
+ el.querySelectorAll('.alerttoggle123').forEach(b=>b.onclick=async()=>{const x=byId(b.dataset.id);if(!x)return;x.active=x.active===false;renderAlerts();await savePortfolio();$('alertMsg').textContent=x.active?'Alert resumed.':'Alert paused — server will not fire it.'});
+ el.querySelectorAll('.alertdup123').forEach(b=>b.onclick=async()=>{const x=byId(b.dataset.id);if(!x)return;if(state.priceAlerts.length>=20){$('alertMsg').textContent='Maximum 20 price alerts.';return}state.priceAlerts.push({...x,id:'pa'+Date.now().toString(36)+Math.floor(Math.random()*999),createdAt:Date.now(),lastTriggeredAt:0,triggeredAt:0,triggerCount:0});renderAlerts();await savePortfolio();$('alertMsg').textContent='Alert duplicated — edit the copy to change its target.'});
+ el.querySelectorAll('.alertedit123').forEach(b=>b.onclick=()=>{const x=byId(b.dataset.id);if(!x)return;ui.editingId=x.id;$('alertSymbol').value=x.symbol;$('alertCondition').value=x.condition;$('alertPrice').value=x.price;const nt=$('alertNote123');if(nt)nt.value=x.note||'';const rp=$('alertRepeat123');if(rp)rp.value=String([1,6,24].includes(+x.repeatHours)?+x.repeatHours:0);const ex=$('alertExpiry123');if(ex)ex.value='0';const em=$('alertEmail123');if(em)em.checked=x.email!==false;const ab=$('addAlert');if(ab)ab.textContent='💾 Save alert';const ce=$('alertCancelEdit123');if(ce)ce.hidden=false;$('alertMsg').textContent='Editing alert — change values and press Save alert. Expiry resets from the Expires choice.';$('alertPrice').focus()});
 }
 $('alertForm').onsubmit=async ev=>{
  ev.preventDefault();
  if(!auth.token){$('alertMsg').textContent='Login with email OTP first.';return}
  const price=+$('alertPrice').value;
  if(!Number.isFinite(price)||price<=0){$('alertMsg').textContent='Enter a target price above 0.';return}
+ const ui=state.alertUi123||(state.alertUi123={q:'',status:'all',sort:'newest',editingId:''});
+ const symbol=$('alertSymbol').value,condition=$('alertCondition').value;
+ const dup=state.priceAlerts.some(x=>x.id!==ui.editingId&&x.symbol===symbol&&x.condition===condition&&+x.price===price&&alertStatus123(x)!=='expired');
+ if(dup){$('alertMsg').textContent='That exact alert already exists — edit it instead of duplicating.';return}
+ const repeatHours=[1,6,24].includes(+($('alertRepeat123')||{}).value)?+ $('alertRepeat123').value:0;
+ const expiryDays=[1,7,30,90].includes(+($('alertExpiry123')||{}).value)?+$('alertExpiry123').value:0;
+ const fields={symbol,condition,price,note:String(($('alertNote123')||{}).value||'').trim().slice(0,80),repeatHours,expiresAt:expiryDays?Date.now()+expiryDays*86400000:0,email:($('alertEmail123')||{}).checked!==false};
+ if(ui.editingId){
+  const x=state.priceAlerts.find(y=>y.id===ui.editingId);
+  if(x)Object.assign(x,fields,{active:true,triggeredAt:0});
+  ui.editingId='';const ab=$('addAlert');if(ab)ab.textContent='🔔 Add alert';const ce=$('alertCancelEdit123');if(ce)ce.hidden=true;
+  renderAlerts();await savePortfolio();$('alertMsg').textContent='Alert updated and active. Server checks every 5 minutes.';
+  return;
+ }
  if(state.priceAlerts.length>=20){$('alertMsg').textContent='Maximum 20 price alerts.';return}
- state.priceAlerts.push({id:'pa'+Date.now().toString(36),symbol:$('alertSymbol').value,condition:$('alertCondition').value,price,active:true,createdAt:Date.now()});
+ state.priceAlerts.push({id:'pa'+Date.now().toString(36),...fields,active:true,createdAt:Date.now(),lastTriggeredAt:0,triggerCount:0});
  if('Notification' in window&&Notification.permission==='default')Notification.requestPermission().catch(()=>{});
  renderAlerts();await savePortfolio();
- $('alertMsg').textContent='Alert saved to your account. Browser + email alert when triggered.';
+ $('alertMsg').textContent='Alert saved. Checked on the server every 5 minutes — email fires even with this page closed'+(state.emailPrefs.priceAlerts?'':', but price-alert emails are OFF in your preferences')+'.';
 };
 async function checkPriceAlerts(){
  if(!auth.token||!state.priceAlerts.length)return;
  const triggered=state.priceAlerts.filter(a=>priceAlertTriggered(a,state.prices[a.symbol]));
  if(!triggered.length){renderAlerts();return}
- state.priceAlerts=state.priceAlerts.filter(a=>!triggered.includes(a));
- renderAlerts();await savePortfolio();
  for(const a of triggered){
   const text=`🔔 ${coinOf(a.symbol).short} is ${a.condition} ${fmtPrice(a.price)} (now ${fmtPrice(state.prices[a.symbol])})`;
   try{playAlertSound('alert')}catch(e){}
   $('alertMsg').textContent=text;
   try{notify75('price','Price alert: '+coinOf(a.symbol).short,text)}catch(e){}
   if('Notification' in window&&Notification.permission==='granted'){
-   try{new Notification('QUANT EXTREME AI V100 price alert',{body:text})}catch(e){}
+   try{new Notification('QUANT EXTREME AI V126 price alert',{body:text})}catch(e){}
   }
-  try{await apiFetch('/alerts/price',{method:'POST',body:JSON.stringify({symbol:a.symbol,condition:a.condition,targetPrice:a.price,currentPrice:state.prices[a.symbol]})})}
-  catch(e){$('alertMsg').textContent=text+' (email failed: '+e.message+')'}
+  // V115: server verifies the stored alert against the live price, emails,
+  // then removes it. Keep the local alert until the server confirms, so a
+  // failed email never loses it; the 5-minute server cron also fires it.
+  try{
+   const res=await apiFetch('/alerts/price',{method:'POST',body:JSON.stringify({alertId:a.id,symbol:a.symbol,condition:a.condition,targetPrice:a.price})});
+   if(res&&Array.isArray(res.priceAlerts))state.priceAlerts=res.priceAlerts;
+   else state.priceAlerts=state.priceAlerts.filter(x=>x.id!==a.id);
+   if(res&&Number.isFinite(+res.revision))state.portfolioRevision=+res.revision;
+   cacheLocal();
+  }catch(e){
+   if(e.status===404)await savePortfolio(); // not saved server-side yet; cron will fire it
+   else if(e.status!==409)$('alertMsg').textContent=text+' (email pending: '+e.message+')';
+  }
  }
+ renderAlerts();
 }
 let leaderboardRows=[];
 async function loadLeaderboard(){
@@ -1193,7 +1999,7 @@ async function loadLeaderboard(){
   const r=await fetch(AUTH_API_BASE+'/leaderboard');
   const data=await r.json().catch(()=>({}));
   if(!r.ok)throw Error(data.error||'Leaderboard unavailable');
-  const rows=data.leaderboard||[];leaderboardRows=rows;try{renderSocial()}catch(e){}try{renderV70()}catch(e){}try{renderCopyOptions()}catch(e){}try{renderCopyProfiles()}catch(e){}try{syncCopySettings(false)}catch(e){}
+  const rows=data.leaderboard||[];leaderboardRows=rows;const lbMeta=$('leaderboardMeta118');if(lbMeta)lbMeta.textContent='Real opted-in paper traders valued at live prices · '+(data.totalOptedIn??rows.length)+' opted in'+(data.fetchedAt?' · updated '+fmtTimestamp(Date.parse(data.fetchedAt)):'')+(data.cached?' · cached snapshot':'')+(data.priced===false?' · ⚠ live prices unavailable, last equity used':'')+'.';try{renderSocial()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='insights')renderV70()}catch(e){}try{renderCopyOptions()}catch(e){}try{renderCopyProfiles()}catch(e){}try{syncCopySettings(false)}catch(e){}
   el.innerHTML=rows.length
    ?rows.map((row,i)=>{const st=row.stats||{};return `<li><label><input type="checkbox" class="stratcmp" value="${esc(row.username)}"> <span class="lbrank">#${i+1}</span> <b>@${esc(row.username)}</b></label> <span class="lbpnl" style="color:${row.pnlPct>=0?'#a7f36b':'#ff8995'}">${row.pnlPct>=0?'+':''}${Number(row.pnlPct).toFixed(2)}%</span><small> · ${st.closedTrades??0} closed · win ${st.winRate===null||st.winRate===undefined?'—':Number(st.winRate).toFixed(0)+'%'} · PF ${st.profitFactor===null||st.profitFactor===undefined?'—':Number(st.profitFactor).toFixed(2)} · DD ${Number(st.maxDrawdownPct||0).toFixed(1)}% · expectancy ${st.expectancy===null||st.expectancy===undefined?'—':fmt(st.expectancy)} · risk ${esc(row.riskRating||'Low')} · SL ${row.robot?.stopLoss??'—'}% TP ${row.robot?.takeProfit??'—'}% · paper only</small></li>`}).join('')
    :'<li class="muted">No opted-in traders yet. Enable leaderboard in your profile to be first.</li>';
@@ -1207,40 +2013,44 @@ async function loadLeaderboard(){
 $('refreshLeaderboard').onclick=loadLeaderboard;
 // Theme toggle (persisted)
 function applyTheme(theme){
+ try{const tb=$('themeToggle');if(tb){tb.setAttribute('aria-pressed',String(theme==='light'));tb.setAttribute('aria-label',theme==='light'?'Switch to dark theme':'Switch to light theme')}}catch(e){}
  document.documentElement.dataset.theme=theme;
  localStorage.setItem('quant_theme',theme);
  $('themeToggle').textContent=theme==='light'?'☀️':theme==='custom'?'🎨':'🌙';
  if(theme==='custom'){try{applyCustomTheme(JSON.parse(localStorage.getItem('quant_custom_theme')||'null'))}catch(e){}}
  else{for(const v of ['--bg','--bg-2','--accent','--accent-2','--surface-solid','--text','--radius'])document.documentElement.style.removeProperty(v)}
 }
-$('themeToggle').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+$('themeToggle').onclick=()=>{applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');queueSettingsSync126()};
 applyTheme(['light','custom'].includes(localStorage.getItem('quant_theme'))?localStorage.getItem('quant_theme'):'dark');
 // Language toggle EN/FR/ES/DE (persisted, LTR only)
 const I18N={
- en:{refresh:'Refresh',menuDashboard:'▦ Dashboard',menuMarket:'◈ Market',menuPaper:'⇄ Paper Trading',menuStats:'▤ P/L Statistics',menuBacktest:'↺ Backtesting',menuAlerts:'🔔 Price Alerts',menuLeaderboard:'🏆 Leaderboard',menuProfile:'⚙ Profile / Settings',heroTitle:'Market intelligence terminal',emailLogin:'Email login',sendCode:'Send code',verifyLogin:'Verify & login',logout:'Logout',myDashboard:'My dashboard',saveInfo:'Save personal info',leaderboardOptIn:'Show me on the public leaderboard (username + P/L % only)',signalEngine:'AI signal engine',paperTrading:'Paper trading',buy:'Simulate BUY',sell:'Simulate SELL',marketWatch:'Market watch',backtestTitle:'Backtesting',backtestSub:'Run the robot strategy on 500 historical candles with your current robot settings. Does not touch your live paper portfolio.',coin:'Coin',timeframe:'Timeframe',runBacktest:'▶ Run backtest (500 candles)',btTrades:'TRADES',btClosed:'closed trades',btWinRate:'WIN RATE',btPnl:'P/L',btVs:'vs $10,000 start',btFinal:'FINAL VALUE',btMark:'marked to last candle',btEmpty:'No backtest run yet.',alertsTitle:'Price alerts',alertsSub:'Get a browser + email alert when a coin crosses your price. Checked on every refresh. One-time alerts, saved to your account.',condition:'Condition',targetPrice:'Target price (USD)',addAlert:'🔔 Add alert',alertsEmpty:'No price alerts yet.',leaderboardTitle:'Leaderboard',leaderboardSub:'Top 20 paper traders by P/L %. Opt-in only — username + P/L % shown, never email. Enable it in your profile.',leaderboardEmpty:'Loading leaderboard…',menuAi:'🧠 AI Analysis',menuNews:'📰 Crypto News',menuCopy:'👥 Copy Trading',installApp:'📲 Install app',aiTitle:'🧠 AI market analysis',aiSub:'Multi-indicator score for the selected coin: RSI, EMA trend, MACD, volume, volatility, momentum.',aiDisclaimer:'Experimental indicator score, not a prediction and not financial advice. Paper mode only.',fgTitle:'😱 Fear & Greed index',fgSub:'Crypto market sentiment (alternative.me), updated hourly.',newsTitle:'📰 Crypto news',newsSub:'Latest headlines via Cointelegraph / CoinDesk RSS, cached 15 minutes.',copyTitle:'👥 Copy trading',copySub:'Follow a top leaderboard trader: your robot mirrors their public robot settings. Paper money only.',copyTrader:'Trader to copy',copyEnable:'Enable copy trading (auto-sync their robot settings)',copyApply:'Copy settings & start robot',copyStop:'Stop copying',menuJournal:'📓 Trading Journal',menuRisk:'🛡 Risk Manager',menuMtf:'🧭 Multi-Timeframe',menuAlloc:'🥧 Allocation',soundAlerts:'🔊 Sound alerts (robot trades + price alerts)',journalTitle:'📓 Trading journal',journalSub:'Add a note and tags to every paper trade. Saved to your account. Export everything as CSV.',exportCsv:'⬇ Export trades CSV',riskTitle:'🛡 Risk manager',riskSub:'Position-size calculator plus a max-daily-loss guard that auto-stops the robot. Paper money only.',riskPct:'Risk per trade (% of account)',riskStop:'Stop distance (%)',riskEntry:'Entry price (USD)',riskMaxLoss:'Max daily loss (USD)',riskGuard:'Auto-stop robot at max daily loss',riskUse:'Use size as robot amount',riskSave:'Save risk settings',mtfTitle:'🧭 Multi-timeframe consensus',mtfSub:'Signal for the selected coin on 15m / 1h / 4h / 1d, weighted into one score (higher timeframe = more weight).',allocTitle:'🥧 Portfolio allocation',allocSub:'Cash versus each coin at live prices, with per-coin realized + open P/L.',menuLive:'⚡ Live Data',liveTradesTitle:'⚡ Live trade feed',liveTradesSub:'Real-time aggregated trades for the selected coin (Binance aggTrade stream).',orderBookTitle:'📖 Order book',orderBookSub:'Live depth for the selected coin — top 10 bids / asks (Binance depth stream).',menuCmc:'🌐 CoinMarketCap',cmcTitle:'🌐 Global market · CoinMarketCap',cmcSub:'BTC dominance, total market cap and total 24h volume via CoinMarketCap (cached 10 minutes). Per-coin rank, market cap, volume and supply are in Market watch below.',cmcBtcDom:'BTC DOMINANCE',cmcEthDom:'ETH DOMINANCE',cmcTotalCap:'TOTAL MARKET CAP',cmcTotalVol:'TOTAL 24H VOLUME',cmcActive:'ACTIVE CRYPTOS',viewDashboard:'Dashboard',viewMarket:'Market Live',viewTrade:'Smart Trade',viewBots:'Bots / Robot',viewPortfolio:'Portfolio',viewJournal:'Journal',viewMarketplace:'Marketplace',viewNews:'News',viewSettings:'Settings',viewHelp:'❓ Help Center',viewIndicators:'📐 Indicators',viewFlow:'🌊 Order Flow',flowTitle:'🌊 Order Flow',flowSub:'Order-flow imbalance, aggressive trade delta and CVD, delta divergence, bid/ask spread history, book-walk slippage estimates and paper execution-quality reporting from live Binance depth and aggTrades. Experimental — paper only, not financial advice.',indicatorsTitle:'📐 Advanced indicators',indicatorsSub:'Ichimoku, VWAP, Supertrend, Parabolic SAR, Stochastic, CCI, Williams %R and OBV from live candles for the selected coin. Experimental — not financial advice, paper only.',helpTitle:'❓ Help Center · FAQ',helpSub:'Answers about paper trading, login, the robot, QEX/NFT simulation, offline mode and accessibility. Virtual money only.',a11yTitle:'♿ Accessibility & performance',a11ySub:'Larger text, reduced motion and high contrast. Heavy views render lazily only when opened.',balance:'Balance',smartTrade:'⇄ Smart Trade',positionsTrades:'Positions & trades',newestFirst:'Newest first · sorted by time',marketSession:'Market session',crypto247:'Crypto trades 24/7',settingsTitle:'⚙ Settings · profile',settingsSub:'Profile picture, username and personal info — saved to your account. Theme and language toggles are in the top bar.',viewEngine:'🤖 AI Engine',engineTitle:'🤖 AI Trading Engine',engineSub:'Scanner, trend, RSI/EMA/MACD confirmation, smart entry and disciplined risk. Demo/paper only — no real trading.',scannerTitle:'🔎 AI Market Scanner',scannerSub:'All 8 coins ranked by AI score. Click a coin to chart it. Confidence is an indicator score, not a profit guarantee.',smartEntryTitle:'🎯 Smart Entry',engineSettingsTitle:'⚙ Engine discipline',leverage:'Leverage (manual, paper)',cooldown:'Cooldown (minutes, 15–30)',sizingMode:'Position sizing',dca:'DCA (add to position)',confidence:'AI Confidence',trend:'Trend',journalAnalysisTitle:'📊 Journal analysis',journalAnalysisSub:'Expectancy, average win/loss and best/worst coin from your closed paper trades.',viewLab:'🧪 Lab',viewAssistant:'💬 AI Chat',viewBuilder:'🧩 Strategy Builder',viewDerivatives:'🚀 Bots & Derivatives',viewEarn:'🌱 Earn & Compete',earnTitle:'🌱 Earn & Compete · staking, lending, tournaments, API',rebalanceTitle:'⚖️ Portfolio rebalancing',nftMarketTitle:'🛒 NFT marketplace · QEX (simulated)',gridTitle:'▦ Grid trading bot',gridSub:'Paper grid: buys on dips through levels, sells one level up. Separate virtual budget.',dcaTitle:'🪙 DCA bot',dcaSub:'Separate paper DCA bot: scheduled buys plus dip booster. Runs while terminal is open.',arbTitle:'⚖️ Arbitrage scanner — correlated pairs',arbSub:'Pairs that move together (corr ≥ 0.70) with stretched ratio (|z| ≥ 2). Paper ideas only.',optionsTitle:'🎯 Options simulator',optionsSub:'Black–Scholes simulated call/put premiums, delta, expiry. Paper only.',futuresTitle:'📐 Futures simulator + funding',futuresSub:'Simulated long/short, margin, leverage, liquidation, 8h funding. Paper only.',taxTitle:'🧾 Tax report export',taxSub:'FIFO capital gains from paper spot trades, CSV export. Not tax advice.',viewSocial:'👥 Social + Badges',chatTitle:'💬 AI chat assistant',chatSub:'Ask about the market, your portfolio or the robot — answers use live terminal data. Rule-based, not financial advice.',builderTitle:'🧩 Strategy builder',builderSub:'Visual blocks: IF conditions (all must match) THEN action. Save and test on 500 candles. Paper only.',badgesTitle:'🏅 Achievements & badges',badgesSub:'Earned from your real paper activity.',socialTitle:'👥 Social feed',socialSub:'Posts generated from real paper statistics. Follow traders to pin them first.',multiTitle:'👛 Multi-account paper portfolios',multiSub:'Separate paper accounts, each $10,000 virtual. Switching saves current first.',viewQex:'🪙 QEX Points',viewRoadmap:'🗺 Roadmap',labTitle:'🧪 Lab · AI ensemble + optimizer',labSub:'Indicator voting with weights learned from backtest history, strategy grid-search, heatmaps, correlation and whale alerts. Paper only.',qexTitle:'🪙 QEX — paper points',qexSub:'Earn QEX points from paper trading and journaling. Spend them on simulated NFT mints in the Marketplace.',roadmapTitle:'🗺 Roadmap',roadmapSub:'From the V26 starter terminal to the current V114 audit build — and what comes next.',viewInsights:'🧭 Advisor+',advisorTitle:'🧭 AI portfolio advisor',advisorSub:'Rule-based review of your paper allocation, concentration, drawdown and trade history. Educational only — not financial advice.',sentimentTitle:'🗞 News sentiment',sentimentSub:'Lexicon sentiment scored from the latest crypto headlines already loaded in News. A rough mood gauge, not a signal.',onchainTitle:'⛓ On-chain metrics (simulated)',onchainSub:'Simulated from live candle volume for the selected coin — NOT real blockchain data.',competitionTitle:'🏅 Trading competition · live standings',competitionSub:'Weekly paper competition ranked against opted-in leaderboard traders by P/L %. Top 3 claim QEX paper points.',installTitle:'📲 Mobile app install guide + shortcuts',installSub:'Install QUANT EXTREME AI as a PWA on your home screen, and jump between views with keyboard shortcuts.',themeTitle:'🎨 Theme editor',themeSub:'Dark, light or your own custom colours and corner radius. Saved to your account and this device.',viewPro:'🧰 Pro Tools',advOrderTitle:'🧾 Advanced orders (paper)',advOrderSub:'Limit, stop-limit, OCO and iceberg paper orders, checked on every price refresh.',marginTitle:'📊 Margin trading simulator (separate)',marginSub:'Own $10,000 virtual margin account, isolated/cross, ×1–×10, hourly interest, liquidation capped at margin.',predictionTitle:'🔮 Prediction market (QEX paper)',predictionSub:'YES/NO shares with QEX paper points; winning shares pay 1 QEX at resolution. Simulated only.',launchpadTitle:'🚀 Launchpad (simulated token sales)',launchpadSub:'Fictional token sales in QEX paper points with cliff + linear vesting. No real tokens or value.',referralTitle:'🎁 Referral system (simulated)',referralSub:'Share your code; a friend claims 100 QEX paper welcome bonus. No cash or real commissions.',securityTitle:'🛡 Security center',securitySub:'Sessions, checklist score and 2FA guide. Never share an OTP code with anyone.',viewDerivs:'📈 Derivatives Data',viewReports:'🧾 Reports & Goals',copyProfilesTitle:'👤 Copy trader profiles',copyProfilesSub:'Detailed profiles of opted-in leaderboard traders: real paper stats from closed trades only, public robot settings and risk rating. No fabricated performance, no email shown.',snapshotTitle:'📸 Portfolio snapshot share image',snapshotSub:'A 1200×630 share card drawn on canvas from your live paper portfolio. Download as PNG or share it. Paper money only — the card says so.',perfTitle:'📅 Daily / weekly performance reports',perfSub:'Realized paper P/L bucketed by day or by week (Monday start, UTC) from your closed trades, with win rate and volume. Export as CSV.',goalTitle:'🎯 Savings goal tracker',goalSub:'Track paper savings goals: target, saved so far, monthly saving and deadline. Progress, required monthly amount and projected finish — saved to your account.',compoundTitle:'📈 Compound interest calculator',compoundSub:'Hypothetical growth with monthly contributions. A calculator, not a promise — markets do not pay fixed interest.',roadmapSub2:'',forecastTitle:'🔮 AI price forecast bands',forecastSub:'Statistical bands from recent candle drift + volatility (log-normal). A range of plausible paths — NOT a prediction, not financial advice.',volTitle:'🌡 Volatility index',volSub:'Realized volatility per coin from live candles, scaled 0–100. Real candle math; the index scale is ours.',liqTitle:'🧲 Liquidation heatmap (simulated)',liqSub:'Simulated liquidation clusters above/below price — NOT real exchange data. For learning how liquidation magnets work.',fundingTitle:'💸 Funding rate tracker (simulated)',fundingSub:'Simulated 8h funding rates for all 8 coins — NOT real exchange funding. Positive = longs pay shorts in this simulation.',oiTitle:'📊 Open interest (simulated)',oiSub:'Simulated open interest and long/short ratio — NOT real exchange data.',whaleWalletTitle:'🐋 Whale wallet tracker (simulated)',whaleWalletSub:'Fictional whale wallets generated deterministically — NOT real wallets or on-chain data. Star wallets to watch them (saved to your account).',viewAcademy:'🎓 Academy & Tools',academyTitle:'🎓 Learning academy',academySub:'Short lessons with a quiz each. Finish a lesson for +10 QEX and answer its quiz correctly for +20 QEX paper points — once per lesson. Educational only, not financial advice.',glossaryTitle:'📖 Trading glossary',glossarySub:'Plain-English definitions of the terms used across this terminal. Search by word.',scenarioTitle:'🎬 Market simulator · scenario replay',scenarioSub:'Replay a synthetic crash, bull run, sideways range or volatile chop. A simple trend-following paper strategy is compared with buy-and-hold. Synthetic data — not real history, not a prediction.',riskSuiteTitle:'🧮 Risk calculator suite',riskSuiteSub:'Position size from risk %, units, risk/reward, Kelly fraction, expectancy per trade and an approximate liquidation price. Calculators only — paper mode, not financial advice.',fxTitle:'💱 Currency converter',fxSub:'Indicative offline rates for planning only — not live FX, not for real transactions. Crypto rows use live terminal prices when available.',clocksTitle:'🌍 World clocks · market sessions',clocksSub:'Local times for the main trading cities and which traditional market sessions are open now (approximate UTC hours; crypto itself trades 24/7).',viewWorkspace:'⌘ Workspace',paletteTitle:'⌘ Command palette',paletteSub:'Press Ctrl+K (or Cmd+K) anywhere to jump to any view, chart any coin, or run an action. Arrow keys + Enter work too. Recent commands come first.',notifTitle:'🔔 Notifications center',notifSub:'Price alerts, robot activity and system messages in one place, newest first. Saved to your account — the bell in the top bar shows unread count.',watchTitle:'⭐ Custom watchlists',watchSub:'Build your own coin lists (up to 10). Star coins into the active list; the screener can filter to it. Saved to your account.',screenerTitle:'🔎 Coin screener',screenerSub:'Filter the 8 coins by 24h change, RSI and signal, or only your active watchlist. Paper research only — not financial advice.',calendarTitle:'📅 Market calendar (simulated)',calendarSub:'Practice events only — fictional CPI / FOMC / unlock / expiry markers to rehearse planning around volatility. NOT real event dates; check official calendars for real ones.',importExportTitle:'💾 Portfolio import / export (JSON)',importExportSub:'Back up your whole paper portfolio as JSON, or restore it on another device. Paper data only — the file contains no passwords or API keys. Import replaces current paper balances and settings.',viewCharts:'📊 Charts Pro',viewPatterns:'🔷 Patterns',patternTitle:'🔷 AI pattern recognition',patternSub:'Head & shoulders, double top/bottom and triangles from swing points on the selected coin, with neckline, measured target and confidence. Heuristic detection — patterns fail often, paper only.',srTitle:'🧱 Support / resistance (auto)',srSub:'Clustered swing highs/lows ranked by touches and recency. Nearest support below and resistance above the live price.',fibTitle:'🌀 Fibonacci retracement + extensions',fibSub:'Auto swing high/low from loaded candles (or force direction). Retracement and extension levels with distance from price.',elliottTitle:'🌊 Elliott wave counter (simulated)',elliottSub:'Heuristic wave labelling of recent swings — simulated interpretation, not a forecast. Invalidation level shown.',harmonicTitle:'🦋 Harmonic patterns (XABCD)',harmonicSub:'Gartley / Bat / Butterfly / Crab ratio matching on the last five swings, with potential reversal zone (PRZ).',candleScanTitle:'🕯 Candlestick pattern scanner',candleScanSub:'All 8 coins scanned for doji, hammer, engulfing, stars, soldiers/crows and more on recent candles.',viewQuant:'🧠 Quant ML',quantTitle:'🧠 Quant ML lab',quantSub:'Neural-net training, genetic strategy evolution, Monte Carlo paths, walk-forward validation, regime switching and Kelly sizing on the selected coin. Research simulation — overfitting is the default failure mode, paper only.',nnTitle:'🕸 Neural net simulator · training',nnSub:'Small MLP trained in your browser on indicator features, chronological 80/20 split. Test accuracy vs the majority baseline is the honest score.',gaTitle:'🧬 Genetic algorithm · strategy evolution',gaSub:'Evolves RSI/EMA/stop-loss/take-profit/max-hold genes by tournament selection, crossover and mutation. In-sample fitness — validate out-of-sample below.',mcTitle:'🎲 Monte Carlo simulation',mcSub:'Thousands of geometric-Brownian paths from the selected coin drift and volatility: percentile outcomes, profit probability and drawdown distribution.',wfTitle:'🚶 Walk-forward optimization',wfSub:'Optimize on the past, trade the next unseen segment, roll forward. The out-of-sample result is the only number that matters.',regimeTitle:'🔀 Regime switching model (HMM)',regimeSub:'Two-state Gaussian hidden Markov model — bull/calm vs bear/volatile — fitted by EM on log returns, with transition probabilities.',kellyTitle:'⚖️ Kelly portfolio optimization',kellySub:'Kelly fraction from your closed paper trades, plus diagonal Kelly weights across the 8 coins capped at 40% each. Fractional Kelly by default.',viewDefi:'🌐 DeFi Sim',viewCoach:'🧠 AI Coach',coachTitle:'🧠 AI trading coach · daily review',coachSub:'A rule-based daily review of your own paper trades, habits, journal, attribution and BTC benchmark. Process coaching — not financial advice, paper only.',habitTitle:'✅ Habit tracker',habitSub:'Daily process habits with streaks. Tick them honestly — the coach grade uses them. Saved to your account.',journalInsightsTitle:'💡 Journal AI insights',journalInsightsSub:'What your notes and tags say: best/worst setups, noted vs unnoted performance, emotion flags.',attributionTitle:'🧩 Performance attribution',attributionSub:'Where realized paper P/L actually came from: by coin, by source (robot/manual) and by hour (UTC).',benchmarkTitle:'🏁 Benchmark vs BTC buy & hold',benchmarkSub:'Are you beating simply holding BTC with the same paper money? Alpha, drawdown and an indexed chart.',exportAllTitle:'⬇ Export all data',exportAllSub:'Download everything paper: portfolio, trades, journal, robot, QEX, NFTs, habits and coach reviews — JSON or CSV. No passwords, OTP codes or API keys are ever included.',defiTitle:'🌐 DeFi dashboard (simulated)',defiSub:'Simulated TVL, pools and farms with paper balances per chain. NOT real DeFi — no protocol, no real funds, APR is invented for learning.',walletSimTitle:'👛 Wallet connect (simulation)',walletSimSub:'Fake connect only: generates a simulated address in your browser. Never enter a seed phrase or private key anywhere — this app never asks for one and cannot touch a real wallet.',bridgeTitle:'🌉 Bridge simulator',bridgeSub:'Move simulated tokens between simulated chains with bridge fee, gas estimate and ETA. Nothing leaves this app.',dexTitle:'🔁 DEX swap simulator (AMM)',dexSub:'Constant-product automated market maker: fee, price impact and minimum received after slippage, settled in simulated wallet balances.',sniperTitle:'🎯 NFT rarity sniper',sniperSub:'Scans simulated Robot Mechanic listings for rarity, power and discount versus fair QEX value. Buying spends QEX paper points only — no blockchain, no real NFT.',gasTitle:'⛽ Gas tracker (simulated)',gasSub:'Simulated gas by chain from a time-based model — NOT live network data. Use it to learn slow / standard / fast and swap-cost maths.',multiChartTitle:'▦ Multi-chart grid · 4 charts',multiChartSub:'Four live candle charts side by side from the same Binance feed and timeframe. Pick any coin per cell; click a chart to make it the selected coin everywhere. Saved to your account. Paper only.',depthChartTitle:'📉 Depth chart · cumulative order book',depthChartSub:'Cumulative bid/ask depth for the selected coin from the live Binance depth stream, with spread, book imbalance and the biggest bid/ask walls. Real public book data; paper decisions only.',tapeTitle:'⚡ Tape reading · trade speed',tapeSub:'How fast the tape is printing for the selected coin: trades per minute, buy/sell pressure, VWAP and the largest print in the window, from the live aggTrade stream.',footprintTitle:'👣 Footprint candles (simulated)',footprintSub:'Bid × ask volume per price row inside each candle, with delta and point of control. SIMULATED split of real candle volume — Binance public candles carry no per-price tick data, so this is a learning model, not real order flow.',volProfileTitle:'📊 Volume profile · POC + value area',volProfileSub:'Where volume actually traded across the loaded candles: point of control (POC), value area high/low and high/low volume nodes. Real candle volume distributed over each candle range.',mktProfileTitle:'🧱 Market profile · TPO',mktProfileSub:'Time-price opportunities: how many candles traded at each price row. POC, value area, initial balance, single prints and profile shape from the loaded candles.',viewStructure:'🏗 Market Structure',structureTitle:'🏗 Market Structure · SMC / Wyckoff / Auction',structureSub:'Smart Money Concepts (order blocks, fair value gaps, liquidity pools, premium/discount), Wyckoff phases, auction market theory, a statistical-arbitrage pairs simulator, and mean-reversion + breakout scanners — from live candles, paper only.',viewOptions:'🧮 Options Greeks',viewPortfolioRisk:'📉 Portfolio Risk',viewBacktestLab:'🧪 Backtest Lab',viewMacro:'🌍 Macro & News',macro88Title:'🌍 Macro & News desk',macro88Sub:'AI news summarizer over loaded headlines plus simulated earnings, macro, central-bank, inflation and yield-curve dashboards — paper only, simulated data is fictional.',viewSocialBuzz:'📱 Social Buzz',buzz89Title:'📱 Social Buzz desk (simulated)',buzz89Sub:'Simulated social sentiment, fictional influencer tracker, meme-coin scanner, airdrop tracker, presale scanner and an educational rug-pull detector — paper only, every handle, token and project here is fictional.',viewWealth:'🏦 Wealth Planner',wealth90Title:'🏦 Wealth planner (simulated)',wealth90Sub:'AI auto-rebalancer, tax-loss harvesting simulator, dividend tracker, bond ladder, real-estate simulator and retirement planner — paper only, every holding and return is simulated, not financial advice.',viewGameCenter:'🎮 Game Center',game91Title:'🎮 Game Center (paper fun)',game91Sub:'Trading game, prediction battle vs a simulated AI, daily challenges, a free daily QEX spin wheel, a treasure hunt and monthly leaderboard seasons — paper only, chips and QEX have no monetary value.',viewNftLab:'🖼 NFT Lab',viewAutomation:'🎙 Automation',automationTitle:'🎙 Automation Center',automationSub:'Voice assistant, daily AI report, smart multi-condition alerts, IF-this-THEN-that rules, webhook simulator and Telegram bot simulator. Paper only — webhooks and Telegram are simulated, nothing is sent anywhere.',voice93Title:'🎙 Voice assistant',voice93Sub:'Talk to QUANT with browser speech recognition and hear answers spoken back. The mic only runs when you tap Talk; no audio is stored here.',report93Title:'📰 Daily AI report generator',report93Sub:'A rule-based morning brief from live prices, signals, your paper portfolio and headlines. Not financial advice.',smartAlerts93Title:'🔔 Smart alerts builder',smartAlerts93Sub:'Multi-condition alerts (AND/OR) with voice, simulated Telegram or simulated webhook delivery, cooldown and once/repeat.',rules93Title:'⚙️ Automation rules — IF this THEN that',rules93Sub:'Triggers and capped paper actions with cooldown and max runs per day. Paper buy/sell max $1,000, login required, blocked by emergency stop.',webhook93Title:'🪝 Webhook simulator',webhook93Sub:'Design payloads and simulate delivery — no network request is ever made from this page.',telegram93Title:'✈️ Telegram bot simulator',telegram93Sub:'Chat with a simulated QUANT bot. No real bot, no token, nothing leaves this page.',nft92Title:'🖼 NFT Lab (simulated)',nft92Sub:'AI robot avatar generator, NFT fusion, NFT staking for QEX paper points, simulated collection floor, trait rarity explorer and mint calendar — paper only, nothing is on a blockchain and QEX/NFTs have no monetary value.',lab87Title:'🧪 Backtest Lab · walk-forward + overfitting',lab87Sub:'Walk-forward visual, strategy comparison matrix, parameter heatmap, overfitting detector, trade clustering and seasonality from loaded candles — paper only.',risk86Title:'📉 Portfolio Risk · VaR / CVaR / Frontier',risk86Sub:'Historical + parametric Value-at-Risk, expected shortfall, stress scenarios, factor analysis, efficient frontier, Black–Litterman and risk parity from live candles — paper only.',optionsTitle:'🧮 Options Greeks · Smile · IV · Strategies',optionsSub:'Black–Scholes Greeks dashboard, simulated volatility smile, implied-volatility calculator, straddle/strangle and iron-condor payoff simulators, and a delta-hedging simulator — paper only, no real options.',viewGlobal:'🌍 Global Settings',viewChangelog:'🗞 Changelog',viewCopilot:'✨ Copilot',viewStudio:'📺 Studio',viewTrust:'🛡 Trust & Status',viewLaunch:'🚀 Launch Kit',viewFinale:'🎉 V100 Finale',viewResearch:'🔬 Research Lab',viewVerified:'🔏 Verified Record',viewPolish:'✨ Product Polish',viewSimLab:'🧫 Simulation Lab',viewSignalMarket:'📡 Signal Market',viewMetaverse:'🌌 Metaverse',viewHedgeFund:'💼 Hedge Fund',viewExchange:'🏦 Exchange',viewBlockchain:'⛓ Blockchain',viewAgents:'🐝 AI Agents',viewQuantum:'⚛ Quantum Lab',globalTitle:'🌍 Global settings · language / currency / time',globalSub:'Interface in English, French, Spanish or German, display currency USD/EUR/MAD, timezone, data refresh and simulated cloud backup. Accounting stays in virtual USD — paper only.'},
- fr:{refresh:'Actualiser',viewDashboard:'Tableau de bord',viewMarket:'Marché en direct',viewTrade:'Trading intelligent',viewBots:'Robots',viewEngine:'🤖 Moteur IA',viewLab:'🧪 Labo',viewAssistant:'💬 Chat IA',viewBuilder:'🧩 Créateur de stratégies',viewDerivatives:'🚀 Robots et dérivés',viewEarn:'🌱 Gagner et concourir',viewSocial:'👥 Social + badges',viewQex:'🪙 Points QEX',viewRoadmap:'🗺 Feuille de route',viewPortfolio:'Portefeuille',viewJournal:'Journal',viewMarketplace:'Marché',viewInsights:'🧭 Conseiller+',viewPro:'🧰 Outils Pro',viewDerivs:'📈 Données dérivés',viewReports:'🧾 Rapports et objectifs',viewAcademy:'🎓 Académie et outils',viewWorkspace:'⌘ Espace de travail',viewCharts:'📊 Graphiques Pro',viewIndicators:'📐 Indicateurs',viewFlow:'🌊 Flux d’ordres',viewStructure:'🏗 Structure du marché',viewOptions:'🧮 Greeks options',viewPortfolioRisk:'📉 Risque du portefeuille',viewBacktestLab:'🧪 Labo backtest',viewMacro:'🌍 Macro et actualités',viewSocialBuzz:'📱 Buzz social',viewWealth:'🏦 Planificateur patrimoine',viewGameCenter:'🎮 Centre de jeux',viewNftLab:'🖼 Labo NFT',viewAutomation:'🎙 Automatisation',viewPatterns:'🔷 Figures',viewQuant:'🧠 Quant ML',viewDefi:'🌐 DeFi Sim',viewCoach:'🧠 Coach IA',viewNews:'Actualités',viewHelp:'❓ Centre d’aide',viewGlobal:'🌍 Paramètres mondiaux',viewChangelog:'🗞 Journal des modifications',viewCopilot:'✨ Copilote',viewSettings:'Paramètres',heroTitle:'Terminal d’intelligence de marché',balance:'Solde',installApp:'📲 Installer l’app',globalTitle:'🌍 Paramètres mondiaux · langue / devise / heure',globalSub:'Interface en anglais, arabe, français, espagnol ou allemand, devise d’affichage USD/EUR/MAD, fuseau horaire, actualisation des données et sauvegarde cloud simulée. La comptabilité reste en USD virtuel — papier uniquement.'},
- es:{refresh:'Actualizar',viewDashboard:'Panel',viewMarket:'Mercado en vivo',viewTrade:'Trading inteligente',viewBots:'Robots',viewEngine:'🤖 Motor IA',viewLab:'🧪 Laboratorio',viewAssistant:'💬 Chat IA',viewBuilder:'🧩 Creador de estrategias',viewDerivatives:'🚀 Bots y derivados',viewEarn:'🌱 Ganar y competir',viewSocial:'👥 Social + insignias',viewQex:'🪙 Puntos QEX',viewRoadmap:'🗺 Hoja de ruta',viewPortfolio:'Cartera',viewJournal:'Diario',viewMarketplace:'Mercado',viewInsights:'🧭 Asesor+',viewPro:'🧰 Herramientas Pro',viewDerivs:'📈 Datos de derivados',viewReports:'🧾 Informes y metas',viewAcademy:'🎓 Academia y herramientas',viewWorkspace:'⌘ Espacio de trabajo',viewCharts:'📊 Gráficos Pro',viewIndicators:'📐 Indicadores',viewFlow:'🌊 Flujo de órdenes',viewStructure:'🏗 Estructura del mercado',viewOptions:'🧮 Griegas de opciones',viewPortfolioRisk:'📉 Riesgo de cartera',viewBacktestLab:'🧪 Laboratorio backtest',viewMacro:'🌍 Macro y noticias',viewSocialBuzz:'📱 Buzz social',viewWealth:'🏦 Planificador patrimonial',viewGameCenter:'🎮 Centro de juegos',viewNftLab:'🖼 Laboratorio NFT',viewAutomation:'🎙 Automatización',viewPatterns:'🔷 Patrones',viewQuant:'🧠 Quant ML',viewDefi:'🌐 DeFi Sim',viewCoach:'🧠 Coach IA',viewNews:'Noticias',viewHelp:'❓ Centro de ayuda',viewGlobal:'🌍 Ajustes globales',viewChangelog:'🗞 Registro de cambios',viewCopilot:'✨ Copiloto',viewSettings:'Ajustes',heroTitle:'Terminal de inteligencia de mercado',balance:'Saldo',installApp:'📲 Instalar app',globalTitle:'🌍 Ajustes globales · idioma / moneda / hora',globalSub:'Interfaz en inglés, árabe, francés, español o alemán, moneda de visualización USD/EUR/MAD, zona horaria, actualización de datos y copia en la nube simulada. La contabilidad sigue en USD virtual — solo papel.'},
- de:{refresh:'Aktualisieren',viewDashboard:'Dashboard',viewMarket:'Live-Markt',viewTrade:'Smart Trading',viewBots:'Robots',viewEngine:'🤖 KI-Engine',viewLab:'🧪 Labor',viewAssistant:'💬 KI-Chat',viewBuilder:'🧩 Strategie-Builder',viewDerivatives:'🚀 Bots & Derivate',viewEarn:'🌱 Verdienen & Wettbewerbe',viewSocial:'👥 Social + Abzeichen',viewQex:'🪙 QEX-Punkte',viewRoadmap:'🗺 Roadmap',viewPortfolio:'Portfolio',viewJournal:'Journal',viewMarketplace:'Marktplatz',viewInsights:'🧭 Berater+',viewPro:'🧰 Pro-Tools',viewDerivs:'📈 Derivate-Daten',viewReports:'🧾 Berichte & Ziele',viewAcademy:'🎓 Akademie & Tools',viewWorkspace:'⌘ Arbeitsbereich',viewCharts:'📊 Charts Pro',viewIndicators:'📐 Indikatoren',viewFlow:'🌊 Orderflow',viewStructure:'🏗 Marktstruktur',viewOptions:'🧮 Options-Griechen',viewPortfolioRisk:'📉 Portfolio-Risiko',viewBacktestLab:'🧪 Backtest-Labor',viewMacro:'🌍 Makro & News',viewSocialBuzz:'📱 Social Buzz',viewWealth:'🏦 Vermögensplaner',viewGameCenter:'🎮 Spielezentrum',viewNftLab:'🖼 NFT-Labor',viewAutomation:'🎙 Automatisierung',viewPatterns:'🔷 Muster',viewQuant:'🧠 Quant ML',viewDefi:'🌐 DeFi Sim',viewCoach:'🧠 KI-Coach',viewNews:'News',viewHelp:'❓ Hilfezentrum',viewGlobal:'🌍 Globale Einstellungen',viewChangelog:'🗞 Änderungsprotokoll',viewCopilot:'✨ Copilot',viewSettings:'Einstellungen',heroTitle:'Marktintelligenz-Terminal',balance:'Kontostand',installApp:'📲 App installieren',globalTitle:'🌍 Globale Einstellungen · Sprache / Währung / Zeit',globalSub:'Oberfläche auf Englisch, Arabisch, Französisch, Spanisch oder Deutsch, Anzeigewährung USD/EUR/MAD, Zeitzone, Datenaktualisierung und simulierte Cloud-Sicherung. Abrechnung bleibt in virtuellem USD — nur Papier.'}
+ en:{refresh:'Refresh',menuDashboard:'▦ Dashboard',menuMarket:'◈ Market',menuPaper:'⇄ Paper Trading',menuStats:'▤ P/L Statistics',menuBacktest:'↺ Backtesting',menuAlerts:'🔔 Price Alerts',menuLeaderboard:'🏆 Leaderboard',menuProfile:'⚙ Profile / Settings',heroTitle:'Market intelligence terminal',emailLogin:'Email login',sendCode:'Send code',verifyLogin:'Verify & login',logout:'Logout',myDashboard:'My dashboard',saveInfo:'Save personal info',leaderboardOptIn:'Show me on the public leaderboard (username + P/L % only)',signalEngine:'AI signal engine',paperTrading:'Paper trading',buy:'Simulate BUY',sell:'Simulate SELL',marketWatch:'Market watch',backtestTitle:'Backtesting',backtestSub:'Run the robot strategy on the server over real historical candles with your current robot settings, fees and slippage. Does not touch your live paper portfolio.',coin:'Coin',timeframe:'Timeframe',runBacktest:'▶ Run server backtest',btTrades:'TRADES',btClosed:'closed trades',btWinRate:'WIN RATE',btPnl:'P/L',btVs:'vs $10,000 start',btFinal:'FINAL VALUE',btMark:'marked to last candle',btEmpty:'No backtest run yet.',alertsTitle:'Price alerts',alertsSub:'Real alerts management: pause, edit, repeat with cooldown, expiry and notes. Checked server-side every 5 minutes — even with the browser closed. Saved to your account.',condition:'Condition',targetPrice:'Target price (USD)',addAlert:'🔔 Add alert',alertsEmpty:'No price alerts yet.',leaderboardTitle:'Leaderboard',leaderboardSub:'Top 20 paper traders by P/L %. Opt-in only — username + P/L % shown, never email. Enable it in your profile.',leaderboardEmpty:'Loading leaderboard…',menuAi:'🧠 AI Analysis',menuNews:'📰 Crypto News',menuCopy:'👥 Copy Trading',installApp:'📲 Install app',aiTitle:'🧠 AI market analysis',aiSub:'Multi-indicator score for the selected coin: RSI, EMA trend, MACD, volume, volatility, momentum.',aiDisclaimer:'Experimental indicator score, not a prediction and not financial advice. Paper mode only.',fgTitle:'😱 Fear & Greed index',fgSub:'Crypto market sentiment (alternative.me), updated hourly.',newsTitle:'📰 Crypto news',newsSub:'Latest headlines via Cointelegraph / CoinDesk RSS, cached 15 minutes.',copyTitle:'👥 Copy trading',copySub:'Follow a top leaderboard trader: your robot mirrors their public robot settings. Paper money only.',copyTrader:'Trader to copy',copyEnable:'Enable copy trading (auto-sync their robot settings)',copyApply:'Copy settings & start robot',copyStop:'Stop copying',menuJournal:'📓 Trading Journal',menuRisk:'🛡 Risk Manager',menuMtf:'🧭 Multi-Timeframe',menuAlloc:'🥧 Allocation',soundAlerts:'🔊 Sound alerts (robot trades + price alerts)',journalTitle:'📓 Trading journal',journalSub:'Add a note and tags to every paper trade. Saved to your account. Export everything as CSV.',exportCsv:'⬇ Export trades CSV',riskTitle:'🛡 Risk manager',riskSub:'Position-size calculator plus a max-daily-loss guard that auto-stops the robot. Paper money only.',riskPct:'Risk per trade (% of account)',riskStop:'Stop distance (%)',riskEntry:'Entry price (USD)',riskMaxLoss:'Max daily loss (USD)',riskGuard:'Auto-stop robot at max daily loss',riskUse:'Use size as robot amount',riskSave:'Save risk settings',mtfTitle:'🧭 Multi-timeframe consensus',mtfSub:'Signal for the selected coin on 15m / 1h / 4h / 1d, weighted into one score (higher timeframe = more weight).',allocTitle:'🥧 Portfolio allocation',allocSub:'Cash versus each coin at live prices, with per-coin realized + open P/L.',menuLive:'⚡ Live Data',liveTradesTitle:'⚡ Live trade feed',liveTradesSub:'Real-time aggregated trades for the selected coin (Binance aggTrade stream).',orderBookTitle:'📖 Order book',orderBookSub:'Live depth for the selected coin — top 20 bids / asks with cumulative totals (Binance depth stream).',menuCmc:'🌐 CoinMarketCap',cmcTitle:'🌐 Global market · CoinMarketCap',cmcSub:'BTC dominance, total market cap and total 24h volume via CoinMarketCap (cached 10 minutes). Per-coin rank, market cap, volume and supply are in Market watch below.',cmcBtcDom:'BTC DOMINANCE',cmcEthDom:'ETH DOMINANCE',cmcTotalCap:'TOTAL MARKET CAP',cmcTotalVol:'TOTAL 24H VOLUME',cmcActive:'ACTIVE CRYPTOS',viewDashboard:'Dashboard',viewMarket:'Market Live',viewTrade:'Smart Trade',viewBots:'Bots / Robot',viewPortfolio:'Portfolio',viewJournal:'Journal',viewMarketplace:'Marketplace',viewNews:'News',viewSettings:'Settings',viewHelp:'❓ Help Center',viewIndicators:'📐 Indicators',viewFlow:'🌊 Order Flow',flowTitle:'🌊 Order Flow',flowSub:'Order-flow imbalance, aggressive trade delta and CVD, delta divergence, bid/ask spread history, book-walk slippage estimates and paper execution-quality reporting from live Binance depth and aggTrades. Experimental — paper only, not financial advice.',indicatorsTitle:'📐 Advanced indicators',indicatorsSub:'Ichimoku, VWAP, Supertrend, Parabolic SAR, Stochastic, CCI, Williams %R and OBV from live candles for the selected coin. Experimental — not financial advice, paper only.',helpTitle:'❓ Help Center · FAQ',helpSub:'Answers about paper trading, login, the robot, QEX/NFT simulation, offline mode and accessibility. Virtual money only.',a11yTitle:'♿ Accessibility & performance',a11ySub:'Larger text, reduced motion and high contrast. Heavy views render lazily only when opened.',balance:'Balance',smartTrade:'⇄ Smart Trade',positionsTrades:'Positions & trades',newestFirst:'Newest first · sorted by time',marketSession:'Market session',crypto247:'Crypto trades 24/7',settingsTitle:'⚙ Settings · profile',settingsSub:'Profile picture, username and personal info — saved to your account. Theme and language toggles are in the top bar.',viewEngine:'🤖 AI Engine',engineTitle:'🤖 AI Trading Engine',engineSub:'Scanner, trend, RSI/EMA/MACD confirmation, smart entry and disciplined risk. Demo/paper only — no real trading.',scannerTitle:'🔎 AI Market Scanner',scannerSub:'All 20 coins ranked by AI score. Click a coin to chart it. Confidence is an indicator score, not a profit guarantee.',smartEntryTitle:'🎯 Smart Entry',engineSettingsTitle:'⚙ Engine discipline',leverage:'Leverage (manual, paper)',cooldown:'Cooldown (minutes, 15–30)',sizingMode:'Position sizing',dca:'DCA (add to position)',confidence:'AI Confidence',trend:'Trend',journalAnalysisTitle:'📊 Journal analysis',journalAnalysisSub:'Expectancy, average win/loss and best/worst coin from your closed paper trades.',viewLab:'🧪 Lab',viewAssistant:'💬 AI Chat',viewBuilder:'🧩 Strategy Builder',viewDerivatives:'🚀 Bots & Derivatives',viewEarn:'🌱 Earn & Compete',earnTitle:'🌱 Earn & Compete · staking, lending, tournaments, API',rebalanceTitle:'⚖️ Portfolio rebalancing',nftMarketTitle:'🛒 NFT marketplace · QEX (simulated)',gridTitle:'▦ Grid trading bot',gridSub:'Paper grid: buys on dips through levels, sells one level up. Separate virtual budget.',dcaTitle:'🪙 DCA bot',dcaSub:'Separate paper DCA bot: scheduled buys plus dip booster. Runs while terminal is open.',arbTitle:'⚖️ Arbitrage scanner — correlated pairs',arbSub:'Pairs that move together (corr ≥ 0.70) with stretched ratio (|z| ≥ 2). Paper ideas only.',optionsTitle:'🎯 Options simulator',optionsSub:'Black–Scholes simulated call/put premiums, delta, expiry. Paper only.',futuresTitle:'📐 Futures simulator + funding',futuresSub:'Simulated long/short, margin, leverage, liquidation, 8h funding. Paper only.',taxTitle:'🧾 Tax report export',taxSub:'FIFO capital gains from paper spot trades, CSV export. Not tax advice.',viewSocial:'👥 Social + Badges',chatTitle:'💬 AI chat assistant',chatSub:'Ask about the market, your portfolio or the robot — answers use live terminal data. Rule-based, not financial advice.',builderTitle:'🧩 Strategy builder',builderSub:'Visual blocks: IF conditions (all must match) THEN action. Save and test on 500 candles. Paper only.',badgesTitle:'🏅 Achievements & badges',badgesSub:'Earned from your real paper activity.',socialTitle:'👥 Social feed',socialSub:'Posts generated from real paper statistics. Follow traders to pin them first.',multiTitle:'👛 Multi-account paper portfolios',multiSub:'Separate paper accounts, each $10,000 virtual. Switching saves current first.',viewQex:'🪙 QEX Points',viewRoadmap:'🗺 Roadmap',labTitle:'🧪 Lab · AI ensemble + optimizer',labSub:'Indicator voting with weights learned from backtest history, strategy grid-search, heatmaps, correlation and whale alerts. Paper only.',qexTitle:'🪙 QEX — paper points',qexSub:'Earn QEX points from paper trading and journaling. Spend them on simulated NFT mints in the Marketplace.',roadmapTitle:'🗺 Roadmap',roadmapSub:'From the V26 starter terminal to the current V126 settings-sync build — and what comes next.',viewInsights:'🧭 Advisor+',advisorTitle:'🧭 AI portfolio advisor',advisorSub:'Rule-based review of your paper allocation, concentration, drawdown and trade history. Educational only — not financial advice.',sentimentTitle:'🗞 News sentiment',sentimentSub:'Lexicon sentiment scored from the latest crypto headlines already loaded in News. A rough mood gauge, not a signal.',onchainTitle:'⛓ On-chain metrics (simulated)',onchainSub:'Simulated from live candle volume for the selected coin — NOT real blockchain data.',competitionTitle:'🏅 Trading competition · live standings',competitionSub:'Weekly paper competition ranked against opted-in leaderboard traders by P/L %. Top 3 claim QEX paper points.',installTitle:'📲 Mobile app install guide + shortcuts',installSub:'Install QUANT EXTREME AI as a PWA on your home screen, and jump between views with keyboard shortcuts.',themeTitle:'🎨 Theme editor',themeSub:'Dark, light or your own custom colours and corner radius. Saved to your account and this device.',viewPro:'🧰 Pro Tools',advOrderTitle:'🧾 Advanced orders (paper)',advOrderSub:'Limit, stop-limit, OCO and iceberg paper orders, checked on every price refresh.',marginTitle:'📊 Margin trading simulator (separate)',marginSub:'Own $10,000 virtual margin account, isolated/cross, ×1–×10, hourly interest, liquidation capped at margin.',predictionTitle:'🔮 Prediction market (QEX paper)',predictionSub:'YES/NO shares with QEX paper points; winning shares pay 1 QEX at resolution. Simulated only.',launchpadTitle:'🚀 Launchpad (simulated token sales)',launchpadSub:'Fictional token sales in QEX paper points with cliff + linear vesting. No real tokens or value.',referralTitle:'🎁 Referral system (simulated)',referralSub:'Share your code; a friend claims 100 QEX paper welcome bonus. No cash or real commissions.',securityTitle:'🛡 Security center',securitySub:'Sessions, checklist score and 2FA guide. Never share an OTP code with anyone.',viewDerivs:'📈 Derivatives Data',viewReports:'🧾 Reports & Goals',copyProfilesTitle:'👤 Copy trader profiles',copyProfilesSub:'Detailed profiles of opted-in leaderboard traders: real paper stats from closed trades only, public robot settings and risk rating. No fabricated performance, no email shown.',snapshotTitle:'📸 Portfolio snapshot share image',snapshotSub:'A 1200×630 share card drawn on canvas from your live paper portfolio. Download as PNG or share it. Paper money only — the card says so.',perfTitle:'📅 Daily / weekly performance reports',perfSub:'Realized paper P/L bucketed by day or by week (Monday start, UTC) from your closed trades, with win rate and volume. Export as CSV.',goalTitle:'🎯 Savings goal tracker',goalSub:'Track paper savings goals: target, saved so far, monthly saving and deadline. Progress, required monthly amount and projected finish — saved to your account.',compoundTitle:'📈 Compound interest calculator',compoundSub:'Hypothetical growth with monthly contributions. A calculator, not a promise — markets do not pay fixed interest.',roadmapSub2:'',forecastTitle:'🔮 AI price forecast bands',forecastSub:'Statistical bands from recent candle drift + volatility (log-normal). A range of plausible paths — NOT a prediction, not financial advice.',volTitle:'🌡 Volatility index',volSub:'Realized volatility per coin from live candles, scaled 0–100. Real candle math; the index scale is ours.',liqTitle:'🧲 Liquidation heatmap (simulated)',liqSub:'Simulated liquidation clusters above/below price — NOT real exchange data. For learning how liquidation magnets work.',fundingTitle:'💸 Funding rate tracker (simulated)',fundingSub:'Simulated 8h funding rates for all 20 coins — NOT real exchange funding. Positive = longs pay shorts in this simulation.',oiTitle:'📊 Open interest (simulated)',oiSub:'Simulated open interest and long/short ratio — NOT real exchange data.',whaleWalletTitle:'🐋 Whale wallet tracker (simulated)',whaleWalletSub:'Fictional whale wallets generated deterministically — NOT real wallets or on-chain data. Star wallets to watch them (saved to your account).',viewAcademy:'🎓 Academy & Tools',academyTitle:'🎓 Learning academy',academySub:'Short lessons with a quiz each. Finish a lesson for +10 QEX and answer its quiz correctly for +20 QEX paper points — once per lesson. Educational only, not financial advice.',glossaryTitle:'📖 Trading glossary',glossarySub:'Plain-English definitions of the terms used across this terminal. Search by word.',scenarioTitle:'🎬 Market simulator · scenario replay',scenarioSub:'Replay a synthetic crash, bull run, sideways range or volatile chop. A simple trend-following paper strategy is compared with buy-and-hold. Synthetic data — not real history, not a prediction.',riskSuiteTitle:'🧮 Risk calculator suite',riskSuiteSub:'Position size from risk %, units, risk/reward, Kelly fraction, expectancy per trade and an approximate liquidation price. Calculators only — paper mode, not financial advice.',fxTitle:'💱 Currency converter',fxSub:'Indicative offline rates for planning only — not live FX, not for real transactions. Crypto rows use live terminal prices when available.',clocksTitle:'🌍 World clocks · market sessions',clocksSub:'Local times for the main trading cities and which traditional market sessions are open now (approximate UTC hours; crypto itself trades 24/7).',viewWorkspace:'⌘ Workspace',paletteTitle:'⌘ Command palette',paletteSub:'Press Ctrl+K (or Cmd+K) anywhere to jump to any view, chart any coin, or run an action. Arrow keys + Enter work too. Recent commands come first.',notifTitle:'🔔 Notifications center',notifSub:'Price alerts, robot activity and system messages in one place, newest first. Saved to your account — the bell in the top bar shows unread count.',watchTitle:'⭐ Custom watchlists',watchSub:'Build your own coin lists (up to 10). Star coins into the active list; the screener can filter to it. Saved to your account.',screenerTitle:'🔎 Coin screener',screenerSub:'Filter the 20 coins by 24h change, RSI and signal, or only your active watchlist. Paper research only — not financial advice.',calendarTitle:'📅 Market calendar (simulated)',calendarSub:'Practice events only — fictional CPI / FOMC / unlock / expiry markers to rehearse planning around volatility. NOT real event dates; check official calendars for real ones.',importExportTitle:'💾 Portfolio import / export (JSON)',importExportSub:'Back up your whole paper portfolio as JSON, or restore it on another device. Paper data only — the file contains no passwords or API keys. Import replaces current paper balances and settings.',viewCharts:'📊 Charts Pro',viewPatterns:'🔷 Patterns',patternTitle:'🔷 AI pattern recognition',patternSub:'Head & shoulders, double top/bottom and triangles from swing points on the selected coin, with neckline, measured target and confidence. Heuristic detection — patterns fail often, paper only.',srTitle:'🧱 Support / resistance (auto)',srSub:'Clustered swing highs/lows ranked by touches and recency. Nearest support below and resistance above the live price.',fibTitle:'🌀 Fibonacci retracement + extensions',fibSub:'Auto swing high/low from loaded candles (or force direction). Retracement and extension levels with distance from price.',elliottTitle:'🌊 Elliott wave counter (simulated)',elliottSub:'Heuristic wave labelling of recent swings — simulated interpretation, not a forecast. Invalidation level shown.',harmonicTitle:'🦋 Harmonic patterns (XABCD)',harmonicSub:'Gartley / Bat / Butterfly / Crab ratio matching on the last five swings, with potential reversal zone (PRZ).',candleScanTitle:'🕯 Candlestick pattern scanner',candleScanSub:'All 20 coins scanned for doji, hammer, engulfing, stars, soldiers/crows and more on recent candles.',viewQuant:'🧠 Quant ML',quantTitle:'🧠 Quant ML lab',quantSub:'Neural-net training, genetic strategy evolution, Monte Carlo paths, walk-forward validation, regime switching and Kelly sizing on the selected coin. Research simulation — overfitting is the default failure mode, paper only.',nnTitle:'🕸 Neural net simulator · training',nnSub:'Small MLP trained in your browser on indicator features, chronological 80/20 split. Test accuracy vs the majority baseline is the honest score.',gaTitle:'🧬 Genetic algorithm · strategy evolution',gaSub:'Evolves RSI/EMA/stop-loss/take-profit/max-hold genes by tournament selection, crossover and mutation. In-sample fitness — validate out-of-sample below.',mcTitle:'🎲 Monte Carlo simulation',mcSub:'Thousands of geometric-Brownian paths from the selected coin drift and volatility: percentile outcomes, profit probability and drawdown distribution.',wfTitle:'🚶 Walk-forward optimization',wfSub:'Optimize on the past, trade the next unseen segment, roll forward. The out-of-sample result is the only number that matters.',regimeTitle:'🔀 Regime switching model (HMM)',regimeSub:'Two-state Gaussian hidden Markov model — bull/calm vs bear/volatile — fitted by EM on log returns, with transition probabilities.',kellyTitle:'⚖️ Kelly portfolio optimization',kellySub:'Kelly fraction from your closed paper trades, plus diagonal Kelly weights across the 20 coins capped at 40% each. Fractional Kelly by default.',viewDefi:'🌐 DeFi Sim',viewCoach:'🧠 AI Coach',coachTitle:'🧠 AI trading coach · daily review',coachSub:'A rule-based daily review of your own paper trades, habits, journal, attribution and BTC benchmark. Process coaching — not financial advice, paper only.',habitTitle:'✅ Habit tracker',habitSub:'Daily process habits with streaks. Tick them honestly — the coach grade uses them. Saved to your account.',journalInsightsTitle:'💡 Journal AI insights',journalInsightsSub:'What your notes and tags say: best/worst setups, noted vs unnoted performance, emotion flags.',attributionTitle:'🧩 Performance attribution',attributionSub:'Where realized paper P/L actually came from: by coin, by source (robot/manual) and by hour (UTC).',benchmarkTitle:'🏁 Benchmark vs BTC buy & hold',benchmarkSub:'Are you beating simply holding BTC with the same paper money? Alpha, drawdown and an indexed chart.',exportAllTitle:'⬇ Export all data',exportAllSub:'Download everything paper: portfolio, trades, journal, robot, QEX, NFTs, habits and coach reviews — JSON or CSV. No passwords, OTP codes or API keys are ever included.',defiTitle:'🌐 DeFi dashboard (simulated)',defiSub:'Simulated TVL, pools and farms with paper balances per chain. NOT real DeFi — no protocol, no real funds, APR is invented for learning.',walletSimTitle:'👛 Wallet connect (simulation)',walletSimSub:'Fake connect only: generates a simulated address in your browser. Never enter a seed phrase or private key anywhere — this app never asks for one and cannot touch a real wallet.',bridgeTitle:'🌉 Bridge simulator',bridgeSub:'Move simulated tokens between simulated chains with bridge fee, gas estimate and ETA. Nothing leaves this app.',dexTitle:'🔁 DEX swap simulator (AMM)',dexSub:'Constant-product automated market maker: fee, price impact and minimum received after slippage, settled in simulated wallet balances.',sniperTitle:'🎯 NFT rarity sniper',sniperSub:'Scans simulated Robot Mechanic listings for rarity, power and discount versus fair QEX value. Buying spends QEX paper points only — no blockchain, no real NFT.',gasTitle:'⛽ Gas tracker (simulated)',gasSub:'Simulated gas by chain from a time-based model — NOT live network data. Use it to learn slow / standard / fast and swap-cost maths.',multiChartTitle:'▦ Multi-chart grid · 4 charts',multiChartSub:'Four live candle charts side by side from the same Binance feed and timeframe. Pick any coin per cell; click a chart to make it the selected coin everywhere. Saved to your account. Paper only.',depthChartTitle:'📉 Depth chart · cumulative order book',depthChartSub:'Cumulative bid/ask depth for the selected coin from the live Binance depth stream, with spread, book imbalance and the biggest bid/ask walls. Real public book data; paper decisions only.',tapeTitle:'⚡ Tape reading · trade speed',tapeSub:'How fast the tape is printing for the selected coin: trades per minute, buy/sell pressure, VWAP and the largest print in the window, from the live aggTrade stream.',footprintTitle:'👣 Footprint candles (simulated)',footprintSub:'Bid × ask volume per price row inside each candle, with delta and point of control. SIMULATED split of real candle volume — Binance public candles carry no per-price tick data, so this is a learning model, not real order flow.',volProfileTitle:'📊 Volume profile · POC + value area',volProfileSub:'Where volume actually traded across the loaded candles: point of control (POC), value area high/low and high/low volume nodes. Real candle volume distributed over each candle range.',mktProfileTitle:'🧱 Market profile · TPO',mktProfileSub:'Time-price opportunities: how many candles traded at each price row. POC, value area, initial balance, single prints and profile shape from the loaded candles.',viewStructure:'🏗 Market Structure',structureTitle:'🏗 Market Structure · SMC / Wyckoff / Auction',structureSub:'Smart Money Concepts (order blocks, fair value gaps, liquidity pools, premium/discount), Wyckoff phases, auction market theory, a statistical-arbitrage pairs simulator, and mean-reversion + breakout scanners — from live candles, paper only.',viewOptions:'🧮 Options Greeks',viewPortfolioRisk:'📉 Portfolio Risk',viewBacktestLab:'🧪 Backtest Lab',viewMacro:'🌍 Macro & News',macro88Title:'🌍 Macro & News desk',macro88Sub:'AI news summarizer over loaded headlines plus simulated earnings, macro, central-bank, inflation and yield-curve dashboards — paper only, simulated data is fictional.',viewSocialBuzz:'📱 Social Buzz',buzz89Title:'📱 Social Buzz desk (simulated)',buzz89Sub:'Simulated social sentiment, fictional influencer tracker, meme-coin scanner, airdrop tracker, presale scanner and an educational rug-pull detector — paper only, every handle, token and project here is fictional.',viewWealth:'🏦 Wealth Planner',wealth90Title:'🏦 Wealth planner (simulated)',wealth90Sub:'AI auto-rebalancer, tax-loss harvesting simulator, dividend tracker, bond ladder, real-estate simulator and retirement planner — paper only, every holding and return is simulated, not financial advice.',viewGameCenter:'🎮 Game Center',game91Title:'🎮 Game Center (paper fun)',game91Sub:'Trading game, prediction battle vs a simulated AI, daily challenges, a free daily QEX spin wheel, a treasure hunt and monthly leaderboard seasons — paper only, chips and QEX have no monetary value.',viewNftLab:'🖼 NFT Lab',viewAutomation:'🎙 Automation',automationTitle:'🎙 Automation Center',automationSub:'Voice assistant, daily AI report, smart multi-condition alerts, IF-this-THEN-that rules, webhook simulator and Telegram bot simulator. Paper only — webhooks and Telegram are simulated, nothing is sent anywhere.',voice93Title:'🎙 Voice assistant',voice93Sub:'Talk to QUANT with browser speech recognition and hear answers spoken back. The mic only runs when you tap Talk; no audio is stored here.',report93Title:'📰 Daily AI report generator',report93Sub:'A rule-based morning brief from live prices, signals, your paper portfolio and headlines. Not financial advice.',smartAlerts93Title:'🔔 Smart alerts builder',smartAlerts93Sub:'Multi-condition alerts (AND/OR) with voice, simulated Telegram or simulated webhook delivery, cooldown and once/repeat.',rules93Title:'⚙️ Automation rules — IF this THEN that',rules93Sub:'Triggers and capped paper actions with cooldown and max runs per day. Paper buy/sell max $1,000, login required, blocked by emergency stop.',webhook93Title:'🪝 Webhook simulator',webhook93Sub:'Design payloads and simulate delivery — no network request is ever made from this page.',telegram93Title:'✈️ Telegram bot simulator',telegram93Sub:'Chat with a simulated QUANT bot. No real bot, no token, nothing leaves this page.',nft92Title:'🖼 NFT Lab (simulated)',nft92Sub:'AI robot avatar generator, NFT fusion, NFT staking for QEX paper points, simulated collection floor, trait rarity explorer and mint calendar — paper only, nothing is on a blockchain and QEX/NFTs have no monetary value.',lab87Title:'🧪 Backtest Lab · walk-forward + overfitting',lab87Sub:'Walk-forward visual, strategy comparison matrix, parameter heatmap, overfitting detector, trade clustering and seasonality from loaded candles — paper only.',risk86Title:'📉 Portfolio Risk · VaR / CVaR / Frontier',risk86Sub:'Historical + parametric Value-at-Risk, expected shortfall, stress scenarios, factor analysis, efficient frontier, Black–Litterman and risk parity from live candles — paper only.',optionsTitle:'🧮 Options Greeks · Smile · IV · Strategies',optionsSub:'Black–Scholes Greeks dashboard, simulated volatility smile, implied-volatility calculator, straddle/strangle and iron-condor payoff simulators, and a delta-hedging simulator — paper only, no real options.',viewGlobal:'🌍 Global Settings',viewChangelog:'🗞 Changelog',viewCopilot:'✨ Copilot',viewStudio:'📺 Studio',viewTrust:'🛡 Trust & Status',viewLaunch:'🚀 Launch Kit',viewFinale:'🎉 V100 Finale',viewResearch:'🔬 Research Lab',viewVerified:'🔏 Verified Record',viewPolish:'✨ Product Polish',viewSimLab:'🧫 Simulation Lab',viewSignalMarket:'📡 Signal Market',viewMetaverse:'🌌 Metaverse',viewHedgeFund:'💼 Hedge Fund',viewExchange:'🏦 Exchange',viewBlockchain:'⛓ Blockchain',viewAgents:'🐝 AI Agents',viewQuantum:'⚛ Quantum Lab',globalTitle:'🌍 Global settings · language / currency / time',globalSub:'Interface in English, French, Spanish or German, display currency USD/EUR/MAD, timezone, data refresh and simulated cloud backup. Accounting stays in virtual USD — paper only.'},
 };
+function mergeI18n124(){
+ const d=quantData124();
+ if(d&&d.i18n)for(const k of ['fr','es','de'])if(d.i18n[k]&&!I18N[k])I18N[k]=d.i18n[k];
+}
 function applyLang(lang){
  const meta=langMeta94(lang);lang=meta.code;
+ try{mergeI18n124()}catch(e){}
+ if(lang!=='en'&&!I18N[lang])ensureDataChunk124(()=>applyLang(lang));
  const dict=I18N[lang]||I18N.en;
  document.documentElement.lang=lang;
  document.documentElement.dir='ltr';
  try{localStorage.setItem('quant_lang',lang)}catch(e){}
  if(typeof state!=='undefined'&&state.v94)state.v94.lang=lang;
  document.querySelectorAll('[data-i18n]').forEach(el=>{const k=el.dataset.i18n;const v=dict[k]||I18N.en[k];if(v)el.textContent=v});
- const lt=$('langToggle');if(lt){lt.textContent=langMeta94(nextLang94(lang)).short;lt.title='Language: '+meta.label+' → '+langMeta94(nextLang94(lang)).label}
+ const lt=$('langToggle');if(lt){lt.textContent=langMeta94(nextLang94(lang)).short;lt.title='Language: '+meta.label+' → '+langMeta94(nextLang94(lang)).label;lt.setAttribute('aria-label','Change language. Current '+meta.label+', next '+langMeta94(nextLang94(lang)).label)}
  try{renderAiAnalysis()}catch(e){}
  try{renderClock()}catch(e){}
  try{updateViewTitle()}catch(e){}
  try{renderRobotLog()}catch(e){}
  try{renderEngine()}catch(e){}
- try{renderV94()}catch(e){}
+ try{if(typeof currentView!=='undefined'&&currentView==='global')renderV94()}catch(e){}
 }
-$('langToggle').onclick=()=>{applyLang(nextLang94(document.documentElement.lang));cacheLocal();if(syncAuthFromStorage())savePortfolio()};
+$('langToggle').onclick=()=>{applyLang(nextLang94(document.documentElement.lang));cacheLocal();queueSettingsSync126()};
 applyLang(langMeta94(localStorage.getItem('quant_lang')||'en').code);
-renderAlerts();loadLeaderboard();
+renderAlerts();idle124(()=>{try{loadLeaderboard()}catch(e){}},2500);
 
 renderRobot();
 restoreSession();
@@ -1301,10 +2111,11 @@ async function loadNews(){
  const el=$('newsList');if(!el)return;
  try{
   const r=await fetch(AUTH_API_BASE+'/news');const data=await r.json().catch(()=>({}));
-  const items=sortByTimeDesc(data.items||[],n=>Date.parse(n.publishedAt||'')||0);state.newsItems=items;try{renderV70()}catch(e){}try{if(currentView==='macro')renderV88()}catch(e){}
-  el.innerHTML=items.length?items.map(n=>{const ts=Date.parse(n.publishedAt||'');return `<li><a href="${esc(n.link)}" target="_blank" rel="noopener noreferrer">${esc(n.title)}</a><small>${esc(n.source)}${ts?` · <time class="ts" data-ts="${ts}" title="${esc(fmtTimestamp(ts))}">${esc(relativeTime(ts))}</time>`:''}</small></li>`}).join('')
+  const items=sortByTimeDesc(data.items||[],n=>Date.parse(n.publishedAt||'')||0);state.newsItems=items;try{if(typeof currentView!=='undefined'&&currentView==='insights')renderV70()}catch(e){}try{if(currentView==='macro')renderV88()}catch(e){}
+  el.innerHTML=items.length?items.map(n=>{const ts=Date.parse(n.publishedAt||'');return `<li><a href="${esc(n.link)}" target="_blank" rel="noopener noreferrer">${esc(n.title)}</a>${n.description?`<p class="muted">${esc(n.description)}</p>`:''}<small>${esc(n.source)}${ts?` · <time class="ts" data-ts="${ts}" title="${esc(fmtTimestamp(ts))}">${esc(relativeTime(ts))}</time>`:''}</small></li>`}).join('')
    :'<li class="muted">News temporarily unavailable. Try again later.</li>';
-  $('newsMsg').textContent=data.cached?'Cached headlines (refreshes every 15 min).':'';
+  const srcs=Array.isArray(data.sources)&&data.sources.length?data.sources.join(' + '):'Cointelegraph + CoinDesk';
+  $('newsMsg').textContent=items.length?items.length+' real headlines · '+srcs+(data.cached?' · cached (refreshes every 15 min)':' · live RSS')+(data.fetchedAt?' · fetched '+new Date(data.fetchedAt).toLocaleTimeString():''):'';
  }catch(e){el.innerHTML='<li class="muted">News unavailable: '+esc(e.message)+'</li>'}
 }
 async function loadFearGreed(){
@@ -1316,7 +2127,12 @@ async function loadFearGreed(){
   el.style.color=data.value>=55?'#a7f36b':data.value<=45?'#ff8995':'#ecd98f';
   $('fgClass').textContent=data.classification;
   $('fgMarker').style.left=data.value+'%';
-  $('fgMsg').textContent=data.cached?'Cached (updates hourly).':'';
+  const trend=$('fgTrend');
+  if(trend){const h=Array.isArray(data.history)?data.history:[];
+   const chg=(label,v)=>v===null||v===undefined?'':label+' '+(data.value-v>=0?'+':'')+(data.value-v)+' ('+v+')';
+   const parts=[chg('vs yesterday',data.yesterday),chg('vs last week',data.lastWeek),chg('vs last month',data.lastMonth)].filter(Boolean);
+   trend.textContent=h.length>1?'Real alternative.me history ('+h.length+' days): '+h.slice(0,14).map(x=>x.value).join(' → ')+(parts.length?' · '+parts.join(' · '):''):'';}
+  $('fgMsg').textContent='Source: alternative.me'+(data.timestamp?' · index time '+new Date(data.timestamp*1000).toLocaleString():'')+(data.cached?' · cached (updates hourly)':' · live');
  }catch(e){el.textContent='—';$('fgClass').textContent='Unavailable';$('fgMsg').textContent=e.message}
 }
 function renderCmcGlobal(){
@@ -1327,6 +2143,20 @@ function renderCmcGlobal(){
  $('cmcTotalMarketCap').textContent=g?fmtCompactUsd(g.totalMarketCap):'—';
  $('cmcTotalVolume').textContent=g?fmtCompactUsd(g.totalVolume24h):'—';
  $('cmcActiveCryptos').textContent=g&&g.activeCryptocurrencies?Number(g.activeCryptocurrencies).toLocaleString('en-US'):'—';
+ if($('cmcAltcoinCap'))$('cmcAltcoinCap').textContent=g?fmtCompactUsd(g.altcoinMarketCap):'—';
+ if($('cmcMcapChange')){const ch=g&&g.totalMarketCap&&g.totalMarketCapYesterday?(g.totalMarketCap/g.totalMarketCapYesterday-1)*100:null;
+  $('cmcMcapChange').textContent=ch===null?'—':(ch>=0?'+':'')+ch.toFixed(2)+'%';
+  $('cmcMcapChange').style.color=ch===null?'':ch>=0?'#a7f36b':'#ff8995';}
+ renderCmcTop117();
+}
+function renderCmcTop117(){
+ const el=$('cmcTopList');if(!el)return;
+ const rows=Object.values(state.cmc.quotes||{}).filter(q=>q&&q.rank).sort((a,b)=>a.rank-b.rank);
+ if(!rows.length){el.innerHTML='<p class="muted">CoinMarketCap top-20 table loading… (needs the Worker CMC key; Binance prices above are live regardless.)</p>';return}
+ const pct=v=>v===null||v===undefined?'—':(v>=0?'+':'')+Number(v).toFixed(2)+'%';
+ el.innerHTML='<div class="tablewrap"><table><thead><tr><th>#</th><th>Coin</th><th>Price (CMC)</th><th>1h</th><th>24h</th><th>7d</th><th>30d</th><th>Market cap</th><th>Vol 24h</th></tr></thead><tbody>'+
+  rows.map(q=>`<tr><td>${q.rank}</td><td><b>${esc(q.symbol)}</b> ${esc(q.name||'')}</td><td>${fmtPrice(q.price)}</td><td>${pct(q.percentChange1h)}</td><td>${pct(q.percentChange24h)}</td><td>${pct(q.percentChange7d)}</td><td>${pct(q.percentChange30d)}</td><td>${fmtCompactUsd(q.marketCap)}</td><td>${fmtCompactUsd(q.volume24h)}</td></tr>`).join('')+
+  '</tbody></table></div><p class="muted">Real CoinMarketCap quotes for the top-20 universe, cached 5 min on the Worker. Click a coin in Market watch to chart it.</p>';
 }
 async function loadCmc(){
  if(!$('cmcMsg'))return;
@@ -1405,24 +2235,136 @@ $('copyEnabled').addEventListener('change',async ev=>{
 $('refreshNews').onclick=loadNews;
 $('refreshFearGreed').onclick=loadFearGreed;
 $('refreshCmc').onclick=loadCmc;
-loadNews();loadFearGreed();loadCmc();
+idle124(()=>{try{loadNews()}catch(e){}try{loadFearGreed()}catch(e){}try{loadCmc()}catch(e){}},2500);
 setInterval(loadCmc,5*60*1000); // CMC quotes cache 5 min / global 10 min on the Worker
-// PWA: service worker + install prompt
-let deferredInstall=null;
-window.addEventListener('beforeinstallprompt',ev=>{
- ev.preventDefault();deferredInstall=ev;
- const b=$('installApp');if(b)b.hidden=false;
-});
-$('installApp').onclick=async()=>{
- if(!deferredInstall)return;
+setInterval(loadNews,15*60*1000);setInterval(loadFearGreed,60*60*1000); // real RSS / alternative.me refresh
+// ---- V120: real PWA install + offline snapshot + update prompt ----
+// Pure helpers (unit-tested): platform + install-banner decision + snapshot age.
+function pwaPlatform119(ua,standalone){
+ if(standalone)return'installed';
+ ua=String(ua||'');
+ if(/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&typeof navigator!=='undefined'&&navigator.maxTouchPoints>1))return'ios';
+ if(/Android/i.test(ua))return'android';
+ return'desktop';
+}
+function installState119(o){
+ o=o||{};
+ if(o.standalone||o.platform==='installed')return'hidden-installed';
+ const dismissedAt=+o.dismissedAt||0,now=+o.now||Date.now();
+ if(dismissedAt&&now-dismissedAt<14*24*3600*1000)return'hidden-dismissed';
+ if(o.hasPrompt)return'show-prompt';
+ if(o.platform==='ios')return'show-ios-steps';
+ return'show-manual';
+}
+function snapshotAge119(ts,now){
+ const sec=Math.max(0,Math.round(((+now||Date.now())-(+ts||0))/1000));
+ if(sec<60)return sec+'s ago';
+ if(sec<3600)return Math.round(sec/60)+' min ago';
+ if(sec<86400)return (sec/3600).toFixed(1)+' h ago';
+ return Math.round(sec/86400)+' d ago';
+}
+const SNAPSHOT_KEY119='quant_market_snapshot119';
+let lastSnapshotSave119=0;
+function saveMarketSnapshot119(force){
+ const now=Date.now();
+ if(!force&&now-lastSnapshotSave119<30000)return false;
+ if(!Object.keys(state.prices).length)return false;
+ lastSnapshotSave119=now;
+ const candles={};for(const s of SYMBOLS){const c=state.candlesBy[s]||[];if(c.length)candles[s]=c.slice(-250)}
+ const snap={ts:now,timeframe:state.timeframe,prices:state.prices,changes:state.changes,candlesBy:candles,
+  selectedOhlc:(state.ohlcBy[state.selected]||[]).slice(-250),selected:state.selected};
+ try{localStorage.setItem(SNAPSHOT_KEY119,JSON.stringify(snap));state.snapshotTs119=now;return true}catch(e){return false}
+}
+function restoreMarketSnapshot119(){
+ try{
+  const snap=JSON.parse(localStorage.getItem(SNAPSHOT_KEY119)||'null');
+  if(!snap||!snap.prices||!Object.keys(snap.prices).length)return false;
+  state.prices=snap.prices;state.changes=snap.changes||{};
+  state.candlesBy=snap.candlesBy||{};
+  if(snap.selected&&state.candlesBy[snap.selected])state.candles=state.candlesBy[snap.selected];
+  if(Array.isArray(snap.selectedOhlc)&&snap.selected)state.ohlcBy[snap.selected]=snap.selectedOhlc;
+  state.snapshotTs119=+snap.ts||0;state.snapshotStale119=true;
+  const conn=$('connection');if(conn)conn.textContent='Offline snapshot from '+snapshotAge119(state.snapshotTs119,Date.now())+' — reconnecting for live prices…';
+  setWsStatus('offline','STALE DATA');
+  return true;
+ }catch(e){return false}
+}
+function isStandalone119(){
+ return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+}
+let deferredInstall=null,swRegistration119=null,swReloading119=false;
+function updatePwaUi119(){
+ const platform=pwaPlatform119(navigator.userAgent,isStandalone119());
+ let dismissedAt=0;try{dismissedAt=+localStorage.getItem('quant_pwa_dismissed119')||0}catch(e){}
+ const st=installState119({standalone:isStandalone119(),platform,hasPrompt:!!deferredInstall,dismissedAt,now:Date.now()});
+ const banner=$('pwaBanner119'),btn=$('installApp');
+ if(btn)btn.hidden=!(st==='show-prompt');
+ if(banner){
+  banner.hidden=!(st==='show-prompt'||st==='show-ios-steps');
+  const txt=$('pwaBannerText119');
+  if(txt&&st==='show-ios-steps')txt.textContent='📲 Install on iPhone/iPad: tap Share, then “Add to Home Screen”. Full-screen + offline shell, paper only.';
+  const installBtn=$('pwaInstall119');if(installBtn)installBtn.hidden=st!=='show-prompt';
+ }
+ const status=$('pwaStatus119');
+ if(status){
+  const sw=('serviceWorker' in navigator)?(navigator.serviceWorker.controller?'active (offline shell cached)':(swRegistration119?'registered':'registering…')):'not supported in this browser';
+  const snap=state.snapshotTs119?('last saved prices '+snapshotAge119(state.snapshotTs119,Date.now())+(state.snapshotStale119?' — STALE, shown offline only':'')):'no saved price snapshot yet';
+  status.textContent=(isStandalone119()?'✅ Installed app (standalone)':'🌐 Running in browser')+' · platform: '+platform+' · service worker: '+sw+' · '+snap+'.';
+ }
+ return st;
+}
+async function promptInstall119(){
+ if(!deferredInstall){activateView('settings',{scroll:true});const m=$('installMsg');if(m)m.textContent='Follow the steps above for your platform — the browser install prompt is not available right now.';return}
  deferredInstall.prompt();
  try{await deferredInstall.userChoice}catch(e){}
- deferredInstall=null;$('installApp').hidden=true;
-};
-window.addEventListener('appinstalled',()=>{const b=$('installApp');if(b)b.hidden=true});
-if('serviceWorker' in navigator){
- window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+ deferredInstall=null;updatePwaUi119();
 }
+window.addEventListener('beforeinstallprompt',ev=>{
+ ev.preventDefault();deferredInstall=ev;updatePwaUi119();
+});
+$('installApp').onclick=promptInstall119;
+const pwaInstallBtn119=$('pwaInstall119');if(pwaInstallBtn119)pwaInstallBtn119.onclick=promptInstall119;
+const pwaHowBtn119=$('pwaHow119');if(pwaHowBtn119)pwaHowBtn119.onclick=()=>activateView('settings',{scroll:true});
+const pwaDismissBtn119=$('pwaDismiss119');if(pwaDismissBtn119)pwaDismissBtn119.onclick=()=>{
+ try{localStorage.setItem('quant_pwa_dismissed119',String(Date.now()))}catch(e){}
+ const banner=$('pwaBanner119');if(banner)banner.hidden=true;
+};
+window.addEventListener('appinstalled',()=>{
+ deferredInstall=null;
+ try{localStorage.removeItem('quant_pwa_dismissed119')}catch(e){}
+ updatePwaUi119();
+ const m=$('installMsg');if(m)m.textContent='✅ Installed — open QUANT EXTREME AI from your home screen.';
+});
+if('serviceWorker' in navigator){
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(swReloading119)return;swReloading119=true;window.location.reload();
+ });
+ window.addEventListener('load',async()=>{
+  try{
+   swRegistration119=await navigator.serviceWorker.register('sw.js');
+   const showUpdate=()=>{const u=$('pwaUpdate119');if(u)u.hidden=false};
+   if(swRegistration119.waiting&&navigator.serviceWorker.controller)showUpdate();
+   swRegistration119.addEventListener('updatefound',()=>{
+    const nw=swRegistration119.installing;if(!nw)return;
+    nw.addEventListener('statechange',()=>{
+     if(nw.state==='installed'&&navigator.serviceWorker.controller)showUpdate();
+     updatePwaUi119();
+    });
+   });
+   setInterval(()=>{swRegistration119.update().catch(()=>{})},60*60*1000);
+  }catch(e){}
+  updatePwaUi119();
+ });
+}
+const pwaReloadBtn119=$('pwaReload119');if(pwaReloadBtn119)pwaReloadBtn119.onclick=()=>{
+ const waiting=swRegistration119&&swRegistration119.waiting;
+ if(waiting)waiting.postMessage({type:'SKIP_WAITING'});
+ else window.location.reload();
+};
+const pwaUpdateDismiss119=$('pwaUpdateDismiss119');if(pwaUpdateDismiss119)pwaUpdateDismiss119.onclick=()=>{
+ const u=$('pwaUpdate119');if(u)u.hidden=true;
+};
+updatePwaUi119();
 
 // ---- V30: trading journal, risk manager, multi-timeframe, allocation, sound ----
 let audioCtx=null;
@@ -1847,7 +2789,7 @@ function readEngineSettings(){
  const clamp=(v,lo,hi,d)=>Number.isFinite(+v)?Math.min(hi,Math.max(lo,+v)):d;
  if($('engineLeverage'))state.robot.leverage=Math.round(clamp($('engineLeverage').value,1,5,1));
  if($('engineCooldown'))state.robot.cooldownMin=Math.round(clamp($('engineCooldown').value,15,30,15));
- if($('engineMaxPositions'))state.robot.maxPositions=Math.round(clamp($('engineMaxPositions').value,1,8,1));
+ if($('engineMaxPositions'))state.robot.maxPositions=Math.round(clamp($('engineMaxPositions').value,1,20,1));
  if($('engineSizingMode'))state.robot.sizingMode=$('engineSizingMode').value==='percent'?'percent':'fixed';
  if($('engineAmount'))state.robot.amount=clamp($('engineAmount').value,10,100000,100);
  if($('engineSizePct'))state.robot.sizePct=clamp($('engineSizePct').value,0.1,100,2);
@@ -2216,7 +3158,7 @@ function openNftModal(id){
  btn.disabled=owned;
  btn.textContent=owned?'★ Owned by you':'Mint this NFT · '+t.mintCost+' QEX';
  $('nftModalMsg').textContent=owned&&state.nfts.mintedAt[id]?'Minted (simulated) '+fmtTimestamp(state.nfts.mintedAt[id]):'';
- $('nftModal').hidden=false;
+ openModal125($('nftModal'),$('nftModalClose'));
 }
 async function mintNft(id,cost,msgEl){
  if(!syncAuthFromStorage()){msgEl.textContent='Login with email OTP first — your collection is saved to your account.';activateView('settings',{scroll:true});return false}
@@ -2324,9 +3266,10 @@ if(nftSearch)nftSearch.addEventListener('input',()=>{nftGalleryLimit=60;renderNf
 const nftMore=$('nftShowMore');
 if(nftMore)nftMore.onclick=()=>{nftGalleryLimit+=60;renderNfts()};
 const nftClose=$('nftModalClose');
-if(nftClose)nftClose.onclick=()=>{$('nftModal').hidden=true};
+if(nftClose)nftClose.onclick=()=>closeModal125($('nftModal'));
 const nftModalEl=$('nftModal');
-if(nftModalEl)nftModalEl.addEventListener('click',e=>{if(e.target===nftModalEl)nftModalEl.hidden=true});
+if(nftModalEl)nftModalEl.addEventListener('click',e=>{if(e.target===nftModalEl)closeModal125(nftModalEl)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&nftModalEl&&!nftModalEl.hidden)closeModal125(nftModalEl)});
 const nftModalMint=$('nftModalMint');
 if(nftModalMint)nftModalMint.onclick=async()=>{
  if(nftModalId===null)return;
@@ -2392,8 +3335,9 @@ function renderClock(){
  const ms=$('marketSession');
  if(ms){const s=marketSessionAt(now);ms.textContent=s.labelEn}
 }
-setInterval(renderClock,1000);renderClock();
+setInterval(()=>{if(!document.hidden)renderClock()},1000);renderClock();
 setInterval(()=>{
+ if(document.hidden)return;
  document.querySelectorAll('time.ts[data-ts]').forEach(el=>{
   const ts=Number(el.dataset.ts);if(ts>0)el.textContent=relativeTime(ts);
  });
@@ -2419,8 +3363,15 @@ function activateView(name,opts={}){
  try{localStorage.setItem('quant_view',name)}catch(e){}
  try{history.replaceState(null,'','#view='+name)}catch(e){}
  openMenu(false);
- if(opts.scroll)window.scrollTo({top:0,behavior:'smooth'});
+ if(opts.scroll){window.scrollTo({top:0,behavior:'smooth'});
+  const ae=document.activeElement;
+  if(ae&&ae.closest&&ae.closest('#sidebar')){const t=$('viewTitle');if(t)setTimeout(()=>{try{t.focus({preventScroll:true})}catch(e){}},80)}}
+ try{syncSidebarA11y125()}catch(e){}
  try{syncBottomNav81(name)}catch(e){} try{announce81(name)}catch(e){} scheduleLazyView81(name);
+ if(chunkNeededForView124(name))ensureDataChunk124(()=>{if(currentView===name)try{render()}catch(e){}});
+ if(['engine','lab','charts','patterns','quant','structure','options','portfoliorisk','backtestlab','indicators','flow','derivs','market','academy'].includes(name))flushDeferredCandles124();
+ if(name==='trade'){try{renderDepth()}catch(e){}try{renderLiveTrades()}catch(e){}}
+ try{render()}catch(e){}
  if(name==='dashboard'){try{renderDashboard()}catch(e){}try{renderAccount()}catch(e){}try{renderTrades()}catch(e){}}
 }
 document.querySelectorAll('.sidenavbtn').forEach(b=>b.onclick=()=>activateView(b.dataset.viewTarget,{scroll:true}));
@@ -2449,7 +3400,7 @@ if(emergencyBtn)emergencyBtn.onclick=async()=>{
  state.robot.emergencyStop=!state.robot.emergencyStop;
  if(state.robot.emergencyStop){state.robot.on=false;robotLogAdd('🛑 EMERGENCY STOP pressed — robot stopped, new entries blocked — PAPER');}
  else robotLogAdd('Emergency stop cleared by user — PAPER');
- renderRobot();if(auth.token)await savePortfolio();
+ renderRobot();if(auth.token)await saveRobotState115();
 };
 
 // ---- V67: AI chat, strategy builder, social, badges, drawing tools, multi-account paper ----
@@ -2706,7 +3657,7 @@ if(acctSel){
 // drawing tools wiring
 document.querySelectorAll('.drawbtn').forEach(btn=>btn.onclick=()=>{
  state.drawTool=btn.dataset.draw;state.drawPending=null;
- document.querySelectorAll('.drawbtn').forEach(b=>b.classList.toggle('active',b===btn));
+ document.querySelectorAll('.drawbtn').forEach(b=>{const on=b===btn;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))});
  const msg=$('drawMsg');if(msg)msg.textContent=state.drawTool==='none'?'Pick a tool, then click two points on the chart.':'Tool: '+state.drawTool+' — click '+(state.drawTool==='hline'?'one point':'two points')+' on the chart.';
  drawChart();
 });
@@ -2738,6 +3689,25 @@ if(chartCanvas)chartCanvas.addEventListener('click',async ev=>{
  if(auth.token)await savePortfolio();
 });
 
+// V121 chart crosshair: hover/touch shows that candle's real OHLC
+if(chartCanvas){
+ const hover121=ev=>{
+  if(!state.chartGeom)return;
+  const rect=chartCanvas.getBoundingClientRect(),g=state.chartGeom;
+  const x=((ev.touches&&ev.touches[0]?ev.touches[0].clientX:ev.clientX)-rect.left)*(g.w/rect.width);
+  const idx=Math.max(0,Math.min(g.data.length-1,Math.round((x-g.padL)/g.step-0.5)));
+  if(idx!==state.chartHover121){state.chartHover121=idx;drawChart()}
+ };
+ chartCanvas.addEventListener('pointermove',hover121);
+ chartCanvas.addEventListener('pointerleave',()=>{state.chartHover121=null;drawChart()});
+ chartCanvas.addEventListener('keydown',ev=>{
+  const rows=(state.ohlcBy[state.selected]||[]).slice(-120);
+  const next=chartKeyIndex125(ev.key,state.chartHover121,rows.length);
+  if(next===null)return;
+  ev.preventDefault();state.chartHover121=next;drawChart();
+ });
+ chartCanvas.addEventListener('focus',()=>{const rows=(state.ohlcBy[state.selected]||[]).slice(-120);if(rows.length&&state.chartHover121===null){state.chartHover121=rows.length-1;drawChart()}});
+}
 // ---- V68: grid bot, DCA bot, arbitrage scanner, options + futures simulators, tax report (paper only) ----
 function gridLevels(lower,upper,levels,mode){
  const lo=+lower,hi=+upper,n=Math.round(+levels);
@@ -3178,9 +4148,9 @@ if(taxExportBtn)taxExportBtn.onclick=()=>{
  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
  $('taxMsg').textContent='⬇ Tax report exported (FIFO, paper trades). Not tax advice — check with a professional for real filings.';
 };
-try{renderV68()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='derivatives')renderV68()}catch(e){}
 
-try{renderV67()}catch(e){}try{renderBuilder()}catch(e){}
+try{if(typeof currentView!=='undefined'&&['insights','social','assistant','builder'].includes(currentView))renderV67()}catch(e){}try{renderBuilder()}catch(e){}
 
 
 // ---- V70: rebalancing, staking/lending simulators, NFT QEX marketplace, tournaments, API/webhooks (paper only) ----
@@ -3597,7 +4567,7 @@ if(webhookTestBtn)webhookTestBtn.onclick=()=>{
 };
 const webhookClearBtn=$('webhookClear');
 if(webhookClearBtn)webhookClearBtn.onclick=()=>{state.v69.webhooks=[];renderV69();v69Save()};
-try{renderV69()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='earn')renderV69()}catch(e){}
 
 // ---- V70: AI portfolio advisor, news sentiment, simulated on-chain, competitions, install guide, theme editor (paper only) ----
 function defaultV70(){
@@ -3816,6 +4786,7 @@ function renderV70(){
  const steps=$('installSteps');
  if(steps&&plat)steps.innerHTML=installGuideSteps(plat.value).map(s=>`<li>${esc(s)}</li>`).join('');
  const sc=$('shortcutList');
+ try{updatePwaUi119()}catch(e){}
  if(sc&&!sc.children.length)sc.innerHTML=Object.entries(shortcutMap()).map(([k,view])=>`<div class="dashbox"><label><kbd>${esc(k)}</kbd></label><b>${esc(view)}</b><small>Jump to view</small></div>`).join('');
  // Theme editor sync
  const th=sanitizeCustomTheme(v.theme);
@@ -3864,14 +4835,8 @@ if(installPlatformSel){
 }
 const installGuideBtn=$('installGuideBtn');
 if(installGuideBtn)installGuideBtn.onclick=async()=>{
- if(deferredInstall){
-  deferredInstall.prompt();
-  try{await deferredInstall.userChoice}catch(e){}
-  deferredInstall=null;const b=$('installApp');if(b)b.hidden=true;
-  $('installMsg').textContent='📲 Install prompt shown.';
- }else{
-  $('installMsg').textContent='Follow the steps above for your platform — the browser install prompt is not available right now.';
- }
+ if(deferredInstall){await promptInstall119();$('installMsg').textContent='📲 Install prompt shown.'}
+ else $('installMsg').textContent='Follow the steps above for your platform — the browser install prompt is not available right now.';
  renderV70();
 };
 function readThemeEditor(){
@@ -3912,7 +4877,7 @@ document.addEventListener('keydown',ev=>{
  const view=shortcutMap()['Alt+'+String(ev.key||'').toUpperCase()];
  if(view){ev.preventDefault();activateView(view,{scroll:true})}
 });
-try{renderV70()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='insights')renderV70()}catch(e){}
 
 // ---- V71: advanced orders, margin sim, prediction market, launchpad, referral, security (paper only) ----
 function defaultV71(){
@@ -4322,7 +5287,7 @@ try{
  const refParam=new URLSearchParams(location.search).get('ref');
  if(refParam&&/^QEX-[A-Z0-9]{6}$/i.test(refParam)){const el=$('refEnterCode');if(el)el.value=refParam.toUpperCase()}
 }catch(e){}
-try{renderV71()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='pro')renderV71()}catch(e){}
 
 // ---- V72: forecast bands, volatility index, simulated liquidation/funding/OI/whale wallets (paper only) ----
 function defaultV72(){
@@ -4546,7 +5511,7 @@ if(derivRefreshBtn)derivRefreshBtn.onclick=async()=>{
  const msg=$('derivMsg');if(msg)msg.textContent='Refreshing candles…';
  try{await load()}catch(e){}
  renderV72();if(msg)msg.textContent='Derivatives data refreshed (simulated panels regenerate from live prices).';};
-try{renderV72()}catch(e){}try{renderV73()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='derivs')renderV72()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='reports')renderV73()}catch(e){}
 
 // ---- V73: copy trader profiles, backtest report export, snapshot image, performance reports, goals, compound (paper only) ----
 let lastBacktestReport=null;
@@ -4852,7 +5817,7 @@ if(compoundFormEl)compoundFormEl.onsubmit=ev=>{
  const r=renderCompound();v73Save();
  $('cmpMsg').textContent='🧮 '+fmt(r.principal)+' + '+fmt(r.monthly)+'/month at '+r.annualRatePct+'% for '+r.years+' year(s) → '+fmt(r.finalValue)+' hypothetical.';
 };
-try{renderV73()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='reports')renderV73()}catch(e){}
 
 
 // ---- V75: learning academy + glossary + scenario replay + risk suite + FX + world clocks (paper only) ----
@@ -4860,34 +5825,7 @@ function defaultV74(){
  return{completedLessons:[],quizBest:{},scenario:'crash',fxFrom:'USD',fxTo:'EUR',fxAmount:100,
   riskCalc:{account:10000,riskPct:1,entry:100,stop:95,target:115,leverage:1,winRate:55,avgWin:150,avgLoss:100}};
 }
-function academyLessons(){
- return[
-  {id:'risk-first',title:'Risk first: position sizing',level:'Beginner',minutes:3,
-   body:'Decide how much of your account one trade may lose before you enter — many traders cap it near 1%. Position size then follows from the distance to your stop: size = risk amount / stop distance. A wider stop means a smaller position for the same risk.',
-   quiz:{q:'Account $10,000, risk 1% per trade, stop 5% below entry. What position size risks exactly $100?',options:['$500','$2,000','$10,000'],answer:1}},
-  {id:'stop-loss',title:'Stop loss & take profit',level:'Beginner',minutes:3,
-   body:'A stop loss exits a trade when price moves against you by a set amount; a take profit exits when it moves in your favour. Setting both before entry turns a hope into a plan and lets you compute risk/reward in advance.',
-   quiz:{q:'Entry 100, stop 95, target 115. What is the risk/reward ratio?',options:['1 : 1','1 : 3','3 : 1'],answer:1}},
-  {id:'rsi',title:'RSI without the myths',level:'Beginner',minutes:4,
-   body:'RSI (0–100) measures recent momentum. Above 70 is often called overbought and below 30 oversold, but in strong trends RSI can stay extreme for a long time. Use it as context with trend, never as a standalone buy/sell button.',
-   quiz:{q:'RSI is 85 during a strong uptrend. The safest reading is…',options:['Guaranteed crash next','Momentum is very strong; extremes can persist in trends','RSI must be broken'],answer:1}},
-  {id:'ema-trend',title:'EMA trend & confirmation',level:'Intermediate',minutes:4,
-   body:'Exponential moving averages weight recent prices more. EMA20 above EMA50 suggests short-term trend is up; below suggests down. Confirmation means several independent tools agree before entering — it filters noise but never removes risk.',
-   quiz:{q:'EMA20 is above EMA50 and rising. That usually means…',options:['Short-term trend is up','Price must fall now','Volume is zero'],answer:0}},
-  {id:'leverage',title:'Leverage & liquidation',level:'Intermediate',minutes:4,
-   body:'Leverage multiplies both gains and losses on your margin. At x5, a 20% move against you wipes the margin and the position is liquidated before that. Leverage does not improve a strategy; it only scales its outcome.',
-   quiz:{q:'With x5 leverage, roughly what adverse move wipes out the margin?',options:['5%','20%','100%'],answer:1}},
-  {id:'drawdown',title:'Drawdown & recovery math',level:'Intermediate',minutes:3,
-   body:'Drawdown is the fall from a peak. Losing 50% needs a 100% gain just to get back to even, which is why protecting capital beats chasing returns. Max-drawdown limits stop a robot before a bad streak becomes fatal.',
-   quiz:{q:'After a 50% drawdown, what gain returns you to break-even?',options:['50%','75%','100%'],answer:2}},
-  {id:'backtest',title:'Backtesting honestly',level:'Advanced',minutes:5,
-   body:'A backtest replays a strategy on past candles. Honest tests include fees and slippage, avoid look-ahead bias (using future data), and stay suspicious of parameters tuned until history looks perfect — that is overfitting, and it usually fails live.',
-   quiz:{q:'Tuning parameters until the backtest is perfect is called…',options:['Diversification','Overfitting','Compounding'],answer:1}},
-  {id:'expectancy',title:'Expectancy & Kelly',level:'Advanced',minutes:5,
-   body:'Expectancy = win rate x average win − loss rate x average loss. Positive expectancy over many trades is what makes a strategy viable. The Kelly fraction estimates the growth-optimal bet size; most traders use a fraction of it because full Kelly is very volatile.',
-   quiz:{q:'Win rate 50%, avg win $150, avg loss $100. Expectancy per trade?',options:['+$25','−$25','+$50'],answer:0}}
- ];
-}
+function academyLessons(){const d=quantData124();return d&&Array.isArray(d.lessons)?d.lessons:[]}
 function academyProgress(completedIds,quizBest){
  const lessons=academyLessons();
  const done=new Set((Array.isArray(completedIds)?completedIds:[]).filter(id=>lessons.some(l=>l.id===id)));
@@ -4903,37 +5841,7 @@ function quizScore(lesson,chosenIndex){
  const correct=Number(chosenIndex)===lesson.quiz.answer;
  return{correct,rewardQex:correct?20:0};
 }
-function glossaryTerms(){
- return[
-  {term:'RSI',def:'Relative Strength Index (0–100): momentum gauge. Above 70 often called overbought, below 30 oversold — context, not a signal alone.'},
-  {term:'EMA',def:'Exponential Moving Average: average price weighting recent candles more. EMA20 vs EMA50 shows short-term trend direction.'},
-  {term:'MACD',def:'Moving Average Convergence Divergence: trend/momentum indicator from the gap between two EMAs and its signal line.'},
-  {term:'ATR',def:'Average True Range: typical candle size, a volatility measure used to place stops that fit current market noise.'},
-  {term:'ADX',def:'Average Directional Index: trend strength (not direction). Above ~25 usually means a real trend is present.'},
-  {term:'Bollinger Bands',def:'Bands around a moving average widened by volatility; price near a band means stretched relative to recent range.'},
-  {term:'Stop loss',def:'Pre-set exit price that caps a trade loss. Decided before entry, sized with position sizing.'},
-  {term:'Take profit',def:'Pre-set exit price that locks in a gain when the target is reached.'},
-  {term:'Position sizing',def:'Choosing trade size from account risk percent and stop distance so one loss stays survivable.'},
-  {term:'Leverage',def:'Borrowed exposure multiplier. x5 means a 20% adverse move wipes the margin. Scales risk, not edge.'},
-  {term:'Liquidation',def:'Forced close of a leveraged position when losses approach the margin posted.'},
-  {term:'Margin',def:'Collateral locked to open a leveraged position; maximum loss in isolated margin is that amount.'},
-  {term:'Funding rate',def:'Periodic payment between long and short perpetual-futures traders that keeps the contract near spot price.'},
-  {term:'Drawdown',def:'Fall from a portfolio peak. A 50% drawdown needs +100% to recover.'},
-  {term:'Expectancy',def:'Average profit per trade: win rate x avg win minus loss rate x avg loss.'},
-  {term:'Kelly fraction',def:'Growth-optimal bet size estimate from win rate and win/loss ratio; often halved in practice.'},
-  {term:'Backtesting',def:'Replaying a strategy on historical candles. Must include fees/slippage and avoid look-ahead bias.'},
-  {term:'Overfitting',def:'Tuning a strategy until history looks perfect; usually fails on new data.'},
-  {term:'Slippage',def:'Difference between expected and actual fill price, worse in fast or thin markets.'},
-  {term:'Liquidity',def:'How easily you can trade without moving the price; thin liquidity means wider spreads and slippage.'},
-  {term:'Spread',def:'Gap between best bid and best ask; a cost paid on every round trip.'},
-  {term:'DCA',def:'Dollar-cost averaging: buying fixed amounts on a schedule (or adding on dips) instead of timing one entry.'},
-  {term:'Grid trading',def:'Placing buy/sell orders at spaced price levels to harvest range movement.'},
-  {term:'Volatility',def:'Size of price swings. High volatility needs smaller size or wider stops for the same risk.'},
-  {term:'Market regime',def:'The current character of the market: trending, ranging, or high-volatility. Strategies fit regimes differently.'},
-  {term:'Paper trading',def:'Simulated trading with virtual money — exactly what this terminal does. No real orders, no real risk.'},
-  {term:'QEX',def:'Paper points inside this terminal, earned from paper trades, journaling and academy quizzes. Not a real token, no monetary value.'}
- ];
-}
+function glossaryTerms(){const d=quantData124();return d&&Array.isArray(d.glossary)?d.glossary:[]}
 function glossarySearch(query,terms){
  const list=Array.isArray(terms)?terms:glossaryTerms();
  const q=String(query||'').trim().toLowerCase();
@@ -5055,6 +5963,7 @@ function awardQexOnce(points,msgEl,label){
 }
 function renderAcademy(){
  const sum=$('academySummary'),list=$('academyLessons');if(!sum||!list)return;
+ if(!academyLessons().length){list.innerHTML='<p class="muted">Loading lessons…</p>';ensureDataChunk124(()=>{if(currentView==='academy')renderV74()});return}
  const prog=academyProgress(state.v74.completedLessons,state.v74.quizBest);
  sum.innerHTML=
   '<div class="dashbox"><label>LESSONS DONE</label><b>'+prog.done+' / '+prog.total+'</b><small>read + complete</small></div>'+
@@ -5214,7 +6123,7 @@ if(fxSwapBtn)fxSwapBtn.onclick=()=>{
  renderFx();v74Save();
 };
 setInterval(()=>{if(typeof currentView!=='undefined'&&currentView==='academy')try{renderClocks()}catch(e){}},1000);
-try{renderV74()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='academy')renderV74()}catch(e){}
 
 // ---- V75: command palette, notifications center, custom watchlists, screener, simulated calendar, portfolio import/export (paper only) ----
 function defaultV75(){
@@ -5445,7 +6354,7 @@ function renderScreener75(){
  body.innerHTML=rows.length?rows.map(r=>`<tr><td>${r.watchlisted?'⭐ ':''}<b>${esc(r.short)}</b></td><td>${fmtPrice(r.price)}</td><td style="color:${r.change>=0?'#a7f36b':'#ff8995'}">${r.change>=0?'+':''}${Number(r.change).toFixed(2)}%</td><td>${r.rsi===null?'—':Number(r.rsi).toFixed(1)}</td><td>${esc(r.signal)}</td><td><button type="button" class="scrchart" data-coin="${esc(r.symbol)}">Chart</button></td></tr>`).join('')
   :'<tr><td colspan="6" class="empty">No coins match these filters. Loosen the change / RSI range.</td></tr>';
  body.querySelectorAll('.scrchart').forEach(b=>b.onclick=()=>{selectAsset(b.dataset.coin);activateView('trade',{scroll:true})});
- const meta=$('screenerMeta');if(meta)meta.textContent=rows.length+' of 8 coins match · RSI/signal from loaded candles · paper research only';
+ const meta=$('screenerMeta');if(meta)meta.textContent=rows.length+' of '+COINS.length+' coins match · RSI/signal from loaded candles · paper research only';
 }
 function renderCalendar75(){
  const list=$('calendarList');if(!list)return;
@@ -5471,16 +6380,18 @@ function renderPalette(){
  const input=$('paletteInput'),list=$('paletteList');if(!input||!list)return;
  paletteResults=commandFilter(paletteCommands(),input.value,(state.v75||defaultV75()).recentCommands);
  if(paletteIndex>=paletteResults.length)paletteIndex=Math.max(0,paletteResults.length-1);
- list.innerHTML=paletteResults.length?paletteResults.map((c,i)=>`<li><button type="button" class="paletteitem${i===paletteIndex?' active':''}" data-cmd="${esc(c.id)}"><span>${esc(c.label)}</span><small>${esc(c.hint)}</small></button></li>`).join('')
-  :'<li class="muted">No matching command. Try a view name, a coin like BTC, or “export”.</li>';
+ list.innerHTML=paletteResults.length?paletteResults.map((c,i)=>`<li role="option" id="${paletteOptionId125(i)}" aria-selected="${i===paletteIndex}"><button type="button" tabindex="-1" class="paletteitem${i===paletteIndex?' active':''}" data-cmd="${esc(c.id)}"><span>${esc(c.label)}</span><small>${esc(c.hint)}</small></button></li>`).join('')
+  :'<li class="muted" role="option" aria-selected="false">No matching command. Try a view name, a coin like BTC, or “export”.</li>';
+ if(input){input.setAttribute('aria-expanded','true');if(paletteResults.length)input.setAttribute('aria-activedescendant',paletteOptionId125(paletteIndex));else input.removeAttribute('aria-activedescendant')}
  list.querySelectorAll('.paletteitem').forEach(b=>b.onclick=()=>runCommand75(b.dataset.cmd));
 }
 function openPalette(){
  const ov=$('paletteOverlay');if(!ov)return;
- ov.hidden=false;paletteIndex=0;
- const input=$('paletteInput');if(input){input.value='';renderPalette();input.focus()}
+ paletteIndex=0;
+ const input=$('paletteInput');if(input)input.value='';
+ openModal125(ov,input);renderPalette();
 }
-function closePalette(){const ov=$('paletteOverlay');if(ov)ov.hidden=true}
+function closePalette(){const ov=$('paletteOverlay');if(ov&&!ov.hidden)closeModal125(ov)}
 function runCommand75(id){
  closePalette();
  if(!state.v75)state.v75=defaultV75();
@@ -5527,6 +6438,8 @@ document.addEventListener('keydown',ev=>{
  if(ev.key==='Escape'){ev.preventDefault();closePalette()}
  else if(ev.key==='ArrowDown'){ev.preventDefault();paletteIndex=Math.min(paletteResults.length-1,paletteIndex+1);renderPalette()}
  else if(ev.key==='ArrowUp'){ev.preventDefault();paletteIndex=Math.max(0,paletteIndex-1);renderPalette()}
+ else if(ev.key==='Home'){ev.preventDefault();paletteIndex=0;renderPalette()}
+ else if(ev.key==='End'){ev.preventDefault();paletteIndex=Math.max(0,paletteResults.length-1);renderPalette()}
  else if(ev.key==='Enter'){const c=paletteResults[paletteIndex];if(c){ev.preventDefault();runCommand75(c.id)}}
 });
 const paletteBtnEl=$('paletteBtn');if(paletteBtnEl)paletteBtnEl.onclick=openPalette;
@@ -5579,7 +6492,7 @@ if(importFileEl)importFileEl.onchange=()=>{
  file.text().then(text=>{const box=$('exportBox');if(box)box.value=text;importPortfolio75(text)})
   .catch(()=>{const msg=$('importExportMsg');if(msg)msg.textContent='⚠ Could not read that file.'});
 };
-try{renderV75()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='workspace')renderV75()}catch(e){}
 
 // ---- V76: Charts Pro — multi-chart grid, depth chart, tape speed, footprint (simulated), volume + market profiles (paper only) ----
 function defaultV76(){
@@ -5934,7 +6847,7 @@ if(profileApplyBtn)profileApplyBtn.onclick=()=>{
  state.v76.valueAreaPct=Math.min(95,Math.max(50,Math.round(+$('valueAreaPct').value||70)));
  renderProfiles76();v76Save();
 };
-try{renderV76()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='charts')renderV76()}catch(e){}
 
 // ---- V77: Patterns — AI chart patterns, support/resistance, Fibonacci, Elliott (simulated), harmonics, candlestick scanner (paper only) ----
 function defaultV77(){
@@ -6300,7 +7213,7 @@ if(patternApplyBtn)patternApplyBtn.onclick=()=>{
  renderV77();v77Save();
  const m=$('patternMsg');if(m)m.textContent='Pattern settings saved to your account — paper only.';
 };
-try{renderV77()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='patterns')renderV77()}catch(e){}
 
 // ---- V78: Quant ML — neural-net simulator, genetic evolution, Monte Carlo, walk-forward, regime switching, Kelly (paper only) ----
 function defaultV78(){
@@ -6855,7 +7768,7 @@ if(quantApplyBtn)quantApplyBtn.onclick=()=>{
  readV78Settings();renderV78();v78Save();
  const m=$('quantMsg');if(m)m.textContent='Quant ML settings saved to your account — paper only.';
 };
-try{renderV78()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='quant')renderV78()}catch(e){}
 
 // ---- V79: DeFi Sim — dashboard/pools/farms, bridge, DEX swap, NFT sniper, gas tracker, wallet connect (simulated, paper only) ----
 function clamp79(v,lo,hi,fb){ const n=+v; return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):fb; }
@@ -7355,7 +8268,7 @@ if(gasAlertSaveBtn)gasAlertSaveBtn.onclick=()=>{
  renderV79();v79Save();
  $('gasMsg').textContent='⛽ Gas alert saved: tell me when simulated Ethereum standard gas is below '+state.v79.gasAlertGwei+' gwei.';
 };
-try{renderV79()}catch(e){}try{renderV80()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='defi')renderV79()}catch(e){}try{if(typeof currentView!=='undefined'&&currentView==='coach')renderV80()}catch(e){}
 
 // ---- V80: AI Coach — daily review, habit tracker, journal AI insights, performance attribution, BTC benchmark, export all (paper only) ----
 function clamp80(v,lo,hi,fb){ const n=+v; return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):fb; }
@@ -7794,7 +8707,7 @@ if(exportCopyBtn)exportCopyBtn.onclick=async()=>{
  try{await navigator.clipboard.writeText(text);$('exportMsg').textContent='📋 Summary copied to clipboard.';}
  catch(e){$('exportMsg').textContent=text;}
 };
-try{renderV80()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='coach')renderV80()}catch(e){}
 
 // ---- V82: mobile bottom nav, offline indicator, lazy views, accessibility, print, help FAQ (paper only) ----
 function defaultV81(){return{largeText:false,reduceMotion:false,highContrast:false,bottomNav:true,faqOpen:[],helpSeenAt:0,offlineEvents:0}}
@@ -7854,7 +8767,9 @@ function a11yClasses81(prefs){
 }
 var lazyRendered81=new Set(),lastOnline81=Date.now(),lazyRenderCount81=0;
 function announce81(view){
- const el=$('a11yAnnouncer');if(el)el.textContent='View: '+view+' (paper mode)';
+ const btn=document.querySelector('.sidenavbtn[data-view-target="'+view+'"]');
+ const label=btn?btn.textContent.trim():view;
+ try{announce125(label+' view. Paper mode.')}catch(e){const el=$('a11yAnnouncer');if(el)el.textContent='View: '+label+' (paper mode)'}
 }
 function syncBottomNav81(active){
  document.querySelectorAll('.bottomnavbtn[data-bottom-target]').forEach(b=>{
@@ -8162,7 +9077,7 @@ if(oscSelect82El)oscSelect82El.addEventListener('change',async()=>{
  renderV82();try{cacheLocal()}catch(e){}
  if(syncAuthFromStorage())await savePortfolio();
 });
-try{renderV82()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='indicators')renderV82()}catch(e){}
 
 
 // ---- V83: order-flow imbalance, delta divergence, CVD, spread history, slippage estimator, execution quality (paper only) ----
@@ -8461,7 +9376,7 @@ function renderV83(){
 }
 function scheduleFlowRender83(){
  const now=Date.now();if(now-lastFlowRender83<1000)return;lastFlowRender83=now;
- if(typeof currentView!=='undefined'&&currentView==='flow')try{renderV83()}catch(e){}
+ if(typeof currentView!=='undefined'&&currentView==='flow')try{if(typeof currentView!=='undefined'&&currentView==='flow')renderV83()}catch(e){}
 }
 const flowApply83=$('flowApply83');
 if(flowApply83)flowApply83.onclick=async()=>{
@@ -8480,7 +9395,7 @@ if(flowExportExec83)flowExportExec83.onclick=()=>{
  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
  const msg=$('flowMsg83');if(msg)msg.textContent='Execution-quality CSV exported ('+state.v83.executions.length+' snapshot(s)). Paper only.';
 };
-try{renderV83()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='flow')renderV83()}catch(e){}
 
 // ---- V84: Smart Money Concepts, Wyckoff, auction market theory, pairs stat-arb sim, mean-reversion + breakout scanners (paper only) ----
 function defaultV84(){return{lookback:100,swingStrength:2,pairA:'BTCUSDT',pairB:'ETHUSDT',zEntry:2,zExit:0.5,zStop:3.5,pairBudget:1000,feeBps:10,mrZ:2,breakoutLookback:20,pairsLog:[]}}
@@ -8990,7 +9905,7 @@ if(pairsRun84)pairsRun84.onclick=async()=>{
 };
 const pairsClear84=$('pairsClear84');
 if(pairsClear84)pairsClear84.onclick=async()=>{state.v84=sanitizeV84(state.v84);state.v84.pairsLog=[];lastPairsSim84=null;renderV84();await v84Save('Pairs simulation log cleared.')};
-try{renderV84()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='structure')renderV84()}catch(e){}
 
 // ---- V85: options Greeks dashboard, volatility smile, implied volatility, straddle/strangle, iron condor, delta hedging (paper only) ----
 function defaultV85(){return{symbol:'BTCUSDT',days:30,volPct:60,ratePct:2,strikePct:100,skew:0.35,curvature:1.2,contracts:1,ivType:'call',ivMarketPrice:0,straddleSide:'long',strangleWidthPct:10,condorWidthPct:10,condorWingPct:10,hedgeSteps:10,hedgeMovePct:2,feeBps:10,log:[]}}
@@ -9378,7 +10293,7 @@ const optClear85=$('optClear85');
 if(optClear85)optClear85.onclick=async()=>{state.v85=sanitizeV85(state.v85);state.v85.log=[];renderV85();await v85Save('Options simulation log cleared.')};
 const ivCalc85=$('ivCalc85');
 if(ivCalc85)ivCalc85.onclick=async()=>{readV85Form();renderV85();await v85Save('Implied volatility calculated.')};
-try{renderV85()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='options')renderV85()}catch(e){}
 
 
 // ---- V86: portfolio VaR/CVaR, stress testing, factor analysis, efficient frontier, Black-Litterman, risk parity (paper only) ----
@@ -9754,7 +10669,7 @@ function renderV86(){
  if(logBody)logBody.innerHTML=v.log.length?v.log.map(x=>'<tr><td>'+new Date(x.ts).toLocaleString()+'</td><td>'+x.confidence+'%</td><td>'+(x.varPct===null?'—':x.varPct.toFixed(2)+'%')+'</td><td>'+(x.cvarPct===null?'—':x.cvarPct.toFixed(2)+'%')+'</td><td>'+fmt(x.value)+'</td><td>'+esc(x.scenario)+'</td><td>'+(x.stressPnlPct===null?'—':x.stressPnlPct.toFixed(2)+'%')+'</td></tr>').join('')
   :'<tr><td colspan="7" class="empty">No saved risk snapshots yet — press Run &amp; log risk snapshot.</td></tr>';
  if(data.symbols.length<2||data.observations<10){
-  set('riskDetail86','Waiting for candles for at least 2 coins (all 8 load with market data)…');
+  set('riskDetail86','Waiting for candles for at least 2 coins (all 20 load with market data)…');
   lastRisk86=null;return;
  }
  const symbols=data.symbols,exposures=symbols.map(s=>(state.units[s]||0)*(state.prices[s]>0?state.prices[s]:(state.entries[s]||0)));
@@ -9836,7 +10751,7 @@ function renderV86(){
   const targets={CASH:0};SYMBOLS.forEach(s=>{targets[s]=0});
   symbols.forEach((s,i)=>{targets[s]=Math.round(chosen.weights[i]*1000)/10});
   state.v69.rebalance.targets=targets;
-  try{renderV69()}catch(e){}
+  try{if(typeof currentView!=='undefined'&&currentView==='earn')renderV69()}catch(e){}
   await v86Save('Rebalance targets set from '+kind+' allocation (no trades placed). Review in Portfolio → Rebalancing.');
  });
  const blBody=$('blBody86');
@@ -9862,7 +10777,7 @@ if(riskRun86)riskRun86.onclick=async()=>{
 };
 const riskClear86=$('riskClear86');
 if(riskClear86)riskClear86.onclick=async()=>{state.v86=sanitizeV86(state.v86);state.v86.log=[];renderV86();await v86Save('Risk snapshot log cleared.')};
-try{renderV86()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='portfoliorisk')renderV86()}catch(e){}
 
 
 // ---- V87: backtest walk-forward visual, strategy comparison matrix, parameter heatmap, overfitting detector, trade clustering, seasonality (paper only) ----
@@ -10396,7 +11311,7 @@ if(labBest87)labBest87.onclick=async()=>{
 };
 const labClear87=$('labClear87');
 if(labClear87)labClear87.onclick=async()=>{state.v87=sanitizeV87(state.v87);state.v87.log=[];renderV87();await v87Save('Backtest lab snapshot log cleared.')};
-try{renderV87()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='backtestlab')renderV87()}catch(e){}
 
 // ---- V88: AI news summarizer, simulated earnings calendar, macro dashboard, central-bank tracker, inflation tracker, yield curve (paper only, simulated data is fictional) ----
 function defaultV88(){return{region:'US',scenario:'base',summaryCount:5,earningsDays:30,seed:88,log:[]}}
@@ -10652,7 +11567,7 @@ if(macroLog88)macroLog88.onclick=async()=>{
 };
 const macroClear88=$('macroClear88');
 if(macroClear88)macroClear88.onclick=async()=>{state.v88=sanitizeV88(state.v88);state.v88.log=[];renderV88();await v88Save('Macro snapshot log cleared.')};
-try{renderV88()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='macro')renderV88()}catch(e){}
 
 
 // ---- V89: simulated social sentiment, influencer tracker, meme scanner, airdrop tracker, presale scanner, rug-pull detector (paper only, all data fictional) ----
@@ -10982,7 +11897,7 @@ if(buzzLog89)buzzLog89.onclick=async()=>{
 };
 const buzzClear89=$('buzzClear89');
 if(buzzClear89)buzzClear89.onclick=async()=>{state.v89=sanitizeV89(state.v89);state.v89.log=[];renderV89();await v89Save('Social buzz log cleared.')};
-try{renderV89()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='socialbuzz')renderV89()}catch(e){}
 
 
 // ---- V93: AI portfolio rebalancer auto, tax-loss harvesting, dividend tracker, bond ladder, real-estate simulator, retirement planner (paper only, simulated) ----
@@ -11247,7 +12162,7 @@ if(wealthLogBtn90)wealthLogBtn90.onclick=async()=>{
 };
 const wealthClear90=$('wealthClear90');
 if(wealthClear90)wealthClear90.onclick=async()=>{state.v90=sanitizeV90(state.v90);state.v90.log=[];renderV90();await v90Save('Wealth plan log cleared.')};
-try{renderV90()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='wealth')renderV90()}catch(e){}
 
 // ---- V93: game center trading game, prediction battle, daily challenges, spin wheel QEX, treasure hunt, leaderboard seasons (paper only, simulated) ----
 function defaultV91(){return{symbol:'BTCUSDT',seed:91,chips:1000,round:0,wins:0,losses:0,streak:0,bestStreak:0,
@@ -11582,7 +12497,7 @@ const gameSymbol91=$('gameSymbol91');
 if(gameSymbol91)gameSymbol91.onchange=async()=>{readGameSymbol91();renderV91();await v91Save('Game coin saved.')};
 const gameClear91=$('gameClear91');
 if(gameClear91)gameClear91.onclick=async()=>{const m=gameModel91(state.v91);state.v91=m.v;state.v91.log=[];renderV91();await v91Save('Game log cleared.')};
-try{renderV91()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='gamecenter')renderV91()}catch(e){}
 
 // ---- V93: AI avatar generator robot, NFT fusion, NFT staking QEX, collection floor simulated, trait rarity explorer, mint calendar (paper only, simulated) ----
 function defaultV92(){return{seed:92,
@@ -12402,7 +13317,7 @@ if(telegramForm93)telegramForm93.onsubmit=async ev=>{ev.preventDefault();const i
 document.querySelectorAll('.tgchip93').forEach(chip=>chip.onclick=async()=>{telegramPush93('user',chip.dataset.q);telegramPush93('bot',telegramCommand93(chip.dataset.q,telegramCtx93()));await v93Save('')});
 const telegramPushBtn93=$('telegramPush93');
 if(telegramPushBtn93)telegramPushBtn93.onclick=async()=>{const rep=lastReport93||generateReport93(false);telegramPush93('bot','📰 '+rep.summary);await v93Save('✈️ Daily report pushed to the simulated Telegram chat.')};
-try{renderV93()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='automation')renderV93()}catch(e){}
 
 // ---- V94: global settings — FR/ES/DE languages, RTL, MAD/EUR display, timezone, refresh, simulated cloud backup (paper only) ----
 function clamp94(v,lo,hi,fb){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):fb}
@@ -12507,7 +13422,7 @@ function renderV94(){
    +'<div class="dashbox"><label>CASH DISPLAY</label><b>'+esc(formatDisplay94(state.cash,v))+'</b><small>BTC '+esc(state.prices.BTCUSDT?formatDisplay94(state.prices.BTCUSDT,v):'—')+'</small></div>'
    +'<div class="dashbox"><label>TIMEZONE</label><b>'+esc(v.timezone==='auto'?zone+' (auto)':v.timezone)+'</b><small>'+esc(v.timezone==='auto'?new Date().toLocaleTimeString():nowFmt.time+' · '+nowFmt.date)+'</small></div>'
    +'<div class="dashbox"><label>DATA REFRESH</label><b>'+(v.refreshSec?v.refreshSec+'s':'Off')+'</b><small>Status: '+esc(plan.reason)+(v.pauseHidden?' · pauses when tab hidden':'')+'</small></div>'
-   +'<div class="dashbox"><label>BACKUP SLOTS (SIMULATED CLOUD)</label><b>'+v.backupSlots.length+' / 5</b><small>'+(v.autoBackup?'Auto-backup on save · ':'')+'metadata syncs to account, snapshot stays on this device</small></div>';
+   +'<div class="dashbox"><label>SERVER BACKUPS (REAL)</label><b>'+(serverBackups126?serverBackups126.length+' / 5':(auth.token?'—':'login'))+'</b><small>'+(v.autoBackup?'Auto-backup hourly · ':'')+(auth.token?'snapshots stored on your account, any device':'login for server backups; device slots below stay local')+'</small></div>';
  }
  const list=$('backupList94');
  if(list){
@@ -12527,6 +13442,7 @@ function renderV94(){
  if(rs){const plan=refreshPlan94(v,document.hidden,navigator.onLine);rs.textContent='Refresh: '+(v.refreshSec?('every '+v.refreshSec+'s'):'off')+' · status '+plan.reason+' · last '+(lastRefresh94?new Date(lastRefresh94).toLocaleTimeString():'—')}
 }
 async function createBackup94(name){
+ if(auth.token){try{const b=await createServerBackup126(name);v94Log('backup','Server backup "'+(b?b.name:name)+'" created.');await v94Save('☁️ Server backup saved on your account — restorable on any device. Paper data only.');return b}catch(e){await v94Save('⚠ Server backup failed: '+e.message);return null}}
  const payload=JSON.stringify(portfolioPayload());
  const slot=backupSlot94(payload,name||('Backup '+new Date().toLocaleString()),Date.now());
  try{localStorage.setItem('quant_backup94_'+slot.id,payload)}catch(e){await v94Save('⚠ Backup failed: device storage is full. Export JSON from Workspace instead.');return null}
@@ -12535,12 +13451,12 @@ async function createBackup94(name){
  state.v94.backupSlots=backupSlots94(state.v94.backupSlots,slot);
  dropped.forEach(s=>{try{localStorage.removeItem('quant_backup94_'+s.id)}catch(e){}});
  v94Log('backup','Backup "'+slot.name+'" created ('+slot.trades+' trades, hash '+slot.hash+').');
- await v94Save('☁️ Backup slot "'+slot.name+'" saved (simulated cloud: metadata in your account, snapshot on this device). Paper data only.');
+ await v94Save('💾 Device backup "'+slot.name+'" saved on this device only. Login for real server backups. Paper data only.');
  return slot;
 }
 async function restoreBackup94(id){
  let raw='';try{raw=localStorage.getItem('quant_backup94_'+id)||''}catch(e){}
- if(!raw){await v94Save('⚠ Snapshot not on this device — simulated cloud slots keep the snapshot locally, only metadata syncs. Create a backup on this device or import a JSON export.');return false}
+ if(!raw){await v94Save('⚠ Snapshot not on this device — device backups stay local. Use a server backup above or import a JSON export.');return false}
  let pf=null;try{pf=JSON.parse(raw)}catch(e){}
  if(!pf||typeof pf!=='object'){await v94Save('⚠ Backup snapshot is corrupted — nothing restored.');return false}
  applyPortfolio(pf);state.v94=sanitizeV94(state.v94);
@@ -12579,7 +13495,7 @@ const backupDownload94=$('backupDownload94');
 if(backupDownload94)backupDownload94.onclick=()=>{
  const blob=new Blob([JSON.stringify({app:'QUANT EXTREME AI',version:'V98',paperOnly:true,exportedAt:Date.now(),portfolio:portfolioPayload()},null,2)],{type:'application/json'});
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='quant-backup-v99.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
-try{renderV94()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='global')renderV94()}catch(e){}
 
 // ---- V95 final polish: changelog, audit, bundle report (paper only) ----
 function defaultV95(){return{seed:95,query:'',filter:'all',auditRuns:0,lastAuditAt:0,log:[]}}
@@ -12592,65 +13508,7 @@ function sanitizeV95(v){const d=defaultV95();if(!v||typeof v!=='object'||Array.i
   lastAuditAt:Number.isFinite(at)?Math.min(4102444800000,Math.max(0,at)):0,
   log:(Array.isArray(v.log)?v.log:[]).slice(-50).filter(x=>x&&typeof x==='object'&&['audit','changelog','seo','perf'].includes(x.kind))
    .map(x=>({ts:Math.min(4102444800000,Math.max(0,Math.round(Number(x.ts)||0))),kind:x.kind,text:typeof x.text==='string'?x.text.slice(0,300):''}))}}
-function changelog95(){return[
- {v:'V114',title:'Full audit fix: honest offline status, depth/trades retry, leaderboard profiles refresh, logout state reset, mobile grid fixes',items:['All 60 views + 928 buttons + 641 inputs audited headless in guest, logged-in and network-failure modes — 0 JS errors','Market-data failure now says unreachable/retrying instead of stuck Connecting; order book and live trades retry with honest text','Worker leaderboard prices via data-api.binance.vision (geo-block fix); copy-trader profiles refresh when leaderboard loads or fails','Logout now resets v101-v111 state and margins; guest avatar fixed; stale Arabic/V100 text removed']},
- {v:'V113',title:'Runtime fix: boot TDZ, Binance Vision data (451 fix), REST LIVE status, fresh-price trades, SL/TP exits ignore cooldown',items:['Fixed startup crash that left nav/language/clock dead','Market data via data-api.binance.vision + data-stream (api.binance.com is geo-restricted)','Accurate REST LIVE / WS LIVE status','Manual trades fetch a fresh price first; robot cooldown never blocks stop-loss/take-profit exits']},
- {v:'V112',title:'Dashboard fix + full mobile responsive + Arabic removed + cookie banner fix',items:['Dashboard works for guests with login prompt','100% mobile responsive: tables scroll, grids stack, no horizontal overflow','Arabic and RTL removed — EN/FR/ES/DE only, default EN','Accept all cookie button fixed with early inline handler and top z-index']},
- {v:'V111',title:'Quantum Lab: circuit simulator + QAOA portfolio optimization + quantum random + entanglement visual + qubit portfolio + quantum risk (all simulated)',items:['Quantum computing simulator: state-vector up to 6 qubits, H/X/Y/Z/S/T/RX/RY/RZ/CNOT/CZ/SWAP gates, presets, measurement shots, entropy, Bloch vector (Alt+~ Quantum Lab)','Portfolio quantum optimization: QUBO asset selection solved with simulated QAOA (grid-searched angles, 1-3 layers) vs exact classical optimum','Quantum random: simulated QRNG bits from a seeded PRNG with balance/chi-square/runs stats — reproducible, not true quantum entropy','Entanglement visual: Bell/singlet/GHZ/W/product states, correlation graph, concurrence, reduced entropy, CHSH vs classical bound 2','Qubit portfolio: separate $10,000 paper account rebalanced to QAOA weights at live prices, 0.1% simulated fees','Quantum risk: Monte Carlo VaR/CVaR plus simulated amplitude-estimation error model, noise/decoherence reliability','Worker persists/sanitizes v111; health reports V111 — simulated quantum, no hardware, no real orders']},
- {v:'V110',title:'AI Agents: swarm trading + multi-agent debate + agent leaderboard + agent memory + agent tools + safety guardrails (all simulated)',items:['Agent swarm: 8 specialist personas vote from live price/RSI/EMA/MACD/ATR/volume/sentiment, weighted consensus sizes a paper trade on a separate $10,000 virtual account (Alt+= AI Agents)','Multi-agent debate: bull vs bear vs risk over 1–5 rounds with a judge score, verdict and named dissent — simulated reasoning, not a real LLM','Agent leaderboard: seeded simulated season stats merged with attribution from your paper swarm sells — not real traders or performance','Agent memory: store observations/lessons/risk rules per agent (cap 50) and recall by keyword + importance','Agent tools: allowlisted local tools only (price, RSI, position sizer, risk check, sentiment scan, memory recall) — no network, real-order attempts refused','Safety guardrails: kill switch, allowlist, agreement/position/leverage/daily caps and human approval override consensus — paper only, always','Worker persists/sanitizes v110; health reports V110 — simulated agents, no real orders']},
- {v:'V109',title:'Blockchain: explorer + block producer + transaction pool + smart contract simulator + token factory + consensus simulator (all simulated)',items:['Blockchain explorer: seeded QuantChain history, produced blocks marked, search by height/hash/address/tx/token (Alt+- Blockchain)','Transaction pool: fee-tip ordering, eligible vs stuck below base fee, congestion and validation with simulated balance','Block producer: packs eligible transactions by tip to the gas limit, burns base fee, pays reward + tips in simulated QNT','Smart contract simulator: vault/token/escrow/voting templates, deploy cost, state transitions and reverts','Token factory: simulated token creation with distribution, tax/owner warnings and honeypot-style red flags — not a real token','Consensus simulator: PoW/PoS/DPoS attack threshold, finality, Nakamoto coefficient and simulated attack cost','Worker persists/sanitizes v109; health reports V109 — paper only, no real blockchain or wallet']},
- {v:'V108',title:'Exchange: central exchange simulator + matching engine + market maker simulator + listing simulator + IEO launchpad + QEX utility (all simulated)',items:['Central exchange simulator: seeded pairs/volume/users, live prices where available, maker/taker fee schedule, deposits and withdrawals disabled (Alt+` Exchange)','Matching engine: price-time priority order book, limit/market orders, partial fills, resting remainder, taker fees with QEX discount','Market maker simulator: two-sided quote ladder, inventory skew, spread-capture estimate with adverse-selection warning','Listing simulator: weighted liquidity/community/audit/tokenomics/team/volume score, list/review/reject decision, QEX listing fee and timeline','IEO launchpad: hardcap, oversubscription, pro-rata allocation with refund, TGE + monthly vesting schedule and scenario ROI','QEX utility: paper-point fee tiers, effective maker/taker fees, IEO boost, simulated staking yield and fee burn — not a real token','Worker persists/sanitizes v108; health reports V108 — paper only, no real exchange or orders']},
- {v:'V107',title:'Hedge Fund: AI hedge fund simulator + fund manager mode + investor dashboard + NAV calculator + performance fees + fund report (all simulated)',items:['AI hedge fund simulator: seeded daily NAV path per strategy (long/short, market neutral, trend, arbitrage, global macro) with leverage caps, Sharpe, drawdown and win days (Alt+\\ Hedge Fund)','Fund manager mode: gross/net exposure, cash buffer, concentration and rule-based manager decisions','Investor dashboard (simulated): ownership, value, P/L, lockup status and simulated subscriptions issued at NAV','NAV calculator: (holdings + cash - liabilities - accrued fees) / shares, strike the simulated NAV','Performance fees simulator: 2 and 20 with hurdle and high-water mark, crystallization and net NAV after fees','Fund report: downloadable simulated investor letter in markdown','Worker persists/sanitizes v107; health reports V107 — paper only, no real fund or investors']},
- {v:'V106',title:'Metaverse: trading floor + VR mode + 3D chart + avatar trader + virtual office + spatial dashboard (all simulated)',items:['Metaverse trading floor: walk your avatar around a simulated floor with 8 coin zones, live prices and simulated crowd activity (Alt+[ Metaverse)','VR mode simulated: stereoscopic split-screen preview with FOV and comfort settings — no headset, no WebXR session','3D chart: isometric bar chart built from live candles of the selected coin','Avatar trader: name, style and colour, XP and levels earned from paper activity','Virtual office: simulated desk themes and visitors for your paper HQ','Spatial dashboard: floating panels arranged in simulated 3D space with layout presets','Worker persists/sanitizes v106; health reports V106 — paper only']},
- {v:'V105',title:'Signal Market: AI signal marketplace + strategy NFT + copy-robot leaderboard + signal accuracy tracker + premium tiers + QEX credits (all simulated)',items:['AI signal marketplace: 8 seeded simulated providers with simulated stats, subscribe with credits, latest simulated signal feed, publish your own signal','Strategy NFT: mint simulated collectibles with credits, rarity by strategy score (common/rare/epic/legendary) — not on a blockchain','Copy-robot leaderboard: 8 seeded simulated robots ranked by simulated P/L, copy with a paper allocation for a 5-credit fee','Signal accuracy tracker: real entry-vs-exit math on signals you track — accuracy, average/best/worst return, too-few-samples verdict','Premium tiers: Free / Pro / Elite simulated tiers bought with credits for 30 days, never real money','Credits system (QEX): buy credit packs with QEX paper points, claim 10 daily credits, full credit ledger','Worker persists/sanitizes v105; health reports V105 — paper only']},
- {v:'V104',title:'Deeper Simulation: agent-based market + order book + AMM pool + liquidation cascade + flash crash + whale manipulation (educational)',items:['Agent-based market simulator: trend / mean-reversion / noise / market-maker agents, seeded and reproducible (Alt+\' Simulation Lab)','Order book simulator: generated bid/ask ladder, spread, imbalance, market-order walk with VWAP + slippage','AMM liquidity pool simulator: constant-product x*y=k swap quote, fee, price impact, impermanent loss vs holding','Liquidation cascade simulator: leveraged longs liquidating in waves, forced selling pushing price lower','Flash crash simulator: sudden drop, trough and recovery path with drawdown and stop-loss lessons','Whale manipulation simulator — educational only: spoof walls / pump-and-dump anatomy, detection signals and defenses, never instructions for real markets','Worker persists/sanitizes v104; health reports V104 — paper only']},
- {v:'V103',title:'Product Polish: onboarding wizard + empty states + loading skeletons + toast system + confirm dialogs + undo/redo',items:['Five-step onboarding wizard (goal, coin, paper risk style) that applies undoable settings and auto-shows once for new paper accounts (Alt+; Polish)','Live empty states for positions, trades, alerts, journal, NFTs and news — each with one useful next step and dismiss','Loading skeletons with shimmer (reduced-motion respected) and a simulated-refresh demo','Toast system: success/info/warn/error, action buttons, position + duration preferences, logged history','Confirm dialogs for destructive paper actions — Esc/backdrop cancels, focus starts on the safe choice','Undo/redo paper-state snapshots with Ctrl+Z / Ctrl+Shift+Z and toast actions','Worker persists/sanitizes v103; health reports V103 — paper only']},
- {v:'V102',title:'Verified Record: paper hash chain + trade proof export + performance certificate + audit trail + tamper detector + simulated public profile',items:['Tamper-evident hash chain over paper trades with anchorable head hash (Alt+/ Verified) — browser checksum, not a blockchain or third-party verification','Trade proof export (JSON + markdown + copy summary) and a paste-to-verify proof checker that recomputes chain and stats','Simulated grade A–F paper performance certificate from real paper stats, downloadable as markdown','Audit trail of anchor/verify/proof/certificate/tamper/profile actions with filter, search and markdown export','Tamper detector vs anchor (ok/extended/missing/mismatch/broken) plus a forge-a-copy demo that never touches real trades','Simulated public profile preview with visibility toggles and share text — nothing is published, no email shown','Worker persists/sanitizes v102; health reports V102 — paper only']},
- {v:'V101',title:'Research Lab: notebook + hypothesis tester + experiment tracker + data quality + seeds + report export',items:['Research notebook with tags, pinning, search and tag filter (Alt+, Research)','Hypothesis tester on live candles with supported/refuted/inconclusive/insufficient verdicts — in-sample only','Experiment tracker ranked by metric, candle data-quality score, reproducibility seeds and markdown research report','Worker persists/sanitizes v101; health reports V101 — paper only']},
- {v:'V100',title:'Grand finale: celebration dashboard + all-features index + final QA report + deployment guide + maintenance plan + V101+ roadmap',items:['Celebration dashboard with live paper stats, milestones V26→V100 and a one-time +100 QEX paper-points bonus (Alt+. Finale)','Searchable all-features index across 49 views — click any feature to open its view','Final QA report: automated + manual acceptance checklist with markdown download','Deployment guide: GitHub Pages + Cloudflare Pages frontend, Worker redeploy with byte-size verification, secrets, health check, rollback','Maintenance plan: daily/weekly/monthly/quarterly care plus incident playbook','Future roadmap V101+ with the paper-only safety boundary','Worker persists/sanitizes v100; health reports V100 — paper only']},
- {v:'V99',title:'Launch kit: checklist + marketing kit + social share cards + press kit + onboarding tour + simulated feedback',items:['Launch checklist: 16 grouped readiness items with progress and copyable summary (Alt+8 Launch)','Marketing kit: copy-ready X / Telegram / WhatsApp posts, taglines and hashtags — honest paper wording, no profit promises','Social share cards from live paper stats with PNG download and copyable share text','Press kit: boilerplate, fast facts, features and FAQ, downloadable as markdown — no invented users or performance','Onboarding tour: 8 guided steps that open each view','Feedback form — simulated, saved to your account only, sent nowhere','Worker persists/sanitizes v99; health reports V100 — paper only']},
- {v:'V98',title:'Trust center: final security audit + privacy center + terms + cookie consent + simulated data deletion + status page',items:['Final security audit: scored checks over paper boundary, OTP, secrets, leaderboard privacy, risk guards and sanitizing (Alt+7 Trust)','Privacy center: what is stored, never collected, your controls, export and clear-local-data','Terms page with saved acceptance (paper only, not financial advice)','Cookie/storage consent banner: essential only by default, analytics/marketing off and unused','Data deletion request lifecycle — simulated, deletes nothing','Status page from live browser signals + Worker health check, no invented uptime','Worker persists/sanitizes v98; health reports V98 — paper only']},
- {v:'V97',title:'Studio: live TV chart + presentation mode + clean screenshot + embed generator + API playground + developer docs',items:['Live TV chart mode: fullscreen hero candles with EMA20, quad wall of 4 coins, auto-rotation (Alt+6 Studio)','Presentation mode: market / portfolio / risk decks built from live paper data, arrow keys, auto-advance','Screenshot mode: clean 1200x630 PNG share card, hide-balance option, copy text','Embed widget generator: ticker / chart / portfolio / leaderboard iframes with clean embed mode','API playground (simulated, no network, no keys) and searchable developer docs','Worker persists/sanitizes v97; health reports V97 — paper only']},
- {v:'V96',title:'Copilot + smart search + activity timeline + favorites + workspace layouts + shortcuts panel',items:['Floating AI copilot on every view with quick chips and view navigation (rule-based, paper only)','Smart search across views, coins, paper trades, alerts, strategies, NFTs and news','Recent activity timeline merging trades, robot log, alerts, news and visited views','Pin favorite views to the sidebar; workspace layout presets + saved layouts','Keyboard shortcuts panel (Alt+5 copilot, Ctrl+/ toggle copilot, ? shortcuts)']},
- {v:'V95',title:'Final polish audit + bug hunt + performance + SEO + landing hero + changelog',items:['Client-side polish audit: duplicate IDs, nav/view parity, alt text, button types, SEO meta, bundle sizes','Bug fixes: 3 untyped buttons, roadmap V80/V81 merge, hero wall-of-text','Open Graph, Twitter card, canonical, robots and JSON-LD WebApplication meta','Preconnect/dns-prefetch hints and deferred app script','Concise landing hero with feature cards and searchable changelog page']},
- {v:'V94',title:'Global Settings: FR/ES/DE + RTL + MAD/EUR + timezone + refresh + simulated cloud backup',items:['Five interface languages with RTL improvements','Display currency USD/EUR/MAD at indicative offline rates','Timezone-aware clock, configurable refresh, 5 backup slots']},
- {v:'V93',title:'Automation Center: voice, daily report, smart alerts, rules, webhook/Telegram sims',items:['Browser voice assistant','Multi-condition smart alerts and IF-THEN automation']},
- {v:'V92',title:'NFT Lab: avatar generator, fusion, staking QEX, floor, trait rarity, mint calendar',items:['Procedural robot avatars','Fuse and stake simulated NFTs for QEX paper points']},
- {v:'V91',title:'Game Center: trading game, prediction battle, challenges, spin wheel, treasure hunt, seasons',items:['Chip-based games, QEX prizes have no value']},
- {v:'V90',title:'Wealth Planner: auto-rebalancer, tax-loss harvesting, dividends, bonds, real estate, retirement',items:['All simulated planning tools']},
- {v:'V89',title:'Social Buzz: simulated sentiment, influencers, meme scanner, airdrops, rug detector',items:['Deterministic fictional data, no claim/buy links']},
- {v:'V88',title:'Macro & News desk: AI summarizer, simulated earnings/macro/central banks/yield curve',items:['Extractive headline summarizer']},
- {v:'V87',title:'Backtest Lab: walk-forward, strategy matrix, parameter heatmap, overfitting, clustering, seasonality',items:['Out-of-sample validation tools']},
- {v:'V86',title:'Portfolio Risk: VaR/CVaR, stress, factors, frontier, Black-Litterman, risk parity',items:['Paper portfolio risk analytics']},
- {v:'V85',title:'Options Greeks, volatility smile, IV calculator, condors, delta hedging',items:['Black-Scholes simulators']},
- {v:'V84',title:'Market Structure: SMC, Wyckoff, auction profile, pairs stat-arb, scanners',items:['Order blocks, FVG, liquidity, POC/value area']},
- {v:'V83',title:'Order Flow: imbalance, delta, CVD, divergence, spread history, slippage, execution quality',items:['Live depth and aggTrade analytics']},
- {v:'V82',title:'Advanced indicators + chart overlay selector',items:['Ichimoku, VWAP, Supertrend, SAR, Stochastic, CCI, Williams %R, OBV']},
- {v:'V81',title:'Mobile bottom nav, offline banner, lazy views, accessibility, Help FAQ',items:['Skip link, announcer, print styles']},
- {v:'V80',title:'AI Coach: daily review, habits, journal insights, attribution, BTC benchmark, export all',items:['Graded paper-trading review']},
- {v:'V79',title:'DeFi Sim: dashboard, pools, bridge, DEX swap, NFT sniper, gas, wallet sim',items:['No real wallet or seed phrase']},
- {v:'V78',title:'Quant ML: neural net, genetic, Monte Carlo, walk-forward, regime HMM, Kelly',items:['Browser-trained research models']},
- {v:'V77',title:'Patterns: support/resistance, Fibonacci, Elliott sim, harmonics, candlestick scanner',items:['Heuristic pattern detection']},
- {v:'V76',title:'Charts Pro: multi-chart grid, depth chart, tape speed, footprint, volume/market profiles',items:['Advanced charting panels']},
- {v:'V75',title:'Command palette, notifications, watchlists, screener, calendar sim, import/export',items:['Productivity workspace']},
- {v:'V74',title:'Academy, glossary, scenario replay, risk calculators, FX, world clocks',items:['Learning tools']},
- {v:'V73',title:'Copy profiles, backtest report, snapshot share, performance, goals, compound',items:['Reporting tools']},
- {v:'V72',title:'Forecast bands, volatility index, liquidation heatmap, funding, open interest, whale wallets',items:['Derivatives data sims']},
- {v:'V71',title:'Pro orders, margin sim, prediction market, launchpad, referral, security score',items:['Simulated pro tools']},
- {v:'V70',title:'Advisor, sentiment, on-chain sim, competitions, install guide, theme editor',items:['Personalisation']},
- {v:'V69',title:'Rebalancing, staking/lending sims, NFT QEX market, tournaments, simulated API keys',items:['Earn & Compete view']},
- {v:'V68',title:'Grid bot, DCA bot, arbitrage scanner, options/futures sims, tax report',items:['Bots & Derivatives view']},
- {v:'V67',title:'AI chat, strategy builder, social feed, badges, chart drawings, multi-account',items:['Six paper accounts']},
- {v:'V66',title:'Lab ensemble + optimizer, QEX paper points, roadmap, 777 simulated NFTs',items:['Mint NFTs with QEX in the Marketplace']},
- {v:'V34',title:'AI Trading Engine: scanner, trend, confirmation, smart entry, leverage/cooldown discipline',items:['Advanced risk gates override AI signals']},
- {v:'V33',title:'3Commas-style terminal: sidebar, chart center, order panel, time-sorted lists',items:['Terminal layout']},
- {v:'V32',title:'CoinMarketCap market data',items:['Dominance, market cap, ranks via Worker proxy']},
- {v:'V31',title:'Live WebSocket data: prices, candles, trade feed, order book',items:['Auto-reconnect with REST fallback']},
- {v:'V30',title:'Journal, risk manager, multi-timeframe consensus, allocation, sound alerts',items:['Paper discipline tools']},
- {v:'V29',title:'AI analysis score, crypto news, Fear & Greed, copy trading, PWA',items:['Installable app']},
- {v:'V28',title:'Backtesting, price alerts, leaderboard, dark/light, Arabic/English',items:['Strategy testing']},
- {v:'V27',title:'8 coins, candlestick chart, email trade alerts, P/L stats',items:['First big upgrade']},
- {v:'V26',title:'Foundation: static terminal, Binance prices, RSI/EMA/MACD, $10,000 paper balance',items:['Where it started']}]}
+function changelog95(){const d=quantData124();return d&&Array.isArray(d.changelog)?d.changelog:[]}
 function filterChangelog95(entries,query,filter){const list=Array.isArray(entries)?entries:[];
  const q=String(query||'').trim().toLowerCase();const f=['all','major','recent'].includes(filter)?filter:'all';
  const major=new Set(['V26','V27','V28','V29','V30','V31','V32','V33','V34','V66']);
@@ -12708,6 +13566,7 @@ function runAudit95(){const ids=[...document.querySelectorAll('[id]')].map(e=>e.
  const bundle=bundleReport95(performance.getEntriesByType?performance.getEntriesByType('resource'):[]);
  return{checks,summary:auditSummary95(checks),bundle,seo}}
 function renderV95(){const list=$('changelogList95');if(!list)return;
+ if(!changelog95().length){list.innerHTML='<p class="muted">Loading changelog…</p>';ensureDataChunk124(()=>{if(currentView==='changelog')renderV95()});return}
  state.v95=sanitizeV95(state.v95);
  const q=$('changelogSearch95'),f=$('changelogFilter95');
  if(q&&document.activeElement!==q)q.value=state.v95.query;
@@ -12732,7 +13591,7 @@ if(auditRun95El)auditRun95El.onclick=async()=>{const r=runAudit95();const box=$(
   +'<h3>Bundle (real transfer sizes)</h3>'+(r.bundle.count?'<p>Total transferred <b>'+Math.round(r.bundle.totalTransfer/1024)+' KB</b> for '+Math.round(r.bundle.totalDecoded/1024)+' KB decoded ('+r.bundle.savingsPct+'% compression saving) across '+r.bundle.count+' resources. Largest: '+esc(r.bundle.largest)+'.</p><ul class="auditlist">'+r.bundle.rows.slice(0,8).map(x=>'<li>'+esc(x.name)+' — '+Math.round(x.transfer/1024)+' KB transferred · '+x.duration+' ms</li>').join('')+'</ul>':'<p class="muted">Resource timings unavailable (cached or browser-restricted).</p>');
  const m=$('auditMsg95');if(m)m.textContent='Audit #'+state.v95.auditRuns+' complete: '+r.summary.passed+'/'+r.summary.total+' passed.';
  await v95Save('Polish audit: '+r.summary.passed+'/'+r.summary.total+' passed, grade '+r.summary.grade+', bundle '+Math.round(r.bundle.totalTransfer/1024)+' KB transferred.')};
-try{renderV95()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='changelog')renderV95()}catch(e){}
 
 
 // ---- V96: floating AI copilot, smart search, activity timeline, favorites, workspace layouts, shortcuts panel (paper only) ----
@@ -12899,6 +13758,7 @@ function applyLayout96(){
  document.body.dataset.layout96=preset.id;
  document.body.dataset.density96=state.v96.density;
  document.body.dataset.sidebar96=preset.sidebar;
+ try{syncSidebarA11y125()}catch(e){}
  try{localStorage.setItem('quant_layout96',JSON.stringify({layout:preset.id,density:state.v96.density}))}catch(e){}
  return preset;
 }
@@ -13041,7 +13901,7 @@ if(copilotFab96El)copilotFab96El.onclick=async()=>{
  await v96Save(state.v96.copilotOpen?'Copilot opened':'Copilot closed','copilot');
 };
 const copilotClose96El=$('copilotClose96');
-if(copilotClose96El)copilotClose96El.onclick=async()=>{state.v96.copilotOpen=false;renderCopilot96();await v96Save('Copilot closed','copilot')};
+if(copilotClose96El)copilotClose96El.onclick=async()=>{state.v96.copilotOpen=false;renderCopilot96();if(copilotFab96El)copilotFab96El.focus();await v96Save('Copilot closed','copilot')};
 const copilotForm96El=$('copilotForm96');
 if(copilotForm96El)copilotForm96El.onsubmit=async ev=>{
  ev.preventDefault();const inp=$('copilotInput96');const q=inp?inp.value:'';if(inp)inp.value='';
@@ -13070,12 +13930,12 @@ document.addEventListener('keydown',ev=>{
  if((ev.ctrlKey||ev.metaKey)&&ev.key==='/'){ev.preventDefault();if(copilotFab96El)copilotFab96El.click();return}
  if(typing)return;
  if(ev.key==='?'){ev.preventDefault();state.v96.shortcutsSeen=true;activateView('copilot',{scroll:true});setTimeout(()=>{const el=$('shortcutsPanel96');if(el)el.scrollIntoView({behavior:'smooth'})},80)}
- if(ev.key==='Escape'&&state.v96&&state.v96.copilotOpen){state.v96.copilotOpen=false;renderCopilot96()}
+ if(ev.key==='Escape'&&state.v96&&state.v96.copilotOpen){state.v96.copilotOpen=false;renderCopilot96();if(copilotFab96El)copilotFab96El.focus()}
 });
 try{applyLayout96()}catch(e){}
 try{renderPins96()}catch(e){}
 try{renderCopilot96()}catch(e){}
-try{renderV96()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='copilot')renderV96()}catch(e){}
 
 
 // ---- V97: live TV chart, presentation, screenshot, embed generator, API playground, developer docs (paper only) ----
@@ -13148,7 +14008,7 @@ function presentationSlides97(deck,ctx){
   {title:'Safety boundary',kicker:'Paper only',bullets:['No real exchange orders','No withdrawals','No token sale','Real money stays off without approval and legal review']}];
  return[
   {title:short+' market brief',kicker:'QUANT EXTREME AI V100',bullets:[short+' '+money(prices[sym])+' ('+pct(changes[sym])+' 24h)','Signal '+(c.signal||'HOLD'),'Fear & Greed '+(c.fearGreed===null||c.fearGreed===undefined?'—':c.fearGreed),'Live Binance public data, paper terminal']},
-  {title:'Market movers',kicker:'24 hours',bullets:['Strongest '+top.s.replace('USDT','')+' '+pct(top.change),'Weakest '+bottom.s.replace('USDT','')+' '+pct(bottom.change),'8 coins tracked: BTC ETH SOL BNB XRP ADA DOGE SHIB','Prices refresh live in the terminal']},
+  {title:'Market movers',kicker:'24 hours',bullets:['Strongest '+top.s.replace('USDT','')+' '+pct(top.change),'Weakest '+bottom.s.replace('USDT','')+' '+pct(bottom.change),'20 coins tracked: BTC ETH SOL BNB XRP ADA DOGE SHIB TRX LINK AVAX XLM SUI HBAR LTC DOT BCH NEAR UNI PEPE','Prices refresh live in the terminal']},
   {title:'AI view',kicker:'Ensemble',bullets:['RSI, EMA, MACD, Bollinger, ADX, volume, momentum','Confidence is a score, not a guarantee','Poor liquidity and abnormal volatility block entries','Confirmation required before robot buys']},
   {title:'Paper portfolio',kicker:'Virtual $10,000',bullets:['Value '+money(value),'P/L '+money(pnl)+' ('+pct(pnl/100)+')','Open positions '+(Number(c.openPositions)||0),'Robot '+(c.robotOn?'ON':'OFF')+' — paper only']}];
 }
@@ -13368,7 +14228,7 @@ if(tvForm97)tvForm97.onsubmit=async ev=>{ev.preventDefault();
  state.v97.tvSymbol=$('tvSymbol97').value;state.v97.tvInterval=$('tvInterval97').value;
  state.v97.tvLayout=$('tvLayout97').value;state.v97.tvRotateSec=Number($('tvRotateSec97').value)||15;
  state.v97.tvAutoRotate=$('tvAutoRotate97').checked;
- if(state.v97.tvInterval!==state.timeframe){state.timeframe=state.v97.tvInterval;document.querySelectorAll('.tfbtn').forEach(b=>b.classList.toggle('active',b.dataset.tf===state.timeframe));try{load()}catch(e){}try{restartLiveStreams()}catch(e){}}
+ if(state.v97.tvInterval!==state.timeframe){state.timeframe=state.v97.tvInterval;document.querySelectorAll('.tfbtn').forEach(b=>{const on=b.dataset.tf===state.timeframe;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))});try{load()}catch(e){}try{restartLiveStreams()}catch(e){}}
  renderV97();await v97Save('TV '+state.v97.tvSymbol+' '+state.v97.tvInterval+' '+state.v97.tvLayout,'tv');
  const m=$('tvMsg97');if(m)m.textContent='TV settings saved — '+tvLayout97(state.v97.tvLayout).label+', rotation '+(state.v97.tvAutoRotate?'every '+state.v97.tvRotateSec+'s':'off')+'.'};
 const tvLaunch97=$('tvLaunch97');
@@ -13473,7 +14333,7 @@ try{
   const m=location.hash.match(/symbol=([A-Z]+USDT)/);
   if(m&&SYMBOLS.includes(m[1]))selectAsset(m[1]);}
 }catch(e){}
-try{renderV97()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='studio')renderV97()}catch(e){}
 
 
 // ---- V98: final security audit, privacy center, terms, cookie consent, simulated data deletion, status page (paper only) ----
@@ -13790,7 +14650,7 @@ document.querySelectorAll('[data-trust98]').forEach(b=>b.onclick=()=>{
  const target={privacy:'privacyPanel98',terms:'termsPanel98',status:'statusPanel98'}[b.dataset.trust98];
  const el=target?$(target):null;if(el)setTimeout(()=>el.scrollIntoView({behavior:'smooth'}),50);
 });
-try{renderV98()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='trust')renderV98()}catch(e){}
 
 // ---- V99: launch checklist, marketing kit, social share cards, press kit, onboarding tour, simulated feedback (paper only) ----
 function launchChecklistItems99(){return[
@@ -13844,7 +14704,7 @@ function socialShareCard99(ctx,template){
  const pnlPct=Math.round((value/10000-1)*10000)/100;
  const cards={
   launch:{kicker:'QUANT EXTREME AI V100',title:'Paper trading terminal',subtitle:'Live prices, AI scanner, robot simulator and backtesting — $10,000 virtual balance.',
-   bullets:['8 coins live','49 views · 4 languages','Virtual money only — no real orders']},
+   bullets:['20 coins live','49 views · 4 languages','Virtual money only — no real orders']},
   portfolio:{kicker:'QUANT EXTREME AI V100',title:'My paper portfolio',subtitle:'Value $'+value.toLocaleString('en-US',{maximumFractionDigits:0})+' ('+(pnlPct>=0?'+':'')+pnlPct+'% vs $10,000 start).',
    bullets:['Cash $'+Math.max(0,Number(c.cash)||0).toLocaleString('en-US',{maximumFractionDigits:0}),(Number(c.openPositions)||0)+' open paper position(s)','Virtual money only — paper trading']},
   robot:{kicker:'QUANT EXTREME AI V100',title:'Disciplined paper robot',subtitle:'AI-confirmed entries with stop-loss, take-profit, cooldown and drawdown guards.',
@@ -13859,7 +14719,7 @@ function socialShareCard99(ctx,template){
 function pressKit99(section){
  const docs=[
   {id:'boilerplate',title:'Boilerplate',body:['QUANT EXTREME AI is a free, browser-based paper-trading terminal for crypto markets. It combines live public prices for eight major coins with an AI market scanner, a disciplined trading-robot simulator, backtesting and portfolio risk analytics — all with a $10,000 virtual balance. There are no deposits, no real exchange orders and no withdrawals: the product exists so people can learn and test strategies without risking real money.']},
-  {id:'facts',title:'Fast facts',body:['Version: V114. Views: 60. Languages: English, French, Spanish, German. Coins: BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB. Starting balance: $10,000 virtual. Simulated collection: 777 Robot Mechanic NFTs minted with QEX paper points. Login: email OTP, no passwords stored. Price: free. Real money at risk: $0.']},
+  {id:'facts',title:'Fast facts',body:['Version: V126. Views: 60. Languages: English, French, Spanish, German. Coins (top 20): BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB, TRX, LINK, AVAX, XLM, SUI, HBAR, LTC, DOT, BCH, NEAR, UNI, PEPE. Starting balance: $10,000 virtual. Simulated collection: 777 Robot Mechanic NFTs minted with QEX paper points. Login: email OTP, no passwords stored. Price: free. Real money at risk: $0.']},
   {id:'features',title:'Feature list',body:['Live market data (Binance WebSocket + CoinMarketCap stats), AI scanner with multi-timeframe consensus, paper robot with confirmation gates, cooldown, stop-loss/take-profit, trailing stop, drawdown and daily-loss guards, advanced backtesting with walk-forward validation, portfolio risk (VaR/CVaR, stress tests, frontier), strategy builder, grid/DCA/options/futures simulators, journal, leaderboard, academy, copilot, studio embeds, trust center with security audit, privacy center, terms and status page.']},
   {id:'safety',title:'Safety position',body:['Paper mode is a hard boundary, not a setting: no real orders, no token sale, no yield promises. QEX is paper points and the NFTs are browser-generated artwork; neither has monetary value. Signals and backtests are educational indicators, not financial advice or profit guarantees. Any future real-money step would require explicit user approval, legal review and hard risk limits first.']},
   {id:'faq',title:'Press FAQ',body:['Is it real trading? No — simulated orders on live public prices. Does it need an API key or deposit? No. Who is it for? Beginners, builders and strategy testers who want realistic practice without risk. What does it cost? It is free. Can users withdraw winnings? There are no winnings to withdraw; balances are virtual.']}];
@@ -13869,7 +14729,7 @@ function pressKit99(section){
 function onboardingTour99(step){
  const steps=[
   {view:'dashboard',title:'Welcome to QUANT EXTREME AI',body:'Your paper terminal: $10,000 virtual balance, live coin cards and account summary. Nothing here can touch real money.'},
-  {view:'market',title:'Live market',body:'WebSocket prices, order book, trade feed and CoinMarketCap stats for 8 coins. Watch BTC move in real time.'},
+  {view:'market',title:'Live market',body:'WebSocket prices, order book, trade feed and CoinMarketCap stats for 20 coins. Watch BTC move in real time.'},
   {view:'trade',title:'Smart Trade',body:'Pick a coin, read the AI signal, and place a simulated BUY or SELL. Positions and trades are sorted by time.'},
   {view:'bots',title:'Paper robot',body:'Start the robot and let confirmation gates, cooldown and risk guards trade paper money for you. Emergency stop is always there.'},
   {view:'engine',title:'AI Engine',body:'Scanner rankings, trend detection, smart entry with stop-loss/take-profit and an honest confidence score — not a profit guarantee.'},
@@ -14099,7 +14959,7 @@ if(feedbackForm99El)feedbackForm99El.onsubmit=async ev=>{
 };
 const feedbackClear99El=$('feedbackClear99');
 if(feedbackClear99El)feedbackClear99El.onclick=async()=>{state.v99.feedback=[];renderV99();await v99Save('Simulated feedback cleared','feedback');const m=$('feedbackMsg99');if(m)m.textContent='Your simulated feedback was cleared from this account.';};
-try{renderV99()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='launch')renderV99()}catch(e){}
 
 // ---- V100: grand finale — celebration stats, feature index, final QA, deployment guide, maintenance, V101+ roadmap (paper only) ----
 function celebrationStats100(ctx){
@@ -14283,7 +15143,7 @@ function futureRoadmap100(){
   {v:'V109',horizon:'Now',title:'Blockchain',items:['Simulated explorer, transaction pool, block producer, smart contracts, token factory and consensus simulator — shipped in V109, all simulated.','Simulated bridge between QuantChain and the exchange book (paper only).','Contract audit checklist simulator (educational).']},
   {v:'V110',horizon:'Shipped',title:'AI Agents',items:['Simulated swarm trading, multi-agent debate, agent leaderboard, agent memory, agent tools and safety guardrails — shipped in V110, paper only.']},
   {v:'V111',horizon:'Now',title:'Quantum Lab',items:['Simulated quantum circuit simulator, QAOA portfolio optimization, quantum random, entanglement visual, qubit portfolio and quantum risk — shipped in V111, paper only.','Quantum annealing portfolio sampler (simulated).','Grover search over strategy space (simulated).']},
-  {v:'V115+',horizon:'Later',title:'Next paper research',items:['Multi-asset paper portfolios (stocks/indices data permitting).','Walk-forward optimizer validation out-of-sample.','Per-coin ensemble weights.']}],
+  {v:'V116+',horizon:'Later',title:'Next paper research',items:['Multi-asset paper portfolios (stocks/indices data permitting).','Walk-forward optimizer validation out-of-sample.','Per-coin ensemble weights.']}],
   guardrails:['Paper mode is a hard boundary, not a setting.','No fake performance, users or testimonials — ever.','QEX and NFTs stay simulated points/artwork with no monetary value.','Real money stays off without explicit approval, legal review and hard risk limits.']};
 }
 function finalePackMarkdown100(ctx,doneIds,now){
@@ -14449,7 +15309,7 @@ if(maintenanceDownload100El)maintenanceDownload100El.onclick=async()=>{
  const m=$('maintenanceMsg100');if(m)m.textContent='Maintenance plan downloaded (.md).';
  await v100Save('Maintenance plan downloaded','maintenance');
 };
-try{renderV100()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='finale')renderV100()}catch(e){}
 
 // ===== V101 Research Lab: notebook / hypothesis tester / experiment tracker / data quality / seeds / report (paper only) =====
 function clamp101(v,lo,hi,d){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):d}
@@ -14698,7 +15558,7 @@ if(researchView101El)researchView101El.addEventListener('click',async(ev)=>{
  else return;
  renderV101();await v101Save('Research item updated ('+act+')',act.includes('note')?'note':act.includes('hyp')?'hypothesis':act.includes('exp')?'experiment':'seed');
 });
-try{renderV101()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='research')renderV101()}catch(e){}
 
 // ===== V102 Verified Record: paper hash chain / trade proof / certificate / audit trail / tamper detector / public profile (paper only) =====
 // Honest scope: the chain is tamper-EVIDENT, not tamper-proof. Hashes are a fast
@@ -15082,7 +15942,7 @@ if(verifiedView102El)verifiedView102El.addEventListener('click',async(ev)=>{
  if(act==='cert-download'){const c=v.certs.find(x=>x.id===id);if(c)downloadText99('quant-extreme-'+c.id+'.md',certMarkdown102(c));return}
  if(act==='cert-del'){v.certs=v.certs.filter(x=>x.id!==id);renderV102();await v102Save('certificate','Deleted certificate '+id,'');return}
 });
-try{renderV102()}catch(e){}
+try{if(typeof currentView!=='undefined'&&currentView==='verified')renderV102()}catch(e){}
 
 // ===== V103 Product Polish: onboarding wizard / empty states / skeletons / toasts / confirm dialogs / undo (paper only) =====
 function defaultV103(){return{onboarding:{done:false,step:0,goal:'learn',experience:'beginner',risk:'balanced',coin:'BTCUSDT',completedAt:0,dismissed:false},
@@ -15120,7 +15980,7 @@ function onboardingSteps103(){return[
    {value:'robot',label:'🤖 Run the robot',hint:'Automated paper entries with strict risk gates.'},
    {value:'research',label:'🔬 Research',hint:'Backtests, hypotheses and the research lab.'},
    {value:'compete',label:'🏆 Compete',hint:'Leaderboard, tournaments and badges.'}]},
- {id:'coin',icon:'🪙',title:'Pick your first coin',body:'The terminal will open on this coin. All 8 coins stay one click away.',field:'coin',choices:[
+ {id:'coin',icon:'🪙',title:'Pick your first coin',body:'The terminal will open on this coin. All 20 coins stay one click away.',field:'coin',choices:[
    {value:'BTCUSDT',label:'₿ Bitcoin',hint:'The market bellwether.'},
    {value:'ETHUSDT',label:'Ξ Ethereum',hint:'Smart-contract leader.'},
    {value:'SOLUSDT',label:'◎ Solana',hint:'Fast, volatile, popular.'},
@@ -15253,9 +16113,9 @@ function confirm103(opts){
  const yes=$('confirmYes103'),no=$('confirmNo103');
  yes.textContent=model.confirmLabel;no.textContent=model.cancelLabel;
  yes.className=model.danger?'danger103':'';
- overlay.hidden=false;no.focus();
+ openModal125(overlay,no);
  return new Promise(resolve=>{
-  confirmResolve103=answer=>{overlay.hidden=true;confirmResolve103=null;resolve(answer)};
+  confirmResolve103=answer=>{closeModal125(overlay);confirmResolve103=null;resolve(answer)};
   yes.onclick=()=>confirmResolve103(true);no.onclick=()=>confirmResolve103(false);
   overlay.onclick=ev=>{if(ev.target===overlay)confirmResolve103(false)};
  })}
@@ -15319,8 +16179,8 @@ function renderOnboarding103(){
    {actionLabel:'Undo',onAction:()=>doUndo103()});
   polishMsg103('Onboarding complete. Suggested next view: '+applied.goalView+'.');
   await saveV103()}}
-function openOnboarding103(){ensureV103();const o=$('onboardOverlay103');if(!o)return;o.hidden=false;renderOnboarding103()}
-function closeOnboarding103(){const o=$('onboardOverlay103');if(o)o.hidden=true}
+function openOnboarding103(){ensureV103();const o=$('onboardOverlay103');if(!o)return;renderOnboarding103();openModal125(o)}
+function closeOnboarding103(){const o=$('onboardOverlay103');if(o&&!o.hidden)closeModal125(o)}
 function emptyCounts103(){
  return{positions:Object.values(state.units||{}).filter(x=>Number(x)>0).length,
   trades:(state.trades||[]).length,alerts:(state.priceAlerts||[]).length,
@@ -15425,7 +16285,7 @@ function renderV103(){
    undoLimit:$('prefUndoLimit103').value}}).prefs;
   const stack=$('toastStack103');if(stack)stack.className='toaststack103 '+v.prefs.toastPosition;
   toast103('Polish preferences saved.','success',{force:true});await saveV103()});
- try{renderV103()}catch(e){}
+ try{if(typeof currentView!=='undefined'&&currentView==='polish')renderV103()}catch(e){}
  try{
   const v=ensureV103();const seen=localStorage.getItem('quant_onboard103_seen');
   if(!v.onboarding.done&&!v.onboarding.dismissed&&!seen&&!(state.trades||[]).length){
@@ -15640,7 +16500,7 @@ async function logRun104(kind,result){const v=ensureV104();v.lastKind=kind;
   state.v104=sanitizeV104(v);const r=whaleSim104(state.v104.whale);
   $('whaleOut104').innerHTML='<p>Whale '+fmt(r.whaleUsd)+' vs book depth '+fmt(r.bookDepthUsd)+' = <b>'+r.whaleVsDepthPct+'%</b> · estimated impact ≈ '+r.estimatedImpactPct+'% · spoof wall ≈ '+fmt(r.spoofWallUsd)+' · risk <b>'+esc(r.risk.toUpperCase())+'</b></p><ul class="robotlog">'+r.phases.map(p=>'<li><b>'+esc(p.name)+'</b> — '+esc(p.what)+'</li>').join('')+'</ul><p><b>🔎 Detection signals</b></p><ul class="robotlog">'+r.detectionSignals.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul><p><b>🛡 Defenses</b></p><ul class="robotlog">'+r.defenses.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul><p class="muted">Educational only — understand manipulation to avoid being its victim. Never manipulate real markets; it is illegal in most jurisdictions.</p>';
   await logRun104('whale',r)});
- try{renderV104()}catch(e){}
+ try{if(typeof currentView!=='undefined'&&currentView==='simlab')renderV104()}catch(e){}
 })();
 
 
@@ -15974,7 +16834,7 @@ function renderV105(){
   v.tracked=v.tracked.concat([{id:'trk'+Date.now(),source:String(val('trkSource105')||'manual').slice(0,60),coin,side,entry,exit:0,ts:Date.now(),closedTs:0}]).slice(-100);
   log105('Tracking manual '+side+' '+coinOf(coin).short+' at '+fmtPrice(entry)+'.');
   msg105('🎯 Signal added to the accuracy tracker.');await saveV105()});
- try{renderV105()}catch(e){}
+ try{if(typeof currentView!=='undefined'&&currentView==='signalmarket')renderV105()}catch(e){}
 })();
 
 // ===== V106 Metaverse: trading floor / VR mode / 3D chart / avatar trader / virtual office / spatial dashboard (all simulated, paper only) =====
@@ -16207,7 +17067,7 @@ function renderV106(){
   v.spatial.layout=val('spatialLayout106')||v.spatial.layout;
   log106('Spatial layout: '+v.spatial.layout+'.');
   msg106('🪟 Spatial dashboard layout applied.');await saveV106()});
- try{renderV106()}catch(e){}
+ try{if(typeof currentView!=='undefined'&&currentView==='metaverse')renderV106()}catch(e){}
 })();
 
 // ===== V107 Hedge Fund: AI hedge fund simulator / fund manager mode / investor dashboard / NAV calculator / performance fees / fund report (all simulated, paper only) =====
@@ -16614,7 +17474,7 @@ function renderV107(){
   a.download='quant-extreme-ai-fund-report-simulated.md';a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   msg107('📄 Report downloaded (simulated).')});
- try{renderV107()}catch(e){}
+ try{if(typeof currentView!=='undefined'&&currentView==='hedgefund')renderV107()}catch(e){}
 })();
 
 // ===== V108 Exchange: central exchange simulator / matching engine / market maker simulator / listing simulator / IEO launchpad / QEX utility (all simulated, paper only) =====
@@ -17065,7 +17925,7 @@ function renderV108(){
   log108('QEX utility: tier '+qex.tier+', fee discount '+qex.feeDiscountPct+'%, staking '+qex.stakedQex+' QEX (paper points).');
   msg108('🪙 QEX tier '+qex.tier+' · −'+qex.feeDiscountPct+'% fees (simulated).');
   await saveV108()});
- try{renderV108()}catch(e){}
+ try{if(typeof currentView!=='undefined'&&currentView==='exchange')renderV108()}catch(e){}
 })();
 
 // ===== V109 Blockchain: explorer / block producer / transaction pool / smart contracts / token factory / consensus (all simulated, paper only) =====
@@ -17525,7 +18385,7 @@ function renderV109(){
  on('bcReset109',async()=>{const keepLog=ensureV109().log;state.v109=defaultV109();state.v109.log=keepLog;
   log109('Simulated chain reset to genesis settings (height 128, seeded pool).');
   msg109('⛓ Simulated chain reset.');await saveV109()});
- try{renderV109()}catch(e){}
+ try{if(typeof currentView!=='undefined'&&currentView==='blockchain')renderV109()}catch(e){}
 })();
 
 // ===== V110 AI Agents: swarm trading / multi-agent debate / agent leaderboard / agent memory / agent tools / safety guardrails (all simulated, paper only) =====
@@ -18038,7 +18898,7 @@ function renderV110(){
  on('agReset110',async()=>{const keepLog=ensureV110().log;state.v110=defaultV110();state.v110.log=keepLog;
   log110('Agent swarm reset: fresh $10,000 virtual swarm account, seeded memories, guardrails armed.');
   msg110('🐝 Agent swarm reset (simulated).');await saveV110()});
- try{renderV110()}catch(e){}
+ try{if(typeof currentView!=='undefined'&&currentView==='agents')renderV110()}catch(e){}
 })();
 
 // ===== V111 Quantum: circuit simulator / QAOA portfolio optimization / quantum random / entanglement / qubit portfolio / quantum risk (all simulated, paper only) =====
@@ -18523,7 +19383,7 @@ function renderV111(){
      +' · P(optimum) '+(v.optimizer.optimumProbability*100).toFixed(1)+'%'
      +' · expected return '+(v.optimizer.expectedReturn*100).toFixed(2)+'%'
      +' · volatility '+(v.optimizer.volatility*100).toFixed(2)+'% (simulated inputs, not a forecast)</p>'
-   :'<p class="muted">Run QAOA on the 8 coins (live 24h change as a simulated return proxy). Angles are grid-searched on a classical simulation — no quantum advantage claimed.</p>'}
+   :'<p class="muted">Run QAOA on the top 8 coins (live 24h change as a simulated return proxy). Angles are grid-searched on a classical simulation — no quantum advantage claimed.</p>'}
  const qrEl=$('qQrng111');
  if(qrEl)qrEl.innerHTML=v.qrng.runs
   ?'<p class="qbits111">'+esc(v.qrng.lastBits.slice(0,256))+(v.qrng.lastBits.length>256?'…':'')+'</p>'
@@ -18678,14 +19538,19 @@ function renderV111(){
   const keepLog=ensureV111().log;state.v111=defaultV111();state.v111.log=keepLog;
   log111('Quantum lab reset (simulated).');
   msg111('⚛ Quantum lab reset (simulated).');await saveV111()});
- try{renderV111()}catch(e){}
+ try{if(typeof currentView!=='undefined'&&currentView==='quantum')renderV111()}catch(e){}
 })();
 
 window.__applyConsent112=function(choice){try{applyConsent98(consentModel98(choice))}catch(e){}};
 
 
 /* ===== V113 boot (must stay last): all declarations above are initialized ===== */
+try{populateCoinSelects117()}catch(e){console.error('populateCoinSelects117',e)}
+try{restoreMarketSnapshot119()}catch(e){console.error('restoreMarketSnapshot119',e)}
 try{load()}catch(e){console.error('load',e)}
 try{connectLive()}catch(e){console.error('connectLive',e)}
 try{seedLivePanels()}catch(e){console.error('seedLivePanels',e)}
 try{startRefresh94()}catch(e){console.error('startRefresh94',e)}
+try{idle124(()=>ensureDataChunk124(),6000)}catch(e){}
+
+try{syncSidebarA11y125()}catch(e){}

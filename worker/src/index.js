@@ -1,4 +1,4 @@
-// QUANT EXTREME AI V114 — quantum-lab state on V110 AI agents — email OTP auth, profile/portfolio, robot trade email alerts (Cloudflare Workers, free tier)
+// QUANT EXTREME AI V126 — accessibility/keyboard/screen-reader frontend on V124 performance/code-split / real chart/order-book on V120 audit / V119 mobile/PWA/offline on V118 real server backtest + real cached leaderboard + security hardening on V117 real data / V116 server robot (Cloudflare Workers, free tier)
 // Secrets (never in code): RESEND_API_KEY, OTP_PEPPER, CMC_API_KEY  -> wrangler secret put
 // Vars: RESEND_FROM_EMAIL, ALLOWED_ORIGIN (optional override)
 // KV binding: OTP_KV
@@ -17,19 +17,60 @@ const MAX_VERIFY_ATTEMPTS = 5; // per code
 const MAX_TRADE_ALERTS_PER_HOUR = 20; // per email
 const MAX_PRICE_ALERTS_PER_HOUR = 20; // per email
 const MAX_PRICE_ALERTS = 20; // stored per account
-const SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'ADAUSDT', 'DOGEUSDT', 'SHIBUSDT'];
+const SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'ADAUSDT', 'DOGEUSDT', 'SHIBUSDT', 'TRXUSDT', 'LINKUSDT', 'AVAXUSDT', 'XLMUSDT', 'SUIUSDT', 'HBARUSDT', 'LTCUSDT', 'DOTUSDT', 'BCHUSDT', 'NEARUSDT', 'UNIUSDT', 'PEPEUSDT']; // V117 top-20 universe
 
+const isAllowedOrigin118 = (origin, env) => {
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  // Operator-configured extras must be https (or localhost http for dev) —
+  // a typo'd env var must never open the API to an arbitrary http origin.
+  const extra = env && env.ALLOWED_ORIGIN ? env.ALLOWED_ORIGIN.split(',').map((x) => x.trim()) : [];
+  return extra.some((x) => x === origin && (/^https:\/\//.test(x) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(x)));
+};
+const SECURITY_HEADERS118 = {
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'X-Frame-Options': 'DENY',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+};
 function corsHeaders(request, env) {
   const origin = request.headers.get('Origin') || '';
-  const extra = env.ALLOWED_ORIGIN ? env.ALLOWED_ORIGIN.split(',').map((s) => s.trim()) : [];
-  const allowed = ALLOWED_ORIGINS.has(origin) || extra.includes(origin);
-  return {
-    'Access-Control-Allow-Origin': allowed ? origin : 'https://mohamedbomadian36.github.io',
+  const headers = {
     'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
+    ...SECURITY_HEADERS118,
   };
+  // Only echo an allowlisted origin. Disallowed origins get no ACAO header
+  // at all (browser blocks the read) instead of a misleading fallback.
+  if (isAllowedOrigin118(origin, env)) headers['Access-Control-Allow-Origin'] = origin;
+  return headers;
+}
+// Per-IP rate limit (hashed IP, never stored raw). Only applied when the
+// platform actually reports a client IP, so local tests/dev are unaffected.
+async function ipRateLimited118(request, env, bucket, maxPerHour) {
+  const ip = request.headers.get('cf-connecting-ip') || (request.headers.get('x-forwarded-for') || '').split(',')[0].trim();
+  if (!ip || !env.OTP_KV) return false;
+  try {
+    const digest = await crypto.subtle.digest('SHA-256', enc.encode(bucket + ':' + ip));
+    const key = 'iprl:' + bucket + ':' + toHex(digest).slice(0, 32);
+    const count = Number((await env.OTP_KV.get(key)) || 0);
+    if (count >= maxPerHour) return true;
+    await env.OTP_KV.put(key, String(count + 1), { expirationTtl: 3600 });
+  } catch { return false; }
+  return false;
+}
+// Bounded JSON body reader for small-payload endpoints.
+async function readJson118(request, maxBytes = 65536) {
+  const len = Number(request.headers.get('content-length') || 0);
+  if (len > maxBytes) return { error: 413 };
+  try {
+    const text = await request.text();
+    if (text.length > maxBytes) return { error: 413 };
+    return { body: JSON.parse(text || '{}') };
+  } catch { return { error: 400 }; }
 }
 
 function json(request, env, status, body) {
@@ -71,8 +112,11 @@ function normalizeEmail(raw) {
 }
 
 function generateCode() {
+  // Rejection sampling: 2^32 is not a multiple of 10^6, so plain modulo
+  // would slightly favour low codes.
+  const limit = Math.floor(0x100000000 / 1_000_000) * 1_000_000;
   const n = new Uint32Array(1);
-  crypto.getRandomValues(n);
+  do { crypto.getRandomValues(n); } while (n[0] >= limit);
   return String(n[0] % 1_000_000).padStart(6, '0');
 }
 
@@ -101,14 +145,16 @@ async function sendResendEmail(env, email, subject, text, html) {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: `QUANT EXTREME AI V114 <${from}>`, to: [email], subject, text, html }),
+    body: JSON.stringify({ from: `QUANT EXTREME AI V126 <${from}>`, to: [email], subject, text, html }),
   });
   return res.ok;
 }
 
 async function requestOtp(request, env) {
-  let body;
-  try { body = await request.json(); } catch { return json(request, env, 400, { error: 'Invalid JSON' }); }
+  if (await ipRateLimited118(request, env, 'otp-request', 20)) return json(request, env, 429, { error: 'Too many code requests from this network. Try again later.' });
+  const parsed = await readJson118(request, 4096);
+  if (parsed.error) return json(request, env, parsed.error, { error: parsed.error === 413 ? 'Request too large.' : 'Invalid JSON' });
+  const body = parsed.body;
   const email = normalizeEmail(body.email);
   if (!email) return json(request, env, 400, { error: 'Enter a valid email address.' });
   if (!env.RESEND_API_KEY || !env.OTP_PEPPER) return json(request, env, 500, { error: 'Server not configured.' });
@@ -137,10 +183,9 @@ async function requestOtp(request, env) {
 }
 
 async function makeSessionToken(env, email) {
+  const nowSec = Math.floor(Date.now() / 1000);
   const payload = b64url(enc.encode(JSON.stringify({
-    sub: email,
-    iat: Math.floor(Date.now() / 1000),
-    exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
+    sub: email, typ: 'session', iat: nowSec, exp: nowSec + SESSION_TTL_SECONDS,
   })));
   const sig = await hmacB64url(env.OTP_PEPPER, payload);
   return `${payload}.${sig}`;
@@ -148,20 +193,29 @@ async function makeSessionToken(env, email) {
 
 // Exported for tests / future protected routes.
 export async function verifySessionToken(env, token) {
-  if (typeof token !== 'string' || !token.includes('.')) return null;
-  const [payload, sig] = token.split('.');
+  if (!env.OTP_PEPPER || typeof token !== 'string' || token.length > 2048) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+  const [payload, sig] = parts;
   const expected = await hmacB64url(env.OTP_PEPPER, payload);
   if (!safeEqual(sig, expected)) return null;
   try {
     const data = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
-    if (!data.sub || data.exp < Math.floor(Date.now() / 1000)) return null;
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (!normalizeEmail(data.sub) || data.sub !== normalizeEmail(data.sub)) return null;
+    if (data.typ !== undefined && data.typ !== 'session') return null; // pre-V118 tokens have no typ
+    if (!Number.isFinite(data.iat) || !Number.isFinite(data.exp)) return null;
+    if (data.exp <= nowSec || data.iat > nowSec + 60) return null;
+    if (data.exp - data.iat > SESSION_TTL_SECONDS + 60) return null; // no forged long-lived sessions
     return data;
   } catch { return null; }
 }
 
 async function verifyOtp(request, env) {
-  let body;
-  try { body = await request.json(); } catch { return json(request, env, 400, { error: 'Invalid JSON' }); }
+  if (await ipRateLimited118(request, env, 'otp-verify', 30)) return json(request, env, 429, { error: 'Too many attempts from this network. Try again later.' });
+  const parsed = await readJson118(request, 4096);
+  if (parsed.error) return json(request, env, parsed.error, { error: parsed.error === 413 ? 'Request too large.' : 'Invalid JSON' });
+  const body = parsed.body;
   const email = normalizeEmail(body.email);
   const code = typeof body.code === 'string' ? body.code.trim() : '';
   if (!email || !/^\d{6}$/.test(code)) return json(request, env, 400, { error: 'Enter your email and the 6-digit code.' });
@@ -193,7 +247,7 @@ async function verifyOtp(request, env) {
 const DEFAULT_PROFILE = { username: '', name: '', phone: '', country: '', avatar: '', leaderboardOptIn: false, copyTarget: '', copyEnabled: false };
 const STARTING_BALANCE_USD = 10000; // every new account starts with $10,000 paper balance
 const zeroSymbols = () => Object.fromEntries(SYMBOLS.map((sym) => [sym, 0]));
-const DEFAULT_PORTFOLIO = { cash: STARTING_BALANCE_USD, startingBalance: STARTING_BALANCE_USD, positions: zeroSymbols(), entries: zeroSymbols(), trades: [], equity: [], robot: { on: false, amount: 100, stopLoss: 2, takeProfit: 4, maxPositions: 1, assets: 'BOTH', emailAlerts: false, soundAlerts: false, leverage: 1, cooldownMin: 15, sizingMode: 'fixed', sizePct: 2, dcaEnabled: false, requireConfirmation: true, trailingStopEnabled: false, trailingStopPct: 1.5, maxDrawdownPct: 10, dailyTradeLimit: 5, minRiskReward: 1.5, emergencyStop: false }, margins: zeroSymbols(), leverageBy: zeroSymbols(), robotLog: [], priceAlerts: [], risk: { riskPct: 1, stopDistancePct: 2, maxDailyLoss: 200, maxDailyLossEnabled: true }, peakValue: STARTING_BALANCE_USD, trailingPeaks: zeroSymbols(), lab: { whaleThresholdUsd: 50000, whaleMultiplier: 8, ensembleWeights: null, ensembleStats: null, ensembleSamples: 0, ensembleTrainedAt: 0 }, qex: { points: 0, lifetimeEarned: 0, lifetimeSpent: 0, awardedIds: [] }, nfts: { ownedIds: [], mintedAt: {} }, v67: { strategies: [], following: [], achievements: {}, drawings: [], paperAccounts: [{ id: 'main', name: 'Main', snapshot: null }], activePaperAccount: 'main' }, v68: { grid: { on: false, symbol: 'BTCUSDT', lower: 0, upper: 0, levels: 10, amountPerGrid: 100, mode: 'arithmetic', lastPrice: 0, held: [], fills: [], realizedPnl: 0, startedAt: 0 }, dca: { on: false, symbol: 'BTCUSDT', amount: 100, intervalHours: 24, dropPct: 2, maxOrders: 10, orders: [], lastAt: 0, totalInvested: 0, units: 0, avgEntry: 0, startedAt: 0 }, options: [], futures: [], taxYear: new Date().getUTCFullYear() }, v69: { rebalance: { targets: { CASH: 20, BTCUSDT: 35, ETHUSDT: 25, SOLUSDT: 10, BNBUSDT: 5, XRPUSDT: 2, ADAUSDT: 1, DOGEUSDT: 1, SHIBUSDT: 1 }, thresholdPct: 5, lastAt: 0 }, staking: [], lending: [], nftListings: [], nftSales: [], tournaments: {}, apiKeys: [], webhooks: [], webhookUrl: '' }, v70: { riskProfile: 'balanced', goal: 'growth', competition: { joinedAt: 0, startValue: STARTING_BALANCE_USD, claimed: false }, theme: { preset: 'dark', accent: '#a7f36b', bg: '#060b12', surface: '#0e1722', text: '#e9f1f9', radius: 16 } }, v71: { orders: [], margin: { balance: STARTING_BALANCE_USD, positions: [] }, predictions: [], launchpad: [], referral: { code: '', referredBy: '', bonusClaimed: false, invites: 0, earnedQex: 0 }, security: { sessions: [], checklist: {}, twoFaGuideRead: false } }, v72: { symbol: 'BTCUSDT', horizon: 24, watchlist: [] }, v73: { goals: [], compound: { principal: 10000, monthly: 200, annualRatePct: 8, years: 10, compoundsPerYear: 12 }, reportPeriod: 'daily', selectedTrader: '' }, v74: { completedLessons: [], quizBest: {}, scenario: 'crash', fxFrom: 'USD', fxTo: 'EUR', fxAmount: 100, riskCalc: { account: 10000, riskPct: 1, entry: 100, stop: 95, target: 115, leverage: 1, winRate: 55, avgWin: 150, avgLoss: 100 } }, v75: { notifications: [], notifFilter: 'all', watchlists: [{ id: 'main', name: 'My watchlist', symbols: ['BTCUSDT', 'ETHUSDT'] }, { id: 'alts', name: 'Alts', symbols: ['SOLUSDT', 'ADAUSDT', 'DOGEUSDT', 'SHIBUSDT'] }], activeWatchlist: 'main', screener: { minChange: -100, maxChange: 100, minRsi: 0, maxRsi: 100, signal: 'any', sort: 'changeDesc', onlyWatchlist: false }, calendarCategory: 'all', recentCommands: [] }, v76: { gridSymbols: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT'], tapeWindowSec: 60, footprintCandles: 6, footprintRows: 8, profileBins: 24, valueAreaPct: 70 }, v77: { swingStrength: 3, srLevels: 6, fibDirection: 'auto', minConfidence: 40 }, v78: { hidden: 8, epochs: 60, popSize: 24, generations: 12, mcPaths: 1000, mcHorizon: 90, wfFolds: 4, kellyFraction: 0.5, seed: 42 }, v79: { chain: 'ethereum', walletConnected: false, walletLabel: '', walletAddress: '', signedMessage: '', balances: { ethereum: { USDT: 8000, ETH: 0.5, BTC: 0.02, SOL: 0, BNB: 0, XRP: 0, ADA: 0, DOGE: 0, SHIB: 0 }, arbitrum: { USDT: 1000, ETH: 0.1, BTC: 0, SOL: 0, BNB: 0, XRP: 0, ADA: 0, DOGE: 0, SHIB: 0 }, polygon: { USDT: 500, ETH: 0, BTC: 0, SOL: 0, BNB: 0, XRP: 0, ADA: 0, DOGE: 0, SHIB: 0 }, bnb: { USDT: 500, ETH: 0, BTC: 0, SOL: 0, BNB: 1, XRP: 0, ADA: 0, DOGE: 0, SHIB: 0 }, solana: { USDT: 500, ETH: 0, BTC: 0, SOL: 5, BNB: 0, XRP: 0, ADA: 0, DOGE: 0, SHIB: 0 } }, poolPositions: [], bridgeHistory: [], swapHistory: [], sniper: { rarity: 'rare', maxPriceQex: 400, minPower: 55, watchIds: [] }, gasAlertGwei: 30, gasUpdatedAt: 0 }, v80: { customHabits: [], checks: {}, reviews: [], benchmark: { btcStartPrice: 0, startValue: STARTING_BALANCE_USD, startedAt: 0 }, goal: '', exportCount: 0, lastExportAt: 0, coachNote: '' }, v81: { largeText: false, reduceMotion: false, highContrast: false, bottomNav: true, faqOpen: [], helpSeenAt: 0, offlineEvents: 0 }, v82: { overlays: ['ema'], oscillator: 'stochastic' }, v83: { depthLevels: 10, tradeWindow: 60, orderUsd: 1000, side: 'BUY', feeBps: 10, spreadHistory: [], executions: [] }, v84: { lookback: 100, swingStrength: 2, pairA: 'BTCUSDT', pairB: 'ETHUSDT', zEntry: 2, zExit: 0.5, zStop: 3.5, pairBudget: 1000, feeBps: 10, mrZ: 2, breakoutLookback: 20, pairsLog: [] }, v85: { symbol: 'BTCUSDT', days: 30, volPct: 60, ratePct: 2, strikePct: 100, skew: 0.35, curvature: 1.2, contracts: 1, ivType: 'call', ivMarketPrice: 0, straddleSide: 'long', strangleWidthPct: 10, condorWidthPct: 10, condorWingPct: 10, hedgeSteps: 10, hedgeMovePct: 2, feeBps: 10, log: [] }, v86: { lookback: 120, confidence: 95, horizonDays: 1, riskFreePct: 2, tau: 0.05, viewSymbol: 'BTCUSDT', viewReturnPct: 10, viewConfidence: 50, maxWeightPct: 60, frontierPoints: 12, log: [] }, v87: { symbol: 'BTCUSDT', folds: 4, mode: 'anchored', feeBps: 10, slippageBps: 5, clusterK: 3, seasonBy: 'weekday', log: [] }, v88: { region: 'US', scenario: 'base', summaryCount: 5, earningsDays: 30, seed: 88, log: [] }, v89: { platform: 'all', riskFilter: 'all', minScore: 0, seed: 89, focus: 'SIMDOGE', log: [] }, v90: { profile: 'balanced', capital: 10000, monthly: 300, years: 20, returnPct: 7, inflationPct: 2, taxRatePct: 20, goal: 250000, seed: 90, log: [] }, v91: { symbol: 'BTCUSDT', seed: 91, chips: 1000, round: 0, wins: 0, losses: 0, streak: 0, bestStreak: 0, battleRound: 0, battleWins: 0, battleLosses: 0, battleDraws: 0, playerScore: 0, aiScore: 0, dayKey: '', daily: { game: 0, battle: 0, spin: 0, treasure: 0, win: 0 }, claimedChallenges: [], lastSpinDay: '', spinCount: 0, lastSpinReward: 0, huntDay: '', dug: [], found: [], attempts: 0, seasonId: '', seasonScore: 0, claimedSeasons: [], log: [] }, v93: { seed: 93, voice: { lang: 'en-US', rate: 1, autoSpeak: true, log: [] }, report: { auto: true, hour: 8, lastDay: '', history: [] }, smartAlerts: [], alertLog: [], rules: [], ruleLog: [], webhook: { url: 'https://example.com/quant-hook', event: 'alert', log: [] }, telegram: { botName: 'QuantExtremeBot', chat: [] } }, v92: { seed: 92, avatar: { prompt: 'turbo mechanic robot with golden wrench', style: 'mechanic', seed: 92, name: '', generatedAt: 0 }, fused: [], fusionCount: 0, staked: [], totalStakedClaimed: 0, reminders: [], log: [] }, v95: { seed: 95, query: '', filter: 'all', auditRuns: 0, lastAuditAt: 0, log: [] }, v96: { seed: 96, copilotOpen: false, copilotLog: [], favorites: ['dashboard', 'trade', 'bots'], layout: 'classic', density: 'comfortable', layouts: [], recent: [], searchQuery: '', searchScope: 'all', timelineFilter: 'all', shortcutsSeen: false, log: [] } };
+const DEFAULT_PORTFOLIO = { cash: STARTING_BALANCE_USD, startingBalance: STARTING_BALANCE_USD, positions: zeroSymbols(), entries: zeroSymbols(), trades: [], equity: [], robot: { on: false, amount: 100, stopLoss: 2, takeProfit: 4, maxPositions: 1, assets: 'BOTH', emailAlerts: false, soundAlerts: false, leverage: 1, cooldownMin: 15, sizingMode: 'fixed', sizePct: 2, dcaEnabled: false, requireConfirmation: true, trailingStopEnabled: false, trailingStopPct: 1.5, maxDrawdownPct: 10, dailyTradeLimit: 5, minRiskReward: 1.5, emergencyStop: false }, margins: zeroSymbols(), leverageBy: zeroSymbols(), robotRuntime: { lastRobotAt: {}, lastSignalKeys: {}, lastTickAt: 0, startedAt: 0 }, robotLog: [], priceAlerts: [], emailPrefs: { priceAlerts: true, robotTrades: false }, risk: { riskPct: 1, stopDistancePct: 2, maxDailyLoss: 200, maxDailyLossEnabled: true }, peakValue: STARTING_BALANCE_USD, trailingPeaks: zeroSymbols(), lab: { whaleThresholdUsd: 50000, whaleMultiplier: 8, ensembleWeights: null, ensembleStats: null, ensembleSamples: 0, ensembleTrainedAt: 0 }, qex: { points: 0, lifetimeEarned: 0, lifetimeSpent: 0, awardedIds: [] }, nfts: { ownedIds: [], mintedAt: {} }, v67: { strategies: [], following: [], achievements: {}, drawings: [], paperAccounts: [{ id: 'main', name: 'Main', snapshot: null }], activePaperAccount: 'main' }, v68: { grid: { on: false, symbol: 'BTCUSDT', lower: 0, upper: 0, levels: 10, amountPerGrid: 100, mode: 'arithmetic', lastPrice: 0, held: [], fills: [], realizedPnl: 0, startedAt: 0 }, dca: { on: false, symbol: 'BTCUSDT', amount: 100, intervalHours: 24, dropPct: 2, maxOrders: 10, orders: [], lastAt: 0, totalInvested: 0, units: 0, avgEntry: 0, startedAt: 0 }, options: [], futures: [], taxYear: new Date().getUTCFullYear() }, v69: { rebalance: { targets: { CASH: 20, BTCUSDT: 35, ETHUSDT: 25, SOLUSDT: 10, BNBUSDT: 5, XRPUSDT: 2, ADAUSDT: 1, DOGEUSDT: 1, SHIBUSDT: 1 }, thresholdPct: 5, lastAt: 0 }, staking: [], lending: [], nftListings: [], nftSales: [], tournaments: {}, apiKeys: [], webhooks: [], webhookUrl: '' }, v70: { riskProfile: 'balanced', goal: 'growth', competition: { joinedAt: 0, startValue: STARTING_BALANCE_USD, claimed: false }, theme: { preset: 'dark', accent: '#a7f36b', bg: '#060b12', surface: '#0e1722', text: '#e9f1f9', radius: 16 } }, v71: { orders: [], margin: { balance: STARTING_BALANCE_USD, positions: [] }, predictions: [], launchpad: [], referral: { code: '', referredBy: '', bonusClaimed: false, invites: 0, earnedQex: 0 }, security: { sessions: [], checklist: {}, twoFaGuideRead: false } }, v72: { symbol: 'BTCUSDT', horizon: 24, watchlist: [] }, v73: { goals: [], compound: { principal: 10000, monthly: 200, annualRatePct: 8, years: 10, compoundsPerYear: 12 }, reportPeriod: 'daily', selectedTrader: '' }, v74: { completedLessons: [], quizBest: {}, scenario: 'crash', fxFrom: 'USD', fxTo: 'EUR', fxAmount: 100, riskCalc: { account: 10000, riskPct: 1, entry: 100, stop: 95, target: 115, leverage: 1, winRate: 55, avgWin: 150, avgLoss: 100 } }, v75: { notifications: [], notifFilter: 'all', watchlists: [{ id: 'main', name: 'My watchlist', symbols: ['BTCUSDT', 'ETHUSDT'] }, { id: 'alts', name: 'Alts', symbols: ['SOLUSDT', 'ADAUSDT', 'DOGEUSDT', 'SHIBUSDT'] }], activeWatchlist: 'main', screener: { minChange: -100, maxChange: 100, minRsi: 0, maxRsi: 100, signal: 'any', sort: 'changeDesc', onlyWatchlist: false }, calendarCategory: 'all', recentCommands: [] }, v76: { gridSymbols: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT'], tapeWindowSec: 60, footprintCandles: 6, footprintRows: 8, profileBins: 24, valueAreaPct: 70 }, v77: { swingStrength: 3, srLevels: 6, fibDirection: 'auto', minConfidence: 40 }, v78: { hidden: 8, epochs: 60, popSize: 24, generations: 12, mcPaths: 1000, mcHorizon: 90, wfFolds: 4, kellyFraction: 0.5, seed: 42 }, v79: { chain: 'ethereum', walletConnected: false, walletLabel: '', walletAddress: '', signedMessage: '', balances: { ethereum: { USDT: 8000, ETH: 0.5, BTC: 0.02, SOL: 0, BNB: 0, XRP: 0, ADA: 0, DOGE: 0, SHIB: 0 }, arbitrum: { USDT: 1000, ETH: 0.1, BTC: 0, SOL: 0, BNB: 0, XRP: 0, ADA: 0, DOGE: 0, SHIB: 0 }, polygon: { USDT: 500, ETH: 0, BTC: 0, SOL: 0, BNB: 0, XRP: 0, ADA: 0, DOGE: 0, SHIB: 0 }, bnb: { USDT: 500, ETH: 0, BTC: 0, SOL: 0, BNB: 1, XRP: 0, ADA: 0, DOGE: 0, SHIB: 0 }, solana: { USDT: 500, ETH: 0, BTC: 0, SOL: 5, BNB: 0, XRP: 0, ADA: 0, DOGE: 0, SHIB: 0 } }, poolPositions: [], bridgeHistory: [], swapHistory: [], sniper: { rarity: 'rare', maxPriceQex: 400, minPower: 55, watchIds: [] }, gasAlertGwei: 30, gasUpdatedAt: 0 }, v80: { customHabits: [], checks: {}, reviews: [], benchmark: { btcStartPrice: 0, startValue: STARTING_BALANCE_USD, startedAt: 0 }, goal: '', exportCount: 0, lastExportAt: 0, coachNote: '' }, v81: { largeText: false, reduceMotion: false, highContrast: false, bottomNav: true, faqOpen: [], helpSeenAt: 0, offlineEvents: 0 }, v82: { overlays: ['ema'], oscillator: 'stochastic' }, v83: { depthLevels: 10, tradeWindow: 60, orderUsd: 1000, side: 'BUY', feeBps: 10, spreadHistory: [], executions: [] }, v84: { lookback: 100, swingStrength: 2, pairA: 'BTCUSDT', pairB: 'ETHUSDT', zEntry: 2, zExit: 0.5, zStop: 3.5, pairBudget: 1000, feeBps: 10, mrZ: 2, breakoutLookback: 20, pairsLog: [] }, v85: { symbol: 'BTCUSDT', days: 30, volPct: 60, ratePct: 2, strikePct: 100, skew: 0.35, curvature: 1.2, contracts: 1, ivType: 'call', ivMarketPrice: 0, straddleSide: 'long', strangleWidthPct: 10, condorWidthPct: 10, condorWingPct: 10, hedgeSteps: 10, hedgeMovePct: 2, feeBps: 10, log: [] }, v86: { lookback: 120, confidence: 95, horizonDays: 1, riskFreePct: 2, tau: 0.05, viewSymbol: 'BTCUSDT', viewReturnPct: 10, viewConfidence: 50, maxWeightPct: 60, frontierPoints: 12, log: [] }, v87: { symbol: 'BTCUSDT', folds: 4, mode: 'anchored', feeBps: 10, slippageBps: 5, clusterK: 3, seasonBy: 'weekday', log: [] }, v88: { region: 'US', scenario: 'base', summaryCount: 5, earningsDays: 30, seed: 88, log: [] }, v89: { platform: 'all', riskFilter: 'all', minScore: 0, seed: 89, focus: 'SIMDOGE', log: [] }, v90: { profile: 'balanced', capital: 10000, monthly: 300, years: 20, returnPct: 7, inflationPct: 2, taxRatePct: 20, goal: 250000, seed: 90, log: [] }, v91: { symbol: 'BTCUSDT', seed: 91, chips: 1000, round: 0, wins: 0, losses: 0, streak: 0, bestStreak: 0, battleRound: 0, battleWins: 0, battleLosses: 0, battleDraws: 0, playerScore: 0, aiScore: 0, dayKey: '', daily: { game: 0, battle: 0, spin: 0, treasure: 0, win: 0 }, claimedChallenges: [], lastSpinDay: '', spinCount: 0, lastSpinReward: 0, huntDay: '', dug: [], found: [], attempts: 0, seasonId: '', seasonScore: 0, claimedSeasons: [], log: [] }, v93: { seed: 93, voice: { lang: 'en-US', rate: 1, autoSpeak: true, log: [] }, report: { auto: true, hour: 8, lastDay: '', history: [] }, smartAlerts: [], alertLog: [], rules: [], ruleLog: [], webhook: { url: 'https://example.com/quant-hook', event: 'alert', log: [] }, telegram: { botName: 'QuantExtremeBot', chat: [] } }, v92: { seed: 92, avatar: { prompt: 'turbo mechanic robot with golden wrench', style: 'mechanic', seed: 92, name: '', generatedAt: 0 }, fused: [], fusionCount: 0, staked: [], totalStakedClaimed: 0, reminders: [], log: [] }, v95: { seed: 95, query: '', filter: 'all', auditRuns: 0, lastAuditAt: 0, log: [] }, v96: { seed: 96, copilotOpen: false, copilotLog: [], favorites: ['dashboard', 'trade', 'bots'], layout: 'classic', density: 'comfortable', layouts: [], recent: [], searchQuery: '', searchScope: 'all', timelineFilter: 'all', shortcutsSeen: false, log: [] } };
 
 async function requireAuth(request, env) {
   if (!env.OTP_PEPPER) return null;
@@ -230,6 +284,43 @@ function sanitizeProfile(body) {
   };
 }
 const cleanAmount = (v) => (Number.isFinite(+v) && +v >= 0 ? +v : null);
+
+// V126: real user settings sync — UI preferences that used to live only in
+// localStorage (theme, custom colours, language, timeframe, selected coin,
+// layout density, accessibility) now sync to the account, sanitized here.
+export function sanitizeUiSettings126(input) {
+  const v = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
+  const hex = (x, d) => (typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x) ? x.toLowerCase() : d);
+  const ct = v.customTheme && typeof v.customTheme === 'object' ? v.customTheme : {};
+  const a11y = v.a11y && typeof v.a11y === 'object' ? v.a11y : {};
+  return {
+    theme: ['dark', 'light', 'custom'].includes(v.theme) ? v.theme : 'dark',
+    customTheme: {
+      preset: ['dark','light','midnight','emerald','sunset','custom'].includes(ct.preset) ? ct.preset : 'dark',
+      accent: hex(ct.accent, '#a7f36b'), bg: hex(ct.bg, '#060b12'),
+      surface: hex(ct.surface, '#0e1722'), text: hex(ct.text, '#e9f1f9'),
+      radius: Math.min(28, Math.max(0, Math.round(+ct.radius || 16))),
+    },
+    lang: ['en','fr','es','de'].includes(v.lang) ? v.lang : 'en',
+    timeframe: ['1m','5m','15m','30m','1h','2h','4h','6h','12h','1d','3d','1w','1M'].includes(v.timeframe) ? v.timeframe : '1h',
+    selected: SYMBOLS.includes(v.selected) ? v.selected : 'BTCUSDT',
+    density: ['comfortable','compact'].includes(v.density) ? v.density : 'comfortable',
+    layout: typeof v.layout === 'string' ? v.layout.slice(0, 40).replace(/[^a-z0-9-]/gi, '') || 'classic' : 'classic',
+    a11y: { largeText: a11y.largeText === true, reduceMotion: a11y.reduceMotion === true, highContrast: a11y.highContrast === true, bottomNav: a11y.bottomNav !== false },
+    updatedAt: Number.isFinite(+v.updatedAt) && +v.updatedAt > 0 ? Math.round(+v.updatedAt) : 0,
+  };
+}
+export function backupHash126(text) {
+  let h = 0x811c9dc5;
+  const str = String(text || '');
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, '0');
+}
+export function backupMeta126(b) {
+  if (!b || typeof b !== 'object') return null;
+  return { id: b.id, name: b.name, ts: b.ts, revision: b.revision, trades: b.trades, cash: b.cash, size: b.size, hash: b.hash, auto: b.auto === true };
+}
+
 function sanitizePortfolio(body) {
   if (!body || typeof body !== 'object') return null;
   const cash = cleanAmount(body.cash);
@@ -307,7 +398,7 @@ function sanitizePortfolio(body) {
     amount: clamp(rb.amount, 10, 100000, 100),
     stopLoss: clamp(rb.stopLoss, 0.1, 90, 2),
     takeProfit: clamp(rb.takeProfit, 0.1, 500, 4),
-    maxPositions: Math.round(clamp(rb.maxPositions, 1, 8, 1)),
+    maxPositions: Math.round(clamp(rb.maxPositions, 1, 20, 1)),
     assets: ['ALL', 'BOTH', ...SYMBOLS].includes(rb.assets) ? rb.assets : 'BOTH',
     emailAlerts: rb.emailAlerts === true,
     soundAlerts: rb.soundAlerts === true,
@@ -342,7 +433,17 @@ function sanitizePortfolio(body) {
         id: cleanText(a.id, 40) || ('pa' + priceAlerts.length),
         symbol: a.symbol, condition: a.condition, price,
         active: a.active !== false,
+        email: a.email !== false,
         createdAt: Number.isFinite(+a.createdAt) ? +a.createdAt : 0,
+        triggeredAt: Number.isFinite(+a.triggeredAt) && +a.triggeredAt > 0 ? Math.round(+a.triggeredAt) : 0,
+        notifiedAt: Number.isFinite(+a.notifiedAt) && +a.notifiedAt > 0 ? Math.round(+a.notifiedAt) : 0,
+        attempts: Math.min(10, Math.max(0, Math.round(+a.attempts) || 0)),
+        lastPrice: cleanAmount(a.lastPrice) ?? 0,
+        note: cleanText(a.note, 80),
+        repeatHours: [1, 6, 24].includes(Math.round(+a.repeatHours)) ? Math.round(+a.repeatHours) : 0,
+        expiresAt: Number.isFinite(+a.expiresAt) && +a.expiresAt > 0 ? Math.round(+a.expiresAt) : 0,
+        lastTriggeredAt: Number.isFinite(+a.lastTriggeredAt) && +a.lastTriggeredAt > 0 ? Math.round(+a.lastTriggeredAt) : 0,
+        triggerCount: Math.min(100000, Math.max(0, Math.round(+a.triggerCount) || 0)),
       });
     }
   }
@@ -358,6 +459,18 @@ function sanitizePortfolio(body) {
     for (const sym of Object.keys(trailingPeaks)) trailingPeaks[sym] = cleanAmount(body.trailingPeaks[sym]) ?? 0;
   }
   const peakValue = cleanAmount(body.peakValue) ?? STARTING_BALANCE_USD;
+  // V115: robot runtime persisted server-side so cooldown / duplicate-signal
+  // guards survive refresh and device changes (previously memory-only).
+  const rr115 = body.robotRuntime && typeof body.robotRuntime === 'object' ? body.robotRuntime : {};
+  const robotRuntime = { lastRobotAt: {}, lastSignalKeys: {}, lastTickAt: 0, startedAt: 0 };
+  for (const sym of SYMBOLS) {
+    const at = +(rr115.lastRobotAt || {})[sym];
+    if (Number.isFinite(at) && at > 0) robotRuntime.lastRobotAt[sym] = Math.round(at);
+    const key = cleanText((rr115.lastSignalKeys || {})[sym], 80);
+    if (key) robotRuntime.lastSignalKeys[sym] = key;
+  }
+  robotRuntime.lastTickAt = Number.isFinite(+rr115.lastTickAt) && +rr115.lastTickAt > 0 ? Math.round(+rr115.lastTickAt) : 0;
+  robotRuntime.startedAt = Number.isFinite(+rr115.startedAt) && +rr115.startedAt > 0 ? Math.round(+rr115.startedAt) : 0;
   // V67 lab: whale settings + ensemble weights learned from backtest (paper only)
   const lb = body.lab && typeof body.lab === 'object' ? body.lab : {};
   const ENSEMBLE_KEYS = ['rsi', 'ema', 'macd', 'bollinger', 'adx', 'volume', 'momentum'];
@@ -2054,7 +2167,11 @@ function sanitizePortfolio(body) {
       .map((x) => ({ ts: ts111(x.ts), text: str111(x.text, 200) })),
   };
 
-  return { cash, startingBalance: STARTING_BALANCE_USD, positions, entries, margins, leverageBy, trades, equity, robot, robotLog, priceAlerts, risk, peakValue, trailingPeaks, lab, qex, nfts, v67, v68, v69, v70, v71, v72, v73, v74, v75, v76, v77, v78, v79, v80, v81, v82, v83, v84, v85, v86, v87, v88, v89, v90, v91, v92, v93, v94, v95, v96, v97, v98, v99, v100, v101, v102, v103, v104, v105, v106, v107, v108, v109, v110, v111 };
+  const ep123 = body.emailPrefs && typeof body.emailPrefs === 'object' ? body.emailPrefs : {};
+  const emailPrefs = { priceAlerts: ep123.priceAlerts !== false, robotTrades: ep123.robotTrades !== undefined ? ep123.robotTrades === true : robot.emailAlerts === true };
+  robot.emailAlerts = emailPrefs.robotTrades;
+  const ui126 = sanitizeUiSettings126(body.ui126);
+  return { cash, startingBalance: STARTING_BALANCE_USD, positions, entries, margins, leverageBy, trades, equity, robot, robotRuntime, robotLog, priceAlerts, emailPrefs, risk, peakValue, trailingPeaks, lab, qex, nfts, v67, v68, v69, v70, v71, v72, v73, v74, v75, v76, v77, v78, v79, v80, v81, v82, v83, v84, v85, v86, v87, v88, v89, v90, v91, v92, v93, v94, v95, v96, v97, v98, v99, v100, v101, v102, v103, v104, v105, v106, v107, v108, v109, v110, v111, ui126 };
 }
 
 
@@ -2065,16 +2182,57 @@ async function loadJson(env, key, fallback) {
   } catch { return { ...fallback }; }
 }
 const getProfile = (env, email) => loadJson(env, `profile:${email}`, DEFAULT_PROFILE);
-const getPortfolio = async (env, email) => {
-  const p = await loadJson(env, `portfolio:${email}`, DEFAULT_PORTFOLIO);
-  return sanitizePortfolio(p) || { ...DEFAULT_PORTFOLIO };
-};
+// V115: portfolio stored in an envelope {portfolio, revision, updatedAt} so
+// two devices cannot silently overwrite each other. Legacy plain-portfolio
+// values (pre-V115) are read as revision 0 and upgraded on next save.
+async function loadPortfolioRecord(env, email) {
+  try {
+    const raw = await env.OTP_KV.get(`portfolio:${email}`);
+    if (!raw) return { portfolio: sanitizePortfolio({ ...DEFAULT_PORTFOLIO }) || { ...DEFAULT_PORTFOLIO }, revision: 0, updatedAt: 0 };
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && parsed.portfolio && typeof parsed.portfolio === 'object') {
+      return {
+        portfolio: sanitizePortfolio(parsed.portfolio) || { ...DEFAULT_PORTFOLIO },
+        revision: Math.max(0, Math.round(+parsed.revision) || 0),
+        updatedAt: Math.max(0, Math.round(+parsed.updatedAt) || 0),
+      };
+    }
+    return { portfolio: sanitizePortfolio(parsed) || { ...DEFAULT_PORTFOLIO }, revision: 0, updatedAt: 0 };
+  } catch { return { portfolio: { ...DEFAULT_PORTFOLIO }, revision: 0, updatedAt: 0 }; }
+}
+const getPortfolio = async (env, email) => (await loadPortfolioRecord(env, email)).portfolio;
+async function savePortfolioRecord(env, email, portfolio, prevRevision) {
+  const revision = (Math.max(0, Math.round(+prevRevision) || 0)) + 1;
+  const updatedAt = Date.now();
+  await env.OTP_KV.put(`portfolio:${email}`, JSON.stringify({ portfolio, revision, updatedAt }));
+  try { await env.OTP_KV.delete('leaderboard:v118'); } catch { /* snapshot expires by TTL */ }
+  await updateAlertIndex(env, email, portfolio);
+  return { revision, updatedAt };
+}
+// Index of accounts with active price alerts, so the cron checker does not
+// scan every portfolio. Best-effort; cron falls back to listing portfolios.
+async function updateAlertIndex(env, email, portfolio) {
+  // Maintains price-alert-users and (V116) robot-users indexes so cron runs
+  // only load accounts that actually have alerts / a running robot.
+  const maintain = async (key, has) => {
+    const raw = await env.OTP_KV.get(key);
+    let users = [];
+    try { users = raw ? JSON.parse(raw) : []; } catch { users = []; }
+    if (!Array.isArray(users)) users = [];
+    const next = has ? [...new Set([...users, email])].slice(0, 1000) : users.filter((u) => u !== email);
+    if (raw === null || JSON.stringify(next) !== JSON.stringify(users)) await env.OTP_KV.put(key, JSON.stringify(next));
+  };
+  try {
+    await maintain('price-alert-users', (portfolio.priceAlerts || []).some((a) => a.active !== false && !a.triggeredAt && !(+a.expiresAt > 0 && Date.now() >= +a.expiresAt)));
+    await maintain('robot-users', Boolean(portfolio.robot && portfolio.robot.on === true && !portfolio.robot.emergencyStop));
+  } catch { /* index is an optimization only */ }
+}
 
 async function handleMe(request, env) {
   const email = await requireAuth(request, env);
   if (!email) return json(request, env, 401, { error: 'Session expired. Login again.' });
-  const [profile, portfolio] = await Promise.all([getProfile(env, email), getPortfolio(env, email)]);
-  return json(request, env, 200, { ok: true, email, profile, portfolio });
+  const [profile, rec] = await Promise.all([getProfile(env, email), loadPortfolioRecord(env, email)]);
+  return json(request, env, 200, { ok: true, email, profile, portfolio: rec.portfolio, revision: rec.revision, updatedAt: rec.updatedAt });
 }
 async function handleGetProfile(request, env) {
   const email = await requireAuth(request, env);
@@ -2101,12 +2259,25 @@ async function handlePutProfile(request, env) {
   }
   if (newKey) await env.OTP_KV.put(newKey, email);
   await env.OTP_KV.put(`profile:${email}`, JSON.stringify(profile));
+  // V118: maintain the leaderboard opt-in index + drop the cached snapshot
+  // so opt-in/out and username changes show immediately.
+  try {
+    const rawIdx = await env.OTP_KV.get('leaderboard-users');
+    let users = [];
+    try { users = rawIdx ? JSON.parse(rawIdx) : []; } catch { users = []; }
+    if (!Array.isArray(users)) users = [];
+    const optedIn = profile.leaderboardOptIn && profile.username;
+    const next = optedIn ? [...new Set([...users, email])].slice(0, 1000) : users.filter((u) => u !== email);
+    if (rawIdx === null || JSON.stringify(next) !== JSON.stringify(users)) await env.OTP_KV.put('leaderboard-users', JSON.stringify(next));
+    await env.OTP_KV.delete('leaderboard:v118');
+  } catch { /* index/cache are optimizations; scan fallback covers it */ }
   return json(request, env, 200, { ok: true, email, profile });
 }
 async function handleGetPortfolio(request, env) {
   const email = await requireAuth(request, env);
   if (!email) return json(request, env, 401, { error: 'Session expired. Login again.' });
-  return json(request, env, 200, { ok: true, email, portfolio: await getPortfolio(env, email) });
+  const rec = await loadPortfolioRecord(env, email);
+  return json(request, env, 200, { ok: true, email, portfolio: rec.portfolio, revision: rec.revision, updatedAt: rec.updatedAt });
 }
 async function handlePutPortfolio(request, env) {
   const email = await requireAuth(request, env);
@@ -2114,10 +2285,150 @@ async function handlePutPortfolio(request, env) {
   let body; try { body = await request.json(); } catch { return json(request, env, 400, { error: 'Invalid JSON' }); }
   const portfolio = sanitizePortfolio(body);
   if (!portfolio) return json(request, env, 400, { error: 'Invalid portfolio.' });
-  await env.OTP_KV.put(`portfolio:${email}`, JSON.stringify(portfolio));
-  return json(request, env, 200, { ok: true, email, portfolio });
+  const current = await loadPortfolioRecord(env, email);
+  // Optimistic concurrency: a client that sends baseRevision must be current,
+  // otherwise another device saved first and we refuse to clobber it.
+  if (body.baseRevision !== undefined && body.baseRevision !== null
+      && Math.round(+body.baseRevision) !== current.revision) {
+    return json(request, env, 409, { error: 'Portfolio changed on another device. Reloaded latest.', portfolio: current.portfolio, revision: current.revision, updatedAt: current.updatedAt });
+  }
+  const saved = await savePortfolioRecord(env, email, portfolio, current.revision);
+  return json(request, env, 200, { ok: true, email, portfolio, revision: saved.revision, updatedAt: saved.updatedAt });
+}
+// V115: dedicated robot-state save. Merges only robot settings/runtime/log/risk
+// into the stored portfolio — far smaller than a full portfolio PUT, and it
+// cannot clobber trades/cash saved from another device.
+async function handlePutRobot(request, env) {
+  const email = await requireAuth(request, env);
+  if (!email) return json(request, env, 401, { error: 'Session expired. Login again.' });
+  let body; try { body = await request.json(); } catch { return json(request, env, 400, { error: 'Invalid JSON' }); }
+  const current = await loadPortfolioRecord(env, email);
+  if (body.baseRevision !== undefined && body.baseRevision !== null
+      && Math.round(+body.baseRevision) !== current.revision) {
+    return json(request, env, 409, { error: 'Portfolio changed on another device. Reloaded latest.', portfolio: current.portfolio, revision: current.revision, updatedAt: current.updatedAt });
+  }
+  const merged = sanitizePortfolio({
+    ...current.portfolio,
+    robot: body.robot !== undefined ? body.robot : current.portfolio.robot,
+    robotRuntime: body.robotRuntime !== undefined ? body.robotRuntime : current.portfolio.robotRuntime,
+    robotLog: body.robotLog !== undefined ? body.robotLog : current.portfolio.robotLog,
+    risk: body.risk !== undefined ? body.risk : current.portfolio.risk,
+    peakValue: body.peakValue !== undefined ? body.peakValue : current.portfolio.peakValue,
+    trailingPeaks: body.trailingPeaks !== undefined ? body.trailingPeaks : current.portfolio.trailingPeaks,
+  });
+  if (!merged) return json(request, env, 400, { error: 'Invalid robot state.' });
+  const saved = await savePortfolioRecord(env, email, merged, current.revision);
+  return json(request, env, 200, { ok: true, email, robot: merged.robot, robotRuntime: merged.robotRuntime, revision: saved.revision, updatedAt: saved.updatedAt });
 }
 
+
+
+// ---- V126: real server backups + settings sync (KV, per user) ----
+// Backups are full sanitized portfolio snapshots stored server-side under
+// backups:<email> (max 5, newest first) — replacing the V94 simulated cloud
+// where only metadata synced and the snapshot stayed on one device.
+const MAX_BACKUPS126 = 5;
+async function loadBackups126(env, email) {
+  try {
+    const raw = await env.OTP_KV.get(`backups:${email}`);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list.filter((b) => b && typeof b === 'object' && b.id && b.portfolio) : [];
+  } catch { return []; }
+}
+async function createBackup126(env, email, name, portfolio, revision, auto) {
+  const clean = sanitizePortfolio(portfolio);
+  if (!clean) return null;
+  const payload = JSON.stringify(clean);
+  if (payload.length > 1000000) return null;
+  const now = Date.now();
+  const backup = {
+    id: 'bk' + now.toString(36) + backupHash126(payload + now).slice(0, 6),
+    name: cleanText(name, 60) || ('Backup ' + new Date(now).toISOString().slice(0, 16).replace('T', ' ')),
+    ts: now, revision: Math.max(0, Math.round(+revision) || 0),
+    trades: Array.isArray(clean.trades) ? clean.trades.length : 0,
+    cash: Math.round((+clean.cash || 0) * 100) / 100,
+    size: payload.length, hash: backupHash126(payload), auto: auto === true,
+    portfolio: clean,
+  };
+  const list = [backup, ...(await loadBackups126(env, email))].slice(0, MAX_BACKUPS126);
+  await env.OTP_KV.put(`backups:${email}`, JSON.stringify(list));
+  return backup;
+}
+async function handleListBackups(request, env) {
+  const email = await requireAuth(request, env);
+  if (!email) return json(request, env, 401, { error: 'Session expired. Login again.' });
+  const list = await loadBackups126(env, email);
+  return json(request, env, 200, { ok: true, backups: list.map(backupMeta126), max: MAX_BACKUPS126 });
+}
+async function handleCreateBackup(request, env) {
+  const email = await requireAuth(request, env);
+  if (!email) return json(request, env, 401, { error: 'Session expired. Login again.' });
+  let body = {}; try { body = await request.json(); } catch { body = {}; }
+  const rec = await loadPortfolioRecord(env, email);
+  const backup = await createBackup126(env, email, body.name, rec.portfolio, rec.revision, false);
+  if (!backup) return json(request, env, 400, { error: 'Backup failed: portfolio too large or invalid.' });
+  const list = await loadBackups126(env, email);
+  return json(request, env, 200, { ok: true, backup: backupMeta126(backup), backups: list.map(backupMeta126) });
+}
+async function handleRestoreBackup(request, env) {
+  const email = await requireAuth(request, env);
+  if (!email) return json(request, env, 401, { error: 'Session expired. Login again.' });
+  let body; try { body = await request.json(); } catch { return json(request, env, 400, { error: 'Invalid JSON' }); }
+  const id = cleanText(body.id, 60);
+  const list = await loadBackups126(env, email);
+  const target = list.find((b) => b.id === id);
+  if (!target) return json(request, env, 404, { error: 'Backup not found on your account.' });
+  const restored = sanitizePortfolio(target.portfolio);
+  if (!restored) return json(request, env, 400, { error: 'Backup snapshot is corrupted — nothing restored.' });
+  const current = await loadPortfolioRecord(env, email);
+  if (body.baseRevision !== undefined && body.baseRevision !== null
+      && Math.round(+body.baseRevision) !== current.revision) {
+    return json(request, env, 409, { error: 'Portfolio changed on another device. Reloaded latest.', portfolio: current.portfolio, revision: current.revision, updatedAt: current.updatedAt });
+  }
+  // Safety net: snapshot the current state first (unless it is identical),
+  // so a restore can always be undone from the backup list.
+  let safety = null;
+  if (backupHash126(JSON.stringify(current.portfolio)) !== target.hash) {
+    safety = await createBackup126(env, email, 'Before restore ' + new Date().toISOString().slice(0, 16).replace('T', ' '), current.portfolio, current.revision, true);
+  }
+  const saved = await savePortfolioRecord(env, email, restored, current.revision);
+  const after = await loadBackups126(env, email);
+  return json(request, env, 200, { ok: true, portfolio: restored, revision: saved.revision, updatedAt: saved.updatedAt, restored: backupMeta126(target), safetyBackup: safety ? backupMeta126(safety) : null, backups: after.map(backupMeta126) });
+}
+async function handleDeleteBackup(request, env) {
+  const email = await requireAuth(request, env);
+  if (!email) return json(request, env, 401, { error: 'Session expired. Login again.' });
+  let body; try { body = await request.json(); } catch { return json(request, env, 400, { error: 'Invalid JSON' }); }
+  const id = cleanText(body.id, 60);
+  const list = await loadBackups126(env, email);
+  const next = list.filter((b) => b.id !== id);
+  if (next.length === list.length) return json(request, env, 404, { error: 'Backup not found on your account.' });
+  await env.OTP_KV.put(`backups:${email}`, JSON.stringify(next));
+  return json(request, env, 200, { ok: true, backups: next.map(backupMeta126) });
+}
+// Settings sync: small merge endpoint like /robot — updates only ui126 in
+// the stored portfolio, with the same optimistic-concurrency guard.
+async function handleGetSettings(request, env) {
+  const email = await requireAuth(request, env);
+  if (!email) return json(request, env, 401, { error: 'Session expired. Login again.' });
+  const rec = await loadPortfolioRecord(env, email);
+  return json(request, env, 200, { ok: true, uiSettings: sanitizeUiSettings126(rec.portfolio.ui126), revision: rec.revision, updatedAt: rec.updatedAt });
+}
+async function handlePutSettings(request, env) {
+  const email = await requireAuth(request, env);
+  if (!email) return json(request, env, 401, { error: 'Session expired. Login again.' });
+  let body; try { body = await request.json(); } catch { return json(request, env, 400, { error: 'Invalid JSON' }); }
+  const current = await loadPortfolioRecord(env, email);
+  if (body.baseRevision !== undefined && body.baseRevision !== null
+      && Math.round(+body.baseRevision) !== current.revision) {
+    return json(request, env, 409, { error: 'Settings changed on another device. Reloaded latest.', uiSettings: sanitizeUiSettings126(current.portfolio.ui126), portfolio: current.portfolio, revision: current.revision, updatedAt: current.updatedAt });
+  }
+  const uiSettings = sanitizeUiSettings126({ ...(body.uiSettings || body.ui126 || {}), updatedAt: Date.now() });
+  const merged = sanitizePortfolio({ ...current.portfolio, ui126: uiSettings });
+  if (!merged) return json(request, env, 400, { error: 'Invalid settings.' });
+  const saved = await savePortfolioRecord(env, email, merged, current.revision);
+  return json(request, env, 200, { ok: true, uiSettings: merged.ui126, revision: saved.revision, updatedAt: saved.updatedAt });
+}
 
 // ---- Robot trade email alert (authenticated, rate-limited) ----
 async function handleTradeAlert(request, env) {
@@ -2131,9 +2442,19 @@ async function handleTradeAlert(request, env) {
   if (!symbol || !side || amount === null || price === null || amount === 0 || price === 0) {
     return json(request, env, 400, { error: 'Invalid trade alert.' });
   }
-  const pnl = Number.isFinite(+body.pnl) && body.pnl !== null && body.pnl !== undefined ? +body.pnl : null;
-  const balance = cleanAmount(body.balance);
   const reason = cleanText(body.reason, 60);
+  // V116: verify the trade really exists on the account (the browser saves
+  // the portfolio before asking for the alert) — a client cannot forge a
+  // trade alert, and P/L comes from the stored trade, not the request body.
+  const rec = await loadPortfolioRecord(env, email);
+  const stored = (rec.portfolio.trades || []).find((t) => t.s === symbol && t.side === side
+    && Math.abs(+t.amount - amount) <= Math.max(0.01, amount * 0.001)
+    && Math.abs(+t.price - price) <= Math.max(0.01, price * 0.001));
+  if (!stored) return json(request, env, 404, { error: 'Trade not found on your account. Save the portfolio first.' });
+  if (!emailPrefs123(rec.portfolio).robotTrades) return json(request, env, 200, { ok: true, message: 'Robot trade emails are off in your preferences.', emailed: 0 });
+  const pnl = Number.isFinite(+stored.pnl) && stored.pnl !== null && stored.pnl !== undefined ? +stored.pnl : null;
+  let balance = null;
+  try { balance = Math.round(portfolioValue116(rec.portfolio, await fetchLivePrices115()) * 100) / 100; } catch { balance = null; }
   // Rate limit: max N alerts per email per hour (KV counter).
   const rlKey = `alert-rl:${email}`;
   const count = Number((await env.OTP_KV.get(rlKey)) || 0);
@@ -2148,11 +2469,11 @@ async function handleTradeAlert(request, env) {
     pnl !== null ? `Realized P/L: ${pnl >= 0 ? '+' : '-'}${money(Math.abs(pnl))}` : null,
     reason ? `Reason: ${reason}` : null,
     balance !== null ? `Paper balance: ${money(balance)}` : null,
-    'This was a simulated paper trade. No real money was used.',
+    'Server-verified paper trade · QUANT EXTREME AI V126 · simulated, no real money was used.',
   ].filter(Boolean);
   const sent = await sendResendEmail(
     env, email,
-    `🤖 Robot ${side} ${symbol} — QUANT EXTREME AI V114 (paper)`,
+    `🤖 Robot ${side} ${symbol} — QUANT EXTREME AI V126 (paper)`,
     lines.join('\n'),
     '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>',
   );
@@ -2161,92 +2482,794 @@ async function handleTradeAlert(request, env) {
   return json(request, env, 200, { ok: true, message: 'Trade alert email sent.' });
 }
 
-// ---- Price alert email (authenticated, rate-limited, session email only) ----
+// ---- Price alerts: server-verified email + scheduled (cron) checking ----
+// The alert must exist in the stored portfolio and the live server-side price
+// must actually cross the target; the client cannot forge a trigger.
+export function priceAlertTriggered115(alert, price, now = Date.now()) {
+  if (!alert || alert.active === false) return false;
+  if (+alert.repeatHours > 0) { if (+alert.lastTriggeredAt > 0 && now - +alert.lastTriggeredAt < +alert.repeatHours * 3600000) return false; }
+  else if (alert.triggeredAt) return false;
+  if (+alert.expiresAt > 0 && now >= +alert.expiresAt) return false;
+  const p = +price, target = +alert.price;
+  if (!(p > 0) || !(target > 0)) return false;
+  return alert.condition === 'above' ? p >= target : alert.condition === 'below' ? p <= target : false;
+}
+export function duePriceAlerts115(portfolio, prices, now = Date.now()) {
+  return ((portfolio && portfolio.priceAlerts) || []).filter((a) => priceAlertTriggered115(a, (prices || {})[a.symbol], now));
+}
+export function emailPrefs123(portfolio) {
+  const p = portfolio && portfolio.emailPrefs && typeof portfolio.emailPrefs === 'object' ? portfolio.emailPrefs : {};
+  return { priceAlerts: p.priceAlerts !== false, robotTrades: p.robotTrades !== undefined ? p.robotTrades === true : Boolean(portfolio && portfolio.robot && portfolio.robot.emailAlerts) };
+}
+async function fetchLivePrices115() {
+  const url = 'https://data-api.binance.vision/api/v3/ticker/price?symbols=' + encodeURIComponent(JSON.stringify(SYMBOLS));
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('price feed unavailable');
+  const prices = {};
+  for (const t of await res.json()) if (SYMBOLS.includes(t.symbol) && +t.price > 0) prices[t.symbol] = +t.price;
+  if (!Object.keys(prices).length) throw new Error('price feed empty');
+  return prices;
+}
+async function sendPriceAlertEmail115(env, email, alert, current) {
+  const lines = [
+    `Price alert triggered: ${alert.symbol} is ${alert.condition} your target.`,
+    `Target: $${alert.price} · Current price: $${current}`,
+    'Checked server-side by QUANT EXTREME AI V126 · PAPER MODE · not financial advice.',
+  ];
+  return sendResendEmail(env, email,
+    `🔔 Price alert ${alert.symbol} ${alert.condition} $${alert.price} — QUANT EXTREME AI V118`,
+    lines.join('\n'), '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>');
+}
+async function priceAlertRateLimited115(env, email) {
+  const rlKey = `price-alert-rl:${email}`;
+  const count = Number((await env.OTP_KV.get(rlKey)) || 0);
+  if (count >= MAX_PRICE_ALERTS_PER_HOUR) return true;
+  await env.OTP_KV.put(rlKey, String(count + 1), { expirationTtl: 3600 });
+  return false;
+}
+// Fire every due alert for one account. Email first, then mark triggered and
+// persist — a failed send keeps the alert active for the next check.
+export async function checkUserPriceAlerts115(env, email, prices, now = Date.now()) {
+  const rec = await loadPortfolioRecord(env, email);
+  const prefs = emailPrefs123(rec.portfolio);
+  const due = duePriceAlerts115(rec.portfolio, prices, now);
+  if (!due.length) return { checked: (rec.portfolio.priceAlerts || []).length, fired: 0, emailed: 0 };
+  let fired = 0, emailed = 0;
+  for (const alert of due) {
+    const wantsEmail = prefs.priceAlerts && alert.email !== false;
+    if (wantsEmail) {
+      if (!env.RESEND_API_KEY) break;
+      if (await priceAlertRateLimited115(env, email)) break;
+      alert.attempts = (alert.attempts || 0) + 1;
+      const sent = await sendPriceAlertEmail115(env, email, alert, prices[alert.symbol]);
+      if (!sent) continue; // keep active for next check
+      emailed++;
+      alert.notifiedAt = now;
+    }
+    alert.lastTriggeredAt = now;
+    alert.triggerCount = (alert.triggerCount || 0) + 1;
+    alert.lastPrice = prices[alert.symbol];
+    if (+alert.repeatHours > 0) { alert.active = true; alert.triggeredAt = 0; }
+    else { alert.triggeredAt = now; alert.active = false; }
+    fired++;
+  }
+  // One-time fired alerts are dropped; repeating alerts stay for their next window.
+  rec.portfolio.priceAlerts = (rec.portfolio.priceAlerts || []).filter((a) => !a.triggeredAt);
+  const saved = await savePortfolioRecord(env, email, rec.portfolio, rec.revision);
+  return { checked: due.length, fired, emailed, revision: saved.revision };
+}
 async function handlePriceAlert(request, env) {
   const email = await requireAuth(request, env);
   if (!email) return json(request, env, 401, { error: 'Session expired. Login again.' });
-  if (!env.RESEND_API_KEY) return json(request, env, 500, { error: 'Server not configured.' });
   let body; try { body = await request.json(); } catch { return json(request, env, 400, { error: 'Invalid JSON' }); }
-  const symbol = SYMBOLS.includes(body.symbol) ? body.symbol : null;
-  const condition = body.condition === 'above' || body.condition === 'below' ? body.condition : null;
-  const target = cleanAmount(body.targetPrice), current = cleanAmount(body.currentPrice);
-  if (!symbol || !condition || target === null || target === 0 || current === null || current === 0) {
-    return json(request, env, 400, { error: 'Invalid price alert.' });
+  const rec = await loadPortfolioRecord(env, email);
+  const alert = (rec.portfolio.priceAlerts || []).find((a) => a.id === cleanText(body.alertId, 40))
+    || (rec.portfolio.priceAlerts || []).find((a) => a.symbol === body.symbol && a.condition === body.condition && +a.price === +body.targetPrice);
+  if (!alert) return json(request, env, 404, { error: 'Alert not found on your account. Save it first.' });
+  let prices;
+  try { prices = await fetchLivePrices115(); } catch { return json(request, env, 502, { error: 'Live price unavailable. Alert kept active.' }); }
+  const current = prices[alert.symbol];
+  if (!priceAlertTriggered115(alert, current)) {
+    return json(request, env, 409, { error: 'Alert not triggered at the live price yet.', currentPrice: current, revision: rec.revision });
   }
-  const rlKey = `price-alert-rl:${email}`;
-  const count = Number((await env.OTP_KV.get(rlKey)) || 0);
-  if (count >= MAX_PRICE_ALERTS_PER_HOUR) return json(request, env, 429, { error: 'Too many price alerts. Try again later.' });
-  await env.OTP_KV.put(rlKey, String(count + 1), { expirationTtl: 3600 });
-  const lines = [
-    `Price alert triggered: ${symbol} is ${condition} your target.`,
-    `Target: $${target} · Current price: $${current}`,
-    'QUANT EXTREME AI V114 · PAPER MODE · not financial advice.',
-  ];
+  const result = await checkUserPriceAlerts115(env, email, prices);
+  if (!result.fired) return json(request, env, 502, { error: 'Could not send the alert email. Alert kept active.' });
+  const after = await loadPortfolioRecord(env, email);
+  return json(request, env, 200, { ok: true, message: result.emailed ? 'Price alert email sent.' : 'Price alert triggered (email off in preferences).', emailed: result.emailed || 0, currentPrice: current, priceAlerts: after.portfolio.priceAlerts, revision: after.revision });
+}
+// Test email so the user can verify Resend delivery before relying on alerts.
+async function handleTestAlertEmail(request, env) {
+  const email = await requireAuth(request, env);
+  if (!email) return json(request, env, 401, { error: 'Session expired. Login again.' });
+  if (!env.RESEND_API_KEY) return json(request, env, 500, { error: 'Server not configured.' });
+  if (await priceAlertRateLimited115(env, email)) return json(request, env, 429, { error: 'Too many alert emails. Try again later.' });
   const sent = await sendResendEmail(env, email,
-    `🔔 Price alert ${symbol} ${condition} $${target} — QUANT EXTREME AI V97`,
-    lines.join('\n'), '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>');
-  if (!sent) return json(request, env, 502, { error: 'Could not send the alert email.' });
-  return json(request, env, 200, { ok: true, message: 'Price alert email sent.' });
+    '✅ QUANT EXTREME AI V126 — test alert email',
+    'Your QUANT EXTREME AI price-alert email works. Alerts are checked server-side every 5 minutes, even with the browser closed. PAPER MODE only.',
+    '<p>Your <b>QUANT EXTREME AI</b> price-alert email works.</p><p>Alerts are checked server-side every 5 minutes, even with the browser closed. PAPER MODE only.</p>');
+  if (!sent) return json(request, env, 502, { error: 'Could not send. Check the Resend sender: onboarding@resend.dev only delivers to the Resend account owner until a domain is verified.' });
+  return json(request, env, 200, { ok: true, message: 'Test email sent to ' + email });
+}
+// Cron entry: check every indexed account's alerts against live prices.
+export async function runScheduledPriceAlerts115(env) {
+  let users = [];
+  try {
+    const raw = await env.OTP_KV.get('price-alert-users');
+    users = raw ? JSON.parse(raw) : [];
+  } catch { users = []; }
+  if (!Array.isArray(users) || !users.length) {
+    // Fallback: discover accounts from portfolio keys (first run / lost index).
+    try {
+      const listed = await env.OTP_KV.list({ prefix: 'portfolio:', limit: 1000 });
+      users = (listed.keys || []).map((k) => k.name.slice('portfolio:'.length));
+    } catch { users = []; }
+  }
+  if (!users.length) return { users: 0, fired: 0 };
+  const prices = await fetchLivePrices115();
+  let fired = 0;
+  for (const email of users.slice(0, 200)) {
+    try { fired += (await checkUserPriceAlerts115(env, email, prices)).fired; } catch { /* keep checking others */ }
+  }
+  return { users: users.length, fired };
 }
 
-// ---- Public leaderboard: opt-in only, username + P/L % only (never email) ----
-async function handleLeaderboard(request, env) {
-  let keys = [];
+
+// ---- V116: server-side robot tick (cron) + real email trade alerts ----
+// The same paper robot that runs in the browser now also runs on the Worker
+// every 5 minutes, so paper trades happen even with the browser closed.
+// Safety: paper portfolio only (KV), no exchange keys, no real orders.
+// Anti-double-trade: if the portfolio was saved in the last 2 minutes the
+// browser is assumed active (it saves robot state on every tick) and the
+// server tick skips that account; a KV lock also serializes ticks.
+const ROBOT_BROWSER_ACTIVE_MS116 = 2 * 60 * 1000;
+const MAX_ROBOT_TICKS_PER_HOUR116 = 12; // manual POST /robot/tick only
+
+export function ema116(a, p) {
+  if (!Array.isArray(a) || a.length < p) return null;
+  let v = a.slice(0, p).reduce((x, y) => x + y, 0) / p;
+  const m = 2 / (p + 1);
+  for (let i = p; i < a.length; i++) v = a[i] * m + v * (1 - m);
+  return v;
+}
+export function rsi116(a, p = 14) {
+  if (!Array.isArray(a) || a.length <= p) return null;
+  let g = 0, l = 0;
+  for (let i = a.length - p; i < a.length; i++) { const d = a[i] - a[i - 1]; if (d > 0) g += d; else l -= d; }
+  if (l === 0) return 100;
+  return 100 - 100 / (1 + g / l);
+}
+export function macd116(a) {
+  const fast = ema116(a, 12), slow = ema116(a, 26);
+  return fast === null || slow === null ? null : fast - slow;
+}
+export function signal116(closes) {
+  const a = (closes || []).filter(Number.isFinite);
+  const r = rsi116(a), e20 = ema116(a, 20), e50 = ema116(a, 50), m = macd116(a);
+  if (r === null || !e20 || !e50) return 'HOLD';
+  if (r < 35 && e20 > e50 && m > 0) return 'BUY BIAS';
+  if (r > 70 && e20 < e50 && m < 0) return 'SELL BIAS';
+  return 'HOLD';
+}
+export function entryConfirmation116(closes) {
+  const a = (closes || []).filter(Number.isFinite);
+  if (a.length < 55) return { rsi: null, rsiOk: false, emaOk: false, macdOk: false, confirmed: 0 };
+  const r = rsi116(a), e20 = ema116(a, 20), e50 = ema116(a, 50), m = macd116(a);
+  const rsiOk = r !== null && r >= 42 && r <= 72;
+  const emaOk = Boolean(e20 && e50 && e20 > e50);
+  const macdOk = m !== null && m > 0;
+  return { rsi: r, rsiOk, emaOk, macdOk, confirmed: (rsiOk ? 1 : 0) + (emaOk ? 1 : 0) + (macdOk ? 1 : 0) };
+}
+function atr116(candles, period = 14) {
+  const c = (candles || []).filter((x) => x && [x.h, x.l, x.c].every(Number.isFinite));
+  if (c.length < period + 1) return null;
+  let sum = 0;
+  for (let i = c.length - period; i < c.length; i++) sum += Math.max(c[i].h - c[i].l, Math.abs(c[i].h - c[i - 1].c), Math.abs(c[i].l - c[i - 1].c));
+  return sum / period;
+}
+function adx116(candles, period = 14) {
+  const c = (candles || []).filter((x) => x && [x.h, x.l, x.c].every(Number.isFinite));
+  if (c.length < period * 2 + 1) return null;
+  let tr = 0, pdm = 0, mdm = 0;
+  for (let i = c.length - period; i < c.length; i++) {
+    tr += Math.max(c[i].h - c[i].l, Math.abs(c[i].h - c[i - 1].c), Math.abs(c[i].l - c[i - 1].c));
+    const up = c[i].h - c[i - 1].h, down = c[i - 1].l - c[i].l;
+    pdm += up > down && up > 0 ? up : 0; mdm += down > up && down > 0 ? down : 0;
+  }
+  if (!(tr > 0)) return 0;
+  const pdi = pdm / tr * 100, mdi = mdm / tr * 100;
+  return (pdi + mdi) > 0 ? Math.abs(pdi - mdi) / (pdi + mdi) * 100 : 0;
+}
+function volumeRatio116(candles) {
+  const c = (candles || []).filter((x) => x && Number.isFinite(x.v) && Number.isFinite(x.c));
+  if (c.length < 25) return null;
+  const avg = (a) => a.reduce((x, y) => x + y.v, 0) / a.length;
+  const baseAvg = avg(c.slice(-25, -5));
+  return baseAvg > 0 ? avg(c.slice(-5)) / baseAvg : null;
+}
+export function marketRegime116(candles) {
+  const c = (candles || []).filter((x) => x && Number.isFinite(x.c));
+  if (c.length < 55) return { regime: 'ranging', adx: null, atrPct: null, tradeable: false, reason: 'not enough candles' };
+  const closes = c.map((x) => x.c), price = closes[closes.length - 1];
+  const a = atr116(c), atrPct = a && price ? a / price * 100 : null, ad = adx116(c);
+  const vr = volumeRatio116(c);
+  let regime = 'ranging';
+  if (atrPct !== null && atrPct > 3.5) regime = 'high-volatility';
+  else if (ad !== null && ad >= 25) regime = 'trending';
+  const poorLiquidity = vr !== null && vr < 0.35;
+  const abnormalVol = atrPct !== null && atrPct > 5;
+  return { regime, adx: ad, atrPct, volumeRatio: vr, tradeable: !poorLiquidity && !abnormalVol,
+    reason: poorLiquidity ? 'poor liquidity (volume collapse)' : abnormalVol ? 'abnormal volatility (ATR too high)' : 'ok' };
+}
+export function robotSymbols116(robot) {
+  if (robot && robot.assets === 'ALL') return [...SYMBOLS];
+  if (robot && SYMBOLS.includes(robot.assets)) return [robot.assets];
+  return ['BTCUSDT', 'ETHUSDT'];
+}
+export function positionAmount116(settings, accountValue) {
+  const s = settings || {};
+  if (s.sizingMode === 'percent') {
+    const pct = Math.min(100, Math.max(0.1, +s.sizePct || 2));
+    return Math.max(10, Math.round((+accountValue || 0) * pct / 100));
+  }
+  return Math.max(10, +s.amount || 100);
+}
+export function drawdownPct116(currentValue, peakValue) {
+  if (!(peakValue > 0)) return 0;
+  return Math.max(0, (peakValue - currentValue) / peakValue * 100);
+}
+const dayKey116 = (ts) => new Date(ts).toISOString().slice(0, 10); // UTC day (server)
+export function dailyPnl116(trades, now) {
+  const key = dayKey116(now || Date.now());
+  return (trades || []).filter((t) => t.side === 'SELL' && Number.isFinite(+t.pnl) && +t.ts > 0 && dayKey116(+t.ts) === key)
+    .reduce((sum, t) => sum + (+t.pnl), 0);
+}
+export function robotTradesToday116(trades, now) {
+  const key = dayKey116(now || Date.now());
+  return (trades || []).filter((t) => t.source === 'robot' && +t.ts > 0 && dayKey116(+t.ts) === key).length;
+}
+export function riskGate116({ settings, trades, currentValue, peakValue, regime, now }) {
+  if (settings && settings.emergencyStop) return 'emergency stop active';
+  if (settings && settings.maxDrawdownPct > 0 && drawdownPct116(currentValue, peakValue) >= settings.maxDrawdownPct) return 'max drawdown protection';
+  if (settings && settings.dailyTradeLimit > 0 && robotTradesToday116(trades, now) >= settings.dailyTradeLimit) return 'daily trading limit reached';
+  if (regime && regime.tradeable === false) return regime.reason;
+  return '';
+}
+export function liquidationPrice116(entry, leverage) {
+  const lev = Math.min(5, Math.max(1, Math.round(+leverage) || 1));
+  if (!(entry > 0) || lev <= 1) return 0;
+  return entry * (1 - 1 / lev + 0.005);
+}
+// Mirror of the browser robotDecision(): exits first (trailing/SL/TP/sell
+// signal), then gated entries. Cooldown is applied by the caller to entries.
+export function robotDecision116({ signal, price, entry, units, cash, settings, openPositions, confirmation, peakPrice, riskGate, duplicate }) {
+  if (!price || !(price > 0)) return { action: 'HOLD', reason: 'no price' };
+  if (units > 0 && entry > 0) {
+    if (settings.trailingStopEnabled && peakPrice > entry && price <= peakPrice * (1 - (settings.trailingStopPct || 1.5) / 100)) return { action: 'SELL', reason: 'trailing stop', amount: units * price };
+    if (price <= entry * (1 - settings.stopLoss / 100)) return { action: 'SELL', reason: 'stop-loss', amount: units * price };
+    if (price >= entry * (1 + settings.takeProfit / 100)) return { action: 'SELL', reason: 'take-profit', amount: units * price };
+  }
+  if (signal === 'SELL BIAS' && units > 0) return { action: 'SELL', reason: 'sell signal', amount: units * price };
+  if (signal === 'BUY BIAS' && (units === 0 || settings.dcaEnabled === true)) {
+    if (settings.emergencyStop) return { action: 'HOLD', reason: 'emergency stop active' };
+    if (riskGate) return { action: 'HOLD', reason: riskGate };
+    if (duplicate) return { action: 'HOLD', reason: 'duplicate signal avoided' };
+    if (settings.minRiskReward > 0 && settings.stopLoss > 0 && (settings.takeProfit / settings.stopLoss) < settings.minRiskReward) return { action: 'HOLD', reason: 'risk/reward below minimum' };
+    if (settings.requireConfirmation && confirmation && confirmation.confirmed < 2) return { action: 'HOLD', reason: 'waiting RSI/EMA/MACD confirmation (' + confirmation.confirmed + '/3)' };
+    if (units === 0 && openPositions >= settings.maxPositions) return { action: 'HOLD', reason: 'max open positions' };
+    if (cash < settings.amount) return { action: 'HOLD', reason: 'not enough virtual cash' };
+    return { action: 'BUY', reason: units > 0 ? 'DCA add (buy signal)' : 'buy signal', amount: settings.amount };
+  }
+  return { action: 'HOLD', reason: 'signal ' + signal };
+}
+const marginOf116 = (pf, s) => (pf.margins[s] > 0 ? pf.margins[s] : (pf.entries[s] || 0) * (pf.positions[s] || 0));
+export function portfolioValue116(pf, prices) {
+  return pf.cash + SYMBOLS.reduce((sum, s) => {
+    const units = pf.positions[s] || 0;
+    if (!(units > 0)) return sum;
+    const price = prices && prices[s] > 0 ? prices[s] : (pf.entries[s] || 0);
+    return sum + Math.max(0, marginOf116(pf, s) + (price - (pf.entries[s] || 0)) * units);
+  }, 0);
+}
+// Mirror of the browser executeTrade() for robot paper trades.
+export function executePaperTrade116(pf, { side, symbol, amount, price, leverage, now, prices }) {
+  if (!SYMBOLS.includes(symbol) || !(price > 0) || !Number.isFinite(amount) || amount <= 0) return null;
+  const lev = Math.min(5, Math.max(1, Math.round(+leverage) || 1));
+  let pnl = null, notional = amount, margin = amount;
+  const posLev = pf.leverageBy[symbol] || lev;
+  if (side === 'BUY') {
+    if (amount > pf.cash) return null;
+    notional = amount * lev;
+    const qty = notional / price, prevQty = pf.positions[symbol] || 0;
+    const prevMargin = marginOf116(pf, symbol);
+    pf.entries[symbol] = prevQty > 0 ? (pf.entries[symbol] * prevQty + price * qty) / (prevQty + qty) : price;
+    pf.cash -= amount;
+    pf.positions[symbol] = prevQty + qty;
+    pf.margins[symbol] = prevMargin + amount;
+    pf.leverageBy[symbol] = lev;
+  } else if (side === 'SELL') {
+    const unitsBefore = pf.positions[symbol] || 0;
+    const qty = Math.min(amount / price, unitsBefore);
+    if (!(qty > 0)) return null;
+    const fraction = qty / unitsBefore;
+    margin = marginOf116(pf, symbol) * fraction;
+    notional = qty * price; amount = notional;
+    if (pf.entries[symbol] > 0) pnl = (price - pf.entries[symbol]) * qty;
+    if (pnl !== null && pnl < -margin) pnl = -margin; // loss capped at margin
+    pf.positions[symbol] = unitsBefore - qty;
+    pf.cash += Math.max(0, margin + (pnl || 0));
+    pf.margins[symbol] = Math.max(0, marginOf116(pf, symbol) - margin);
+    if (pf.positions[symbol] <= 1e-12) { pf.positions[symbol] = 0; pf.entries[symbol] = 0; pf.margins[symbol] = 0; pf.leverageBy[symbol] = 0; }
+  } else return null;
+  pf.cash = Math.round(pf.cash * 100) / 100;
+  let id = 'srv' + now.toString(36) + symbol.slice(0, 3) + side[0] + pf.trades.length;
+  while (pf.trades.some((t) => t.id === id)) id += 'x';
+  const trade = { id, ts: now, time: new Date(now).toISOString(), s: symbol, side,
+    amount: Math.round(amount * 100) / 100, price, pnl: pnl === null ? null : Math.round(pnl * 100) / 100,
+    source: 'robot', note: 'server cron', tags: [], leverage: side === 'BUY' ? lev : posLev,
+    notional: Math.round(notional * 100) / 100, margin: Math.round(margin * 100) / 100 };
+  pf.trades.unshift(trade);
+  pf.trades = pf.trades.slice(0, 100);
+  pf.equity = [...(pf.equity || []), { t: now, v: Math.round(portfolioValue116(pf, prices || { [symbol]: price }) * 100) / 100 }].slice(-200);
+  return trade;
+}
+async function fetchCandles116(symbol, interval = '1h', limit = 250) {
+  const url = 'https://data-api.binance.vision/api/v3/klines?symbol=' + symbol + '&interval=' + interval + '&limit=' + limit;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('candles unavailable');
+  const rows = await res.json();
+  if (!Array.isArray(rows)) throw new Error('candles unavailable');
+  return rows.filter((x) => Array.isArray(x) && +x[4] > 0)
+    .map((x) => ({ t: +x[0], o: +x[1], h: +x[2], l: +x[3], c: +x[4], v: +x[5] }));
+}
+export async function fetchRobotMarket116(symbols) {
+  const prices = await fetchLivePrices115();
+  const candlesBy = {};
+  for (const sym of [...new Set(symbols || [])]) {
+    if (!SYMBOLS.includes(sym)) continue;
+    try { candlesBy[sym] = await fetchCandles116(sym); } catch { candlesBy[sym] = []; }
+  }
+  return { prices, candlesBy };
+}
+const money116 = (n) => '$' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+// One digest email per tick (not one per trade), to the account email only,
+// sharing the trade-alert rate limit. Returns true when sent.
+export async function sendRobotDigestEmail116(env, email, trades, balance, note) {
+  if (!env.RESEND_API_KEY || (!trades.length && !note)) return false;
+  const rlKey = `alert-rl:${email}`;
+  const count = Number((await env.OTP_KV.get(rlKey)) || 0);
+  if (count >= MAX_TRADE_ALERTS_PER_HOUR) return false;
+  await env.OTP_KV.put(rlKey, String(count + 1), { expirationTtl: 3600 });
+  const lines = trades.map((t) =>
+    `Robot ${t.side} ${t.s} (PAPER): ${money116(t.amount)} @ ${money116(t.price)}` +
+    (t.pnl !== null && t.pnl !== undefined ? ` · realized P/L ${t.pnl >= 0 ? '+' : '-'}${money116(Math.abs(t.pnl))}` : '') +
+    (t.reason ? ` · ${t.reason}` : ''));
+  if (note) lines.push(note);
+  if (Number.isFinite(balance)) lines.push(`Paper balance: ${money116(balance)}`);
+  lines.push('Executed server-side by QUANT EXTREME AI V126 · PAPER MODE · simulated trades, no real money, not financial advice.');
+  const subject = trades.length
+    ? `🤖 Robot ${trades.map((t) => t.side + ' ' + t.s).join(', ')} — QUANT EXTREME AI V126 (paper)`
+    : '🤖 Robot stopped — QUANT EXTREME AI V126 (paper)';
+  return sendResendEmail(env, email, subject, lines.join('\n'),
+    '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>');
+}
+// One server tick for one account. market = {prices, candlesBy} (shared
+// across accounts in a cron run). opts.force bypasses the browser-active skip
+// (manual button); the KV lock still serializes concurrent ticks.
+export async function tickUserRobot116(env, email, market, now = Date.now(), opts = {}) {
+  const rec = await loadPortfolioRecord(env, email);
+  const pf = rec.portfolio;
+  if (!pf.robot || pf.robot.on !== true) return { trades: [], skipped: 'robot-off' };
+  if (!opts.force && rec.updatedAt > 0 && now - rec.updatedAt < ROBOT_BROWSER_ACTIVE_MS116) {
+    return { trades: [], skipped: 'browser-active' };
+  }
+  const lockKey = `robot-lock:${email}`;
+  if (await env.OTP_KV.get(lockKey)) return { trades: [], skipped: 'locked' };
+  await env.OTP_KV.put(lockKey, String(now), { expirationTtl: 60 });
   try {
-    if (env.OTP_KV && typeof env.OTP_KV.list === 'function') {
-      const listed = await env.OTP_KV.list({ prefix: 'profile:', limit: 1000 });
-      keys = (listed.keys || []).map((k) => k.name);
+    const prices = (market && market.prices) || {};
+    const candlesBy = (market && market.candlesBy) || {};
+    const trades = [];
+    let stoppedNote = '';
+    const log = (text) => { pf.robotLog = [now + '|' + text, ...(pf.robotLog || [])].slice(0, 50); };
+    const acctValue = portfolioValue116(pf, prices);
+    pf.peakValue = Math.max(pf.peakValue || acctValue, acctValue);
+    if (pf.robot.emergencyStop) {
+      pf.robot.on = false; stoppedNote = 'Robot stopped: emergency stop active.';
+      log('ROBOT STOPPED (server): emergency stop active — PAPER');
+    } else if (pf.robot.maxDrawdownPct > 0 && drawdownPct116(acctValue, pf.peakValue) >= pf.robot.maxDrawdownPct) {
+      pf.robot.on = false;
+      stoppedNote = `Robot auto-stopped: max drawdown ${drawdownPct116(acctValue, pf.peakValue).toFixed(2)}% (limit ${pf.robot.maxDrawdownPct}%).`;
+      log('ROBOT AUTO-STOPPED (server): ' + stoppedNote + ' — PAPER');
+    } else if (pf.risk && pf.risk.maxDailyLossEnabled !== false && pf.risk.maxDailyLoss > 0
+        && dailyPnl116(pf.trades, now) <= -pf.risk.maxDailyLoss) {
+      pf.robot.on = false;
+      stoppedNote = `Robot auto-stopped: max daily loss reached (today P/L ${money116(dailyPnl116(pf.trades, now))}, limit ${money116(pf.risk.maxDailyLoss)}).`;
+      log('ROBOT AUTO-STOPPED (server): ' + stoppedNote + ' — PAPER');
     }
-  } catch { keys = []; }
-  // Live prices for valuing open positions; fall back to last equity / cash.
-  let prices = {};
-  try {
-    const url = 'https://data-api.binance.vision/api/v3/ticker/price?symbols=' + encodeURIComponent(JSON.stringify(SYMBOLS));
-    const res = await fetch(url);
-    if (res.ok) for (const t of await res.json()) prices[t.symbol] = +t.price;
-  } catch { prices = {}; }
-  const rows = [];
-  for (const key of keys) {
-    const email = key.slice('profile:'.length);
-    const profile = await getProfile(env, email);
-    if (!profile.leaderboardOptIn || !profile.username) continue;
-    const pf = await getPortfolio(env, email);
-    let value = pf.cash;
-    let priced = true;
-    for (const sym of SYMBOLS) {
-      const units = pf.positions[sym] || 0;
-      if (units > 0) {
-        if (prices[sym] > 0) {
-          const entry = pf.entries[sym] || 0;
-          const margin = pf.margins && pf.margins[sym] > 0 ? pf.margins[sym] : entry * units;
-          value += Math.max(0, margin + (prices[sym] - entry) * units); // V67 paper leverage: equity, not notional
-        } else priced = false;
+    if (pf.robot.on) {
+      // Liquidations first, every open leveraged position.
+      for (const s of SYMBOLS) {
+        const lev = pf.leverageBy[s] || 1, price = prices[s], entry = pf.entries[s];
+        if (!(pf.positions[s] > 0) || lev <= 1 || !(price > 0) || !(entry > 0)) continue;
+        const liq = liquidationPrice116(entry, lev);
+        if (price <= liq) {
+          const t = executePaperTrade116(pf, { side: 'SELL', symbol: s, amount: pf.positions[s] * price, price, leverage: lev, now, prices });
+          if (t) { t.reason = 'liquidation'; trades.push(t); pf.robotRuntime.lastRobotAt[s] = now; log(`LIQUIDATED (server) ${s} x${lev} @ ${money116(price)} (liquidation ${money116(liq)}) — PAPER, loss capped at margin`); }
+        }
+      }
+      const entrySymbols = robotSymbols116(pf.robot);
+      // Exits also run for open positions outside the entry asset selection.
+      const symbols = [...new Set([...entrySymbols, ...SYMBOLS.filter((s) => pf.positions[s] > 0)])];
+      for (const s of symbols) {
+        const price = prices[s];
+        if (!(price > 0)) continue;
+        const candles = candlesBy[s] || [];
+        const closes = candles.map((x) => x.c);
+        const signal = signal116(closes);
+        if (pf.positions[s] > 0) pf.trailingPeaks[s] = Math.max(pf.trailingPeaks[s] || 0, price);
+        else pf.trailingPeaks[s] = 0;
+        const coolingDown = pf.robotRuntime.lastRobotAt[s]
+          && now - pf.robotRuntime.lastRobotAt[s] < (pf.robot.cooldownMin || 15) * 60000;
+        const candleT = candles.length ? candles[candles.length - 1].t : 0;
+        const sigKey = s + '|' + signal + '|' + candleT;
+        const settings = { ...pf.robot, amount: positionAmount116(pf.robot, portfolioValue116(pf, prices)) };
+        const d = robotDecision116({ signal, price, entry: pf.entries[s], units: pf.positions[s], cash: pf.cash,
+          settings, openPositions: SYMBOLS.filter((x) => pf.positions[x] > 0).length,
+          confirmation: entryConfirmation116(closes), peakPrice: pf.trailingPeaks[s],
+          riskGate: pf.positions[s] > 0 ? '' : riskGate116({ settings: pf.robot, trades: pf.trades,
+            currentValue: portfolioValue116(pf, prices), peakValue: pf.peakValue,
+            regime: marketRegime116(candles), now }),
+          duplicate: pf.positions[s] === 0 && pf.robotRuntime.lastSignalKeys[s] === sigKey });
+        if (d.action === 'HOLD') continue;
+        if (d.action === 'BUY' && (coolingDown || !entrySymbols.includes(s))) continue; // cooldown/asset gate entries only
+        if (d.action === 'BUY') pf.robotRuntime.lastSignalKeys[s] = sigKey;
+        const t = executePaperTrade116(pf, { side: d.action, symbol: s, amount: d.amount, price,
+          leverage: pf.robot.leverage || 1, now, prices });
+        if (t) {
+          t.reason = d.reason;
+          trades.push(t);
+          pf.robotRuntime.lastRobotAt[s] = now;
+          log(`ROBOT ${d.action} ${s} margin ${money116(d.amount)} x${pf.robot.leverage || 1} @ ${money116(price)} (${d.reason}, signal ${signal}) — PAPER (server cron)`);
+        }
       }
     }
-    if (!priced && pf.equity.length) value = pf.equity[pf.equity.length - 1].v;
-    const pnlPct = Math.round(((value - STARTING_BALANCE_USD) / STARTING_BALANCE_USD) * 10000) / 100;
-    const sells = pf.trades.filter((x) => x.side === 'SELL' && Number.isFinite(+x.pnl));
-    const wins = sells.filter((x) => +x.pnl > 0), losses = sells.filter((x) => +x.pnl < 0);
-    const grossWin = wins.reduce((a, x) => a + (+x.pnl), 0), grossLoss = Math.abs(losses.reduce((a, x) => a + (+x.pnl), 0));
-    let peak = STARTING_BALANCE_USD, maxDD = 0;
-    for (const pt of pf.equity) { peak = Math.max(peak, pt.v); if (peak > 0) maxDD = Math.max(maxDD, (peak - pt.v) / peak * 100); }
-    const stats = { closedTrades: sells.length, winRate: sells.length ? Math.round(wins.length / sells.length * 1000) / 10 : null,
-      profitFactor: grossLoss > 0 ? Math.round(grossWin / grossLoss * 100) / 100 : null,
-      expectancy: sells.length ? Math.round(sells.reduce((a, x) => a + (+x.pnl), 0) / sells.length * 100) / 100 : null,
-      maxDrawdownPct: Math.round(maxDD * 100) / 100 };
-    let riskScore = (pf.robot.leverage >= 5 ? 3 : pf.robot.leverage >= 4 ? 2 : pf.robot.leverage > 1 ? 1 : 0)
-      + (maxDD >= 15 ? 3 : maxDD >= 8 ? 2 : maxDD >= 4 ? 1 : 0) + (pf.robot.dcaEnabled ? 1 : 0);
-    rows.push({ username: profile.username, pnlPct, stats, riskRating: riskScore >= 5 ? 'High' : riskScore >= 3 ? 'Medium' : 'Low',
-      robot: { amount: pf.robot.amount, stopLoss: pf.robot.stopLoss, takeProfit: pf.robot.takeProfit, maxPositions: pf.robot.maxPositions, assets: pf.robot.assets } });
+    pf.robotRuntime.lastTickAt = now;
+    if (!pf.robotRuntime.startedAt) pf.robotRuntime.startedAt = now;
+    const saved = await savePortfolioRecord(env, email, sanitizePortfolio(pf) || pf, rec.revision);
+    let emailed = false;
+    if (emailPrefs123(pf).robotTrades && (trades.length || stoppedNote)) {
+      emailed = await sendRobotDigestEmail116(env, email, trades, portfolioValue116(pf, prices), stoppedNote).catch(() => false);
+    }
+    return { trades, stopped: stoppedNote || null, emailed, revision: saved.revision };
+  } finally {
+    try { await env.OTP_KV.delete(lockKey); } catch { /* lock expires by TTL */ }
   }
-  rows.sort((a, b) => b.pnlPct - a.pnlPct);
-  return json(request, env, 200, { ok: true, leaderboard: rows.slice(0, 20) });
+}
+// Cron entry: tick every account whose robot is ON (index, with a portfolio
+// scan fallback for accounts saved before the index existed).
+export async function runScheduledRobot116(env, now = Date.now()) {
+  let users = null, legacyScan = false;
+  try {
+    const raw = await env.OTP_KV.get('robot-users');
+    users = raw ? JSON.parse(raw) : null;
+  } catch { users = null; }
+  if (!Array.isArray(users)) {
+    legacyScan = true;
+    try {
+      const listed = await env.OTP_KV.list({ prefix: 'portfolio:', limit: 1000 });
+      users = (listed.keys || []).map((k) => k.name.slice('portfolio:'.length));
+    } catch { users = []; }
+  }
+  if (!users.length) return { users: 0, ticked: 0, trades: 0 };
+  // Load candidates first so market data is fetched only for needed symbols.
+  const candidates = [];
+  for (const email of users.slice(0, 200)) {
+    try {
+      const rec = await loadPortfolioRecord(env, email);
+      if (rec.portfolio.robot && rec.portfolio.robot.on === true) candidates.push(email);
+    } catch { /* skip unreadable account */ }
+  }
+  if (legacyScan) { try { await env.OTP_KV.put('robot-users', JSON.stringify(candidates.slice(0, 1000))); } catch { /* rebuilt next save */ } }
+  if (!candidates.length) return { users: users.length, ticked: 0, trades: 0 };
+  const needed = new Set();
+  for (const email of candidates) {
+    const rec = await loadPortfolioRecord(env, email);
+    for (const s of robotSymbols116(rec.portfolio.robot)) needed.add(s);
+    for (const s of SYMBOLS) if (rec.portfolio.positions[s] > 0) needed.add(s);
+  }
+  const market = await fetchRobotMarket116([...needed]);
+  let ticked = 0, tradeCount = 0;
+  for (const email of candidates) {
+    try {
+      const r = await tickUserRobot116(env, email, market, now);
+      if (!r.skipped) ticked++;
+      tradeCount += r.trades.length;
+    } catch { /* keep ticking others */ }
+  }
+  return { users: users.length, ticked, trades: tradeCount };
+}
+// Manual server tick (authenticated, rate-limited): lets the user verify the
+// server robot immediately instead of waiting for the next cron run.
+async function handleRobotTick(request, env) {
+  const email = await requireAuth(request, env);
+  if (!email) return json(request, env, 401, { error: 'Session expired. Login again.' });
+  const rec = await loadPortfolioRecord(env, email);
+  if (!rec.portfolio.robot || rec.portfolio.robot.on !== true) {
+    return json(request, env, 200, { ok: true, trades: 0, message: 'Robot is OFF — start it first, then the server ticks it every 5 minutes.', revision: rec.revision });
+  }
+  const rlKey = `robot-tick-rl:${email}`;
+  const count = Number((await env.OTP_KV.get(rlKey)) || 0);
+  if (count >= MAX_ROBOT_TICKS_PER_HOUR116) return json(request, env, 429, { error: 'Too many manual server ticks. Try again later.' });
+  await env.OTP_KV.put(rlKey, String(count + 1), { expirationTtl: 3600 });
+  const needed = new Set(robotSymbols116(rec.portfolio.robot));
+  for (const s of SYMBOLS) if (rec.portfolio.positions[s] > 0) needed.add(s);
+  let market;
+  try { market = await fetchRobotMarket116([...needed]); }
+  catch { return json(request, env, 502, { error: 'Live market data unavailable. Robot state unchanged.' }); }
+  const result = await tickUserRobot116(env, email, market, Date.now(), { force: true });
+  if (result.skipped === 'locked') return json(request, env, 409, { error: 'A robot tick is already running. Try again in a minute.' });
+  const after = await loadPortfolioRecord(env, email);
+  return json(request, env, 200, { ok: true, trades: result.trades.length, stopped: result.stopped,
+    emailed: result.emailed, portfolio: after.portfolio, revision: after.revision,
+    message: result.trades.length ? `Server tick executed ${result.trades.length} paper trade(s).`
+      : 'Server tick done — no paper trade this time (signal/risk gates).' });
+}
+
+// ---- V118: real server-side backtest ----
+// Runs the same robot decision logic as the browser/server robot on real
+// Binance-vision historical candles fetched by the Worker (KV-cached 5 min),
+// with fees, slippage, cooldown, trailing stop, intrabar liquidation check
+// and a max-drawdown entry halt. No look-ahead: the signal at bar i uses
+// candles up to i only. Paper only; never touches any account portfolio.
+const BACKTEST_INTERVALS118 = ['15m', '1h', '4h', '1d'];
+const BACKTEST_BARS_PER_YEAR118 = { '15m': 35040, '1h': 8760, '4h': 2190, '1d': 365 };
+const clamp118 = (v, lo, hi, dflt) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : dflt);
+export function sanitizeBacktestParams118(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const symbol = SYMBOLS.includes(b.symbol) ? b.symbol : null;
+  if (!symbol) return null;
+  const interval = BACKTEST_INTERVALS118.includes(b.interval) ? b.interval : '1h';
+  // Robot settings go through the same sanitizer/clamps as account saves.
+  const pf = sanitizePortfolio({ cash: STARTING_BALANCE_USD, robot: (b.settings && typeof b.settings === 'object') ? b.settings : {} });
+  return {
+    symbol, interval,
+    limit: Math.round(clamp118(b.limit, 100, 1000, 500)),
+    startingBalance: Math.round(clamp118(b.startingBalance, 100, 1000000, STARTING_BALANCE_USD) * 100) / 100,
+    feePct: clamp118(b.feePct, 0, 5, 0.1),
+    slippagePct: clamp118(b.slippagePct, 0, 5, 0.05),
+    cooldownBars: Math.round(clamp118(b.cooldownBars, 0, 100, 1)),
+    settings: pf ? pf.robot : { ...DEFAULT_PORTFOLIO.robot },
+  };
+}
+export function backtestMetrics118(trades, equityValues, start, finalValue, interval) {
+  const sells = trades.filter((t) => t.side === 'SELL' && Number.isFinite(t.pnl));
+  const wins = sells.filter((t) => t.pnl > 0), losses = sells.filter((t) => t.pnl < 0);
+  const grossWin = wins.reduce((a, t) => a + t.pnl, 0), grossLoss = Math.abs(losses.reduce((a, t) => a + t.pnl, 0));
+  let peak = start, maxDD = 0;
+  for (const v of equityValues) { peak = Math.max(peak, v); if (peak > 0) maxDD = Math.max(maxDD, (peak - v) / peak * 100); }
+  const rets = [];
+  for (let i = 1; i < equityValues.length; i++) if (equityValues[i - 1] > 0) rets.push(equityValues[i] / equityValues[i - 1] - 1);
+  const mean = rets.length ? rets.reduce((a, b) => a + b, 0) / rets.length : 0;
+  const sd = rets.length > 1 ? Math.sqrt(rets.reduce((a, b) => a + (b - mean) ** 2, 0) / (rets.length - 1)) : 0;
+  const r2 = (n) => (n === null || !Number.isFinite(n) ? null : Math.round(n * 100) / 100);
+  return {
+    closedTrades: sells.length,
+    winRate: sells.length ? r2(wins.length / sells.length * 100) : null,
+    realizedPnl: r2(sells.reduce((a, t) => a + t.pnl, 0)),
+    profitFactor: grossLoss > 0 ? r2(grossWin / grossLoss) : null,
+    maxDrawdownPct: r2(maxDD),
+    expectancy: sells.length ? r2(sells.reduce((a, t) => a + t.pnl, 0) / sells.length) : null,
+    sharpe: sd > 0 ? r2(mean / sd * Math.sqrt(BACKTEST_BARS_PER_YEAR118[interval] || 8760)) : null,
+    totalPnl: r2(finalValue - start),
+    totalPnlPct: start ? r2((finalValue - start) / start * 100) : null,
+  };
+}
+export function runServerBacktest118(candles, params, opts = {}) {
+  const c = (candles || []).filter((x) => x && Number.isFinite(x.c) && x.c > 0);
+  const start = params.startingBalance;
+  const feePct = opts.legacy ? 0 : params.feePct;
+  const slipPct = opts.legacy ? 0 : params.slippagePct;
+  const cooldownBars = opts.legacy ? 0 : params.cooldownBars;
+  const settings0 = { ...params.settings, emergencyStop: false,
+    requireConfirmation: opts.legacy ? false : params.settings.requireConfirmation };
+  const lev = opts.legacy ? 1 : Math.min(5, Math.max(1, Math.round(+settings0.leverage) || 1));
+  let cash = start, units = 0, entry = 0, margin = 0, peakPrice = 0, fees = 0;
+  let lastBuyIndex = -1e9, barsInPosition = 0, halted = false, peakEquity = start;
+  const trades = [], equity = [];
+  const closes = c.map((x) => x.c);
+  const equityNow = (price) => cash + (units > 0 ? Math.max(0, margin + Math.max(-margin, (price - entry) * units)) : 0);
+  const closePosition = (i, exec, reason) => {
+    let pnl = Math.max(-margin, (exec - entry) * units);
+    const fee = (margin + Math.max(0, pnl)) * feePct / 100;
+    fees += fee; pnl -= fee;
+    cash += Math.max(0, margin + pnl);
+    trades.push({ index: i, ts: c[i].t || 0, side: 'SELL', amount: Math.round(units * exec * 100) / 100,
+      price: exec, pnl: Math.round(pnl * 100) / 100, reason, fee: Math.round(fee * 10000) / 10000 });
+    units = 0; entry = 0; margin = 0; peakPrice = 0;
+  };
+  for (let i = 50; i < c.length; i++) {
+    const price = closes[i];
+    // Intrabar liquidation: a leveraged long dies if the candle low crosses
+    // the liquidation price, even if the close recovers.
+    if (units > 0 && lev > 1) {
+      const liq = liquidationPrice116(entry, lev);
+      if (liq > 0 && Number.isFinite(c[i].l) && c[i].l <= liq) closePosition(i, liq, 'liquidation');
+    }
+    if (units > 0 || i < c.length) {
+      const slice = closes.slice(0, i + 1);
+      const settings = { ...settings0, amount: positionAmount116(settings0, equityNow(price)) };
+      const d = robotDecision116({ signal: signal116(slice), price, entry, units, cash, settings,
+        openPositions: units > 0 ? 1 : 0, confirmation: entryConfirmation116(slice),
+        peakPrice, riskGate: halted ? 'max drawdown halt' : '',
+        duplicate: units === 0 && i - lastBuyIndex <= cooldownBars });
+      if (d.action === 'BUY' && units === 0 && !halted) {
+        const exec = price * (1 + slipPct / 100);
+        // Margin shrinks so margin + entry fee never exceeds available cash.
+        const m = Math.min(d.amount, cash / (1 + feePct / 100));
+        if (m >= 10) {
+          const fee = m * feePct / 100;
+          fees += fee; margin = m; units = margin * lev / exec; entry = exec; peakPrice = price;
+          cash -= margin + fee; lastBuyIndex = i;
+          trades.push({ index: i, ts: c[i].t || 0, side: 'BUY', amount: Math.round(margin * 100) / 100,
+            price: exec, pnl: null, reason: d.reason, fee: Math.round(fee * 10000) / 10000 });
+        }
+      } else if (d.action === 'SELL' && units > 0) {
+        closePosition(i, price * (1 - slipPct / 100), d.reason);
+      }
+    }
+    if (units > 0) { peakPrice = Math.max(peakPrice, price); barsInPosition++; }
+    const eq = equityNow(price);
+    equity.push({ t: c[i].t || 0, v: Math.round(eq * 100) / 100 });
+    peakEquity = Math.max(peakEquity, eq);
+    if (!opts.legacy && settings0.maxDrawdownPct > 0
+        && drawdownPct116(eq, peakEquity) >= settings0.maxDrawdownPct) halted = true;
+  }
+  const last = closes[closes.length - 1] || 0;
+  const finalValue = Math.round(equityNow(last) * 100) / 100;
+  const evalBars = Math.max(0, c.length - 50);
+  const bhStart = closes[50] || closes[0] || 0;
+  const step = Math.max(1, Math.ceil(equity.length / 200));
+  return {
+    trades: trades.slice(-200), totalTrades: trades.length,
+    equity: equity.filter((_, i) => i % step === 0 || i === equity.length - 1),
+    finalValue, openUnits: units, feesPaid: Math.round(fees * 100) / 100, leverage: lev,
+    exposurePct: evalBars ? Math.round(barsInPosition / evalBars * 10000) / 100 : 0,
+    haltedByDrawdown: halted,
+    buyHold: bhStart > 0 && last > 0 ? { finalValue: Math.round(start * last / bhStart * 100) / 100,
+      totalPnlPct: Math.round((last / bhStart - 1) * 10000) / 100 } : null,
+    ...backtestMetrics118(trades, equity.map((x) => x.v), start, finalValue, params.interval),
+  };
+}
+async function handleBacktest(request, env) {
+  if (await ipRateLimited118(request, env, 'backtest', 60)) {
+    return json(request, env, 429, { error: 'Too many backtests from this network. Try again later.' });
+  }
+  const parsed = await readJson118(request, 16384);
+  if (parsed.error) return json(request, env, parsed.error, { error: parsed.error === 413 ? 'Request too large.' : 'Invalid JSON' });
+  const params = sanitizeBacktestParams118(parsed.body);
+  if (!params) return json(request, env, 400, { error: 'Unsupported symbol.' });
+  // Candles cached 5 min per symbol/interval/limit: repeat runs and the
+  // legacy comparison share one upstream fetch.
+  const cacheKey = `bt-candles:${params.symbol}:${params.interval}:${params.limit}`;
+  let candles = null, cached = false;
+  try {
+    const raw = await env.OTP_KV.get(cacheKey);
+    if (raw) { candles = JSON.parse(raw); cached = Array.isArray(candles) && candles.length > 0; }
+  } catch { candles = null; }
+  if (!cached) {
+    try { candles = await fetchCandles116(params.symbol, params.interval, params.limit); }
+    catch { return json(request, env, 502, { error: 'Historical market data unavailable. Try again later.' }); }
+    try { await env.OTP_KV.put(cacheKey, JSON.stringify(candles), { expirationTtl: 300 }); } catch { /* best-effort */ }
+  }
+  if (!Array.isArray(candles) || candles.length < 60) {
+    return json(request, env, 502, { error: 'Not enough historical candles for this symbol/timeframe.' });
+  }
+  const result = runServerBacktest118(candles, params);
+  const legacy = runServerBacktest118(candles, params, { legacy: true });
+  return json(request, env, 200, { ok: true, server: true, cachedCandles: cached,
+    symbol: params.symbol, interval: params.interval, candles: candles.length,
+    from: candles[0].t || null, to: candles[candles.length - 1].t || null,
+    params: { startingBalance: params.startingBalance, feePct: params.feePct,
+      slippagePct: params.slippagePct, cooldownBars: params.cooldownBars },
+    result, legacy,
+    note: 'Server backtest on real Binance historical candles. No look-ahead; fees/slippage applied. Past backtest is not future profit. Paper only.' });
+}
+
+// ---- Public leaderboard (V118): opt-in only, username + P/L % only (never
+// email). Real paper stats valued at live prices. Opt-in index maintained on
+// profile save (legacy profile-scan fallback rebuilds it); 60s KV snapshot
+// cache, invalidated on every profile/portfolio write.
+const LEADERBOARD_CACHE_TTL118 = 60;
+export function leaderboardRow118(username, pf, prices) {
+  let value = pf.cash;
+  let priced = true;
+  for (const sym of SYMBOLS) {
+    const units = pf.positions[sym] || 0;
+    if (units > 0) {
+      if (prices[sym] > 0) {
+        const entry = pf.entries[sym] || 0;
+        const margin = pf.margins && pf.margins[sym] > 0 ? pf.margins[sym] : entry * units;
+        value += Math.max(0, margin + (prices[sym] - entry) * units); // paper leverage: equity, not notional
+      } else priced = false;
+    }
+  }
+  if (!priced && pf.equity.length) value = pf.equity[pf.equity.length - 1].v;
+  const pnlPct = Math.round(((value - STARTING_BALANCE_USD) / STARTING_BALANCE_USD) * 10000) / 100;
+  const sells = pf.trades.filter((x) => x.side === 'SELL' && Number.isFinite(+x.pnl));
+  const wins = sells.filter((x) => +x.pnl > 0), losses = sells.filter((x) => +x.pnl < 0);
+  const grossWin = wins.reduce((a, x) => a + (+x.pnl), 0), grossLoss = Math.abs(losses.reduce((a, x) => a + (+x.pnl), 0));
+  let peak = STARTING_BALANCE_USD, maxDD = 0;
+  for (const pt of pf.equity) { peak = Math.max(peak, pt.v); if (peak > 0) maxDD = Math.max(maxDD, (peak - pt.v) / peak * 100); }
+  const stats = { closedTrades: sells.length, winRate: sells.length ? Math.round(wins.length / sells.length * 1000) / 10 : null,
+    profitFactor: grossLoss > 0 ? Math.round(grossWin / grossLoss * 100) / 100 : null,
+    expectancy: sells.length ? Math.round(sells.reduce((a, x) => a + (+x.pnl), 0) / sells.length * 100) / 100 : null,
+    maxDrawdownPct: Math.round(maxDD * 100) / 100 };
+  const riskScore = (pf.robot.leverage >= 5 ? 3 : pf.robot.leverage >= 4 ? 2 : pf.robot.leverage > 1 ? 1 : 0)
+    + (maxDD >= 15 ? 3 : maxDD >= 8 ? 2 : maxDD >= 4 ? 1 : 0) + (pf.robot.dcaEnabled ? 1 : 0);
+  return { username, pnlPct, priced, stats, riskRating: riskScore >= 5 ? 'High' : riskScore >= 3 ? 'Medium' : 'Low',
+    robot: { amount: pf.robot.amount, stopLoss: pf.robot.stopLoss, takeProfit: pf.robot.takeProfit, maxPositions: pf.robot.maxPositions, assets: pf.robot.assets } };
+}
+async function handleLeaderboard(request, env) {
+  try {
+    const cached = await env.OTP_KV.get('leaderboard:v118');
+    if (cached) {
+      const data = JSON.parse(cached);
+      if (data && Array.isArray(data.leaderboard) && Date.now() - (data.fetchedAtMs || 0) < LEADERBOARD_CACHE_TTL118 * 1000) {
+        return json(request, env, 200, { ok: true, cached: true, leaderboard: data.leaderboard,
+          totalOptedIn: data.totalOptedIn || data.leaderboard.length, fetchedAt: data.fetchedAt || null, priced: data.priced !== false });
+      }
+    }
+  } catch { /* rebuild below */ }
+  // Opt-in users from the index; legacy fallback scans profiles once and
+  // rebuilds the index (accounts saved before V118 have no index entry).
+  let emails = null;
+  try {
+    const raw = await env.OTP_KV.get('leaderboard-users');
+    emails = raw ? JSON.parse(raw) : null;
+  } catch { emails = null; }
+  let prices = {};
+  try { prices = await fetchLivePrices115(); } catch { prices = {}; }
+  const rows = [];
+  const seenNames = new Set();
+  const addRow = async (email) => {
+    const profile = await getProfile(env, email);
+    if (!profile.leaderboardOptIn || !profile.username) return false;
+    const nameKey = profile.username.toLowerCase();
+    if (seenNames.has(nameKey)) return true; // legacy duplicate username: first wins
+    seenNames.add(nameKey);
+    rows.push(leaderboardRow118(profile.username, await getPortfolio(env, email), prices));
+    return true;
+  };
+  if (Array.isArray(emails)) {
+    for (const email of emails.slice(0, 1000)) { try { await addRow(email); } catch { /* skip unreadable */ } }
+  } else {
+    emails = [];
+    try {
+      if (env.OTP_KV && typeof env.OTP_KV.list === 'function') {
+        const listed = await env.OTP_KV.list({ prefix: 'profile:', limit: 1000 });
+        for (const k of listed.keys || []) {
+          const email = k.name.slice('profile:'.length);
+          try { if (await addRow(email)) emails.push(email); } catch { /* skip */ }
+        }
+      }
+    } catch { /* empty leaderboard */ }
+    try { await env.OTP_KV.put('leaderboard-users', JSON.stringify(emails.slice(0, 1000))); } catch { /* rebuilt next time */ }
+  }
+  rows.sort((a, b) => b.pnlPct - a.pnlPct || b.stats.closedTrades - a.stats.closedTrades || a.username.localeCompare(b.username));
+  const top = rows.slice(0, 20).map((row, i) => ({ rank: i + 1, ...row }));
+  const payload = { leaderboard: top, totalOptedIn: rows.length, priced: Object.keys(prices).length > 0,
+    fetchedAt: new Date().toISOString(), fetchedAtMs: Date.now() };
+  try { await env.OTP_KV.put('leaderboard:v118', JSON.stringify(payload), { expirationTtl: LEADERBOARD_CACHE_TTL118 * 2 }); } catch { /* best-effort */ }
+  return json(request, env, 200, { ok: true, cached: false, leaderboard: top,
+    totalOptedIn: payload.totalOptedIn, fetchedAt: payload.fetchedAt, priced: payload.priced });
 }
 
 // ---- V29/V31: crypto news RSS proxy (KV cached 15 min, no API key) ----
 const NEWS_SOURCES = [
   { name: 'Cointelegraph', url: 'https://cointelegraph.com/rss' },
   { name: 'CoinDesk', url: 'https://www.coindesk.com/arc/outboundfeeds/rss/' },
+  { name: 'Decrypt', url: 'https://decrypt.co/feed' },
+  { name: 'Bitcoin Magazine', url: 'https://bitcoinmagazine.com/feed' },
 ];
 const NEWS_CACHE_TTL = 15 * 60;
 const FG_CACHE_TTL = 60 * 60;
@@ -2266,31 +3289,51 @@ export function parseRss(xml, sourceName, limit = 12) {
     const title = pick('title').slice(0, 220);
     const link = pick('link').slice(0, 500);
     if (!title || !/^https?:\/\//.test(link)) continue;
-    items.push({ title, link, source: sourceName, publishedAt: pick('pubDate').slice(0, 60) });
+    items.push({ title, link, source: sourceName, publishedAt: pick('pubDate').slice(0, 60), description: pick('description').slice(0, 280) });
     if (items.length >= limit) break;
   }
   return items;
 }
+export function mergeNewsItems(lists, limit = 30) {
+  const seen = new Set();
+  const out = [];
+  for (const list of lists || []) {
+    for (const item of list || []) {
+      if (!item || !item.title || !item.link) continue;
+      const key = String(item.link).split('?')[0].toLowerCase();
+      const titleKey = String(item.title).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      if (seen.has(key) || seen.has('t:' + titleKey)) continue;
+      seen.add(key); seen.add('t:' + titleKey);
+      out.push(item);
+    }
+  }
+  out.sort((a, b) => (Date.parse(b.publishedAt || '') || 0) - (Date.parse(a.publishedAt || '') || 0));
+  return out.slice(0, limit);
+}
 async function handleNews(request, env) {
   try {
-    const cached = await env.OTP_KV.get('news:v1');
+    const cached = await env.OTP_KV.get('news:v2');
     if (cached) {
       const data = JSON.parse(cached);
-      return json(request, env, 200, { ok: true, cached: true, items: data.items || [], fetchedAt: data.fetchedAt || null });
+      return json(request, env, 200, { ok: true, cached: true, items: data.items || [], sources: data.sources || [], fetchedAt: data.fetchedAt || null });
     }
   } catch { /* fall through to live fetch */ }
-  for (const src of NEWS_SOURCES) {
+  const results = await Promise.all(NEWS_SOURCES.map(async (src) => {
     try {
-      const res = await fetch(src.url, { headers: { 'User-Agent': 'QUANT-EXTREME-AI-V94 news reader' } });
-      if (!res.ok) continue;
-      const items = parseRss(await res.text(), src.name);
-      if (!items.length) continue;
-      const payload = { items, fetchedAt: new Date().toISOString() };
-      try { await env.OTP_KV.put('news:v1', JSON.stringify(payload), { expirationTtl: NEWS_CACHE_TTL }); } catch { /* cache best-effort */ }
-      return json(request, env, 200, { ok: true, cached: false, ...payload });
-    } catch { /* try next source */ }
+      const res = await fetch(src.url, { headers: { 'User-Agent': 'QUANT-EXTREME-AI-V126 news reader' } });
+      if (!res.ok) return null;
+      const items = parseRss(await res.text(), src.name, 15);
+      return items.length ? { name: src.name, items } : null;
+    } catch { return null; }
+  }));
+  const ok = results.filter(Boolean);
+  const items = mergeNewsItems(ok.map((r) => r.items), 30);
+  if (!items.length) {
+    return json(request, env, 200, { ok: false, items: [], sources: [], message: 'News temporarily unavailable. Try again later.' });
   }
-  return json(request, env, 200, { ok: false, items: [], message: 'News temporarily unavailable. Try again later.' });
+  const payload = { items, sources: ok.map((r) => r.name), fetchedAt: new Date().toISOString() };
+  try { await env.OTP_KV.put('news:v2', JSON.stringify(payload), { expirationTtl: NEWS_CACHE_TTL }); } catch { /* cache best-effort */ }
+  return json(request, env, 200, { ok: true, cached: false, ...payload });
 }
 // ---- V29/V31: Fear & Greed index proxy (alternative.me, free, KV cached 1h) ----
 export function parseFearGreed(data) {
@@ -2302,28 +3345,46 @@ export function parseFearGreed(data) {
     value,
     classification: cleanText(row.value_classification, 40) || 'Unknown',
     timestamp: Number.isFinite(+row.timestamp) ? +row.timestamp : null,
+    timeUntilUpdate: Number.isFinite(+row.time_until_update) ? +row.time_until_update : null,
   };
+}
+export function parseFearGreedHistory(data) {
+  const rows = data && Array.isArray(data.data) ? data.data : [];
+  const history = [];
+  for (const row of rows) {
+    const value = Math.round(+row.value);
+    if (!Number.isFinite(value) || value < 0 || value > 100) continue;
+    history.push({
+      value,
+      classification: cleanText(row.value_classification, 40) || 'Unknown',
+      timestamp: Number.isFinite(+row.timestamp) ? +row.timestamp : null,
+    });
+    if (history.length >= 31) break;
+  }
+  if (!history.length) return null;
+  const at = (i) => (history[i] ? history[i].value : null);
+  return { ...history[0], history, yesterday: at(1), lastWeek: at(7), lastMonth: at(30), source: 'alternative.me' };
 }
 async function handleFearGreed(request, env) {
   try {
-    const cached = await env.OTP_KV.get('fear-greed:v1');
+    const cached = await env.OTP_KV.get('fear-greed:v2');
     if (cached) return json(request, env, 200, { ok: true, cached: true, ...JSON.parse(cached) });
   } catch { /* live fetch */ }
   try {
-    const res = await fetch('https://api.alternative.me/fng/?limit=1');
+    const res = await fetch('https://api.alternative.me/fng/?limit=31');
     if (!res.ok) throw new Error('fng unavailable');
-    const parsed = parseFearGreed(await res.json());
+    const parsed = parseFearGreedHistory(await res.json());
     if (!parsed) throw new Error('fng parse failed');
     const payload = { ...parsed, fetchedAt: new Date().toISOString() };
-    try { await env.OTP_KV.put('fear-greed:v1', JSON.stringify(payload), { expirationTtl: FG_CACHE_TTL }); } catch { /* best-effort */ }
+    try { await env.OTP_KV.put('fear-greed:v2', JSON.stringify(payload), { expirationTtl: FG_CACHE_TTL }); } catch { /* best-effort */ }
     return json(request, env, 200, { ok: true, cached: false, ...payload });
   } catch {
-    return json(request, env, 200, { ok: false, value: null, classification: 'Unavailable', message: 'Fear & Greed index temporarily unavailable.' });
+    return json(request, env, 200, { ok: false, value: null, classification: 'Unavailable', history: [], message: 'Fear & Greed index temporarily unavailable.' });
   }
 }
 
 // ---- V67: CoinMarketCap proxy (key only in Worker secret CMC_API_KEY, never in code) ----
-const CMC_SYMBOLS = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'DOGE', 'SHIB'];
+const CMC_SYMBOLS = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'DOGE', 'SHIB', 'TRX', 'LINK', 'AVAX', 'XLM', 'SUI', 'HBAR', 'LTC', 'DOT', 'BCH', 'NEAR', 'UNI', 'PEPE']; // V117 top-20
 const CMC_QUOTES_CACHE_TTL = 5 * 60; // 5 minutes
 const CMC_GLOBAL_CACHE_TTL = 10 * 60; // 10 minutes
 const cmcNum = (v) => (Number.isFinite(+v) && v !== null && v !== undefined && v !== '' ? +v : null);
@@ -2356,7 +3417,12 @@ export function parseCmcQuotes(data, symbols) {
       price: cmcNum(usd.price),
       marketCap: cmcNum(usd.market_cap),
       volume24h: cmcNum(usd.volume_24h),
+      percentChange1h: cmcNum(usd.percent_change_1h),
       percentChange24h: cmcNum(usd.percent_change_24h),
+      percentChange7d: cmcNum(usd.percent_change_7d),
+      percentChange30d: cmcNum(usd.percent_change_30d),
+      volumeChange24h: cmcNum(usd.volume_change_24h),
+      marketCapDominance: cmcNum(usd.market_cap_dominance),
       circulatingSupply: cmcNum(row.circulating_supply),
       totalSupply: cmcNum(row.total_supply),
       maxSupply: cmcNum(row.max_supply),
@@ -2376,6 +3442,13 @@ export function parseCmcGlobal(data) {
     totalMarketCap: cmcNum(usd.total_market_cap),
     totalVolume24h: cmcNum(usd.total_volume_24h),
     activeCryptocurrencies: cmcNum(src.active_cryptocurrencies),
+    activeExchanges: cmcNum(src.active_exchanges),
+    altcoinMarketCap: cmcNum(usd.altcoin_market_cap),
+    altcoinVolume24h: cmcNum(usd.altcoin_volume_24h),
+    totalMarketCapYesterday: cmcNum(usd.total_market_cap_yesterday),
+    totalVolume24hYesterday: cmcNum(usd.total_volume_24h_yesterday),
+    defiMarketCap: cmcNum(usd.defi_market_cap),
+    stablecoinMarketCap: cmcNum(usd.stablecoin_market_cap),
     lastUpdated: cleanText(usd.last_updated || src.last_updated, 40) || null,
   };
   if (parsed.btcDominance === null && parsed.totalMarketCap === null && parsed.totalVolume24h === null) return null;
@@ -2393,7 +3466,7 @@ async function handleCmcQuotes(request, env, url) {
   if (!symbols.length) {
     return json(request, env, 200, { ok: false, quotes: {}, message: 'No supported symbols requested.' });
   }
-  const cacheKey = 'cmc:quotes:v1:' + symbols.join(',');
+  const cacheKey = 'cmc:quotes:v2:' + symbols.join(',');
   try {
     const cached = await env.OTP_KV.get(cacheKey);
     if (cached) return json(request, env, 200, { ok: true, cached: true, source: 'CoinMarketCap', ...JSON.parse(cached) });
@@ -2414,7 +3487,7 @@ async function handleCmcQuotes(request, env, url) {
 }
 async function handleCmcGlobal(request, env) {
   try {
-    const cached = await env.OTP_KV.get('cmc:global:v1');
+    const cached = await env.OTP_KV.get('cmc:global:v2');
     if (cached) return json(request, env, 200, { ok: true, cached: true, source: 'CoinMarketCap', ...JSON.parse(cached) });
   } catch { /* live fetch */ }
   if (!env.CMC_API_KEY) {
@@ -2425,7 +3498,7 @@ async function handleCmcGlobal(request, env) {
     const global = parseCmcGlobal(data);
     if (!global) throw new Error('cmc parse failed');
     const payload = { global, fetchedAt: new Date().toISOString() };
-    try { await env.OTP_KV.put('cmc:global:v1', JSON.stringify(payload), { expirationTtl: CMC_GLOBAL_CACHE_TTL }); } catch { /* best-effort */ }
+    try { await env.OTP_KV.put('cmc:global:v2', JSON.stringify(payload), { expirationTtl: CMC_GLOBAL_CACHE_TTL }); } catch { /* best-effort */ }
     return json(request, env, 200, { ok: true, cached: false, source: 'CoinMarketCap', ...payload });
   } catch {
     return json(request, env, 200, { ok: false, global: null, message: 'CoinMarketCap global metrics temporarily unavailable.' });
@@ -2438,21 +3511,54 @@ export default {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders(request, env) });
     }
+    // V118 hardening: method allowlist, JSON content-type and a hard body
+    // size cap (portfolio + avatar are the largest legitimate payloads).
+    if (!['GET', 'POST', 'PUT'].includes(request.method)) {
+      return json(request, env, 405, { error: 'Method not allowed' });
+    }
+    if (request.method === 'POST' || request.method === 'PUT') {
+      const ct = request.headers.get('content-type') || '';
+      if (!ct.toLowerCase().includes('application/json')) {
+        return json(request, env, 415, { error: 'Content-Type must be application/json' });
+      }
+      if (Number(request.headers.get('content-length') || 0) > 2_000_000) {
+        return json(request, env, 413, { error: 'Request too large.' });
+      }
+    }
     if (request.method === 'POST' && url.pathname === '/auth/request-otp') return requestOtp(request, env);
     if (request.method === 'POST' && url.pathname === '/auth/verify-otp') return verifyOtp(request, env);
-    if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true, version: 'V114' });
+    if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true, version: 'V126' });
     if (request.method === 'GET' && url.pathname === '/auth/me') return handleMe(request, env);
     if (request.method === 'GET' && url.pathname === '/profile') return handleGetProfile(request, env);
     if (request.method === 'PUT' && url.pathname === '/profile') return handlePutProfile(request, env);
     if (request.method === 'GET' && url.pathname === '/portfolio') return handleGetPortfolio(request, env);
     if (request.method === 'PUT' && url.pathname === '/portfolio') return handlePutPortfolio(request, env);
+    if (request.method === 'GET' && url.pathname === '/backups') return handleListBackups(request, env);
+    if (request.method === 'POST' && url.pathname === '/backups') return handleCreateBackup(request, env);
+    if (request.method === 'POST' && url.pathname === '/backups/restore') return handleRestoreBackup(request, env);
+    if (request.method === 'POST' && url.pathname === '/backups/delete') return handleDeleteBackup(request, env);
+    if (request.method === 'GET' && url.pathname === '/settings') return handleGetSettings(request, env);
+    if (request.method === 'PUT' && url.pathname === '/settings') return handlePutSettings(request, env);
     if (request.method === 'POST' && url.pathname === '/alerts/trade') return handleTradeAlert(request, env);
+    if (request.method === 'PUT' && url.pathname === '/robot') return handlePutRobot(request, env);
+    if (request.method === 'POST' && url.pathname === '/robot/tick') return handleRobotTick(request, env);
     if (request.method === 'POST' && url.pathname === '/alerts/price') return handlePriceAlert(request, env);
+    if (request.method === 'POST' && url.pathname === '/alerts/test-email') return handleTestAlertEmail(request, env);
+    if (request.method === 'POST' && url.pathname === '/backtest') return handleBacktest(request, env);
     if (request.method === 'GET' && url.pathname === '/leaderboard') return handleLeaderboard(request, env);
     if (request.method === 'GET' && url.pathname === '/news') return handleNews(request, env);
     if (request.method === 'GET' && url.pathname === '/fear-greed') return handleFearGreed(request, env);
     if (request.method === 'GET' && url.pathname === '/cmc/quotes') return handleCmcQuotes(request, env, url);
     if (request.method === 'GET' && url.pathname === '/cmc/global') return handleCmcGlobal(request, env);
     return json(request, env, 404, { error: 'Not found' });
+  },
+  // Cron Trigger (wrangler.toml [triggers], every 5 minutes): server robot
+  // tick (paper trades + email alerts) then price alerts, sequentially so
+  // both never write the same portfolio at once. Works browser-closed.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil((async () => {
+      try { await runScheduledRobot116(env); } catch { /* price alerts still run */ }
+      try { await runScheduledPriceAlerts115(env); } catch { /* next cron retries */ }
+    })());
   },
 };

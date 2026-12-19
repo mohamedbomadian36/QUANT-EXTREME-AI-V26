@@ -1,5 +1,5 @@
 // Local test: mocked KV + mocked Resend fetch. Run: node worker/test/test-otp.mjs
-import worker, { verifySessionToken, parseRss, parseFearGreed, parseCmcSymbols, parseCmcQuotes, parseCmcGlobal } from '../src/index.js';
+import worker, { verifySessionToken, parseRss, mergeNewsItems, parseFearGreed, parseFearGreedHistory, parseCmcSymbols, parseCmcQuotes, parseCmcGlobal, priceAlertTriggered115, duePriceAlerts115, checkUserPriceAlerts115, runScheduledPriceAlerts115, signal116, entryConfirmation116, marketRegime116, robotDecision116, liquidationPrice116, tickUserRobot116, runScheduledRobot116, sanitizeBacktestParams118, runServerBacktest118, backtestMetrics118, leaderboardRow118, emailPrefs123, sanitizeUiSettings126, backupHash126, backupMeta126 } from '../src/index.js';
 
 const store = new Map();
 const env = {
@@ -18,25 +18,34 @@ const env = {
 };
 
 let sentEmail = null;
+let resendFail115 = false;
 let newsFetchCount = 0, fgFetchCount = 0, cmcQuotesFetchCount = 0, cmcGlobalFetchCount = 0, cmcFail = false, lastCmcRequest = null;
 globalThis.fetch = async (url, opts) => {
   if (String(url).includes('cointelegraph.com/rss')) {
     newsFetchCount++;
     return { ok: true, status: 200, text: async () => `<?xml version="1.0"?><rss><channel>
       <item><title><![CDATA[Bitcoin &amp; Ethereum rally]]></title><link>https://cointelegraph.com/news/btc-rally</link><pubDate>Fri, 18 Dec 2026 20:00:00 GMT</pubDate></item>
-      <item><title>SOL update</title><link>https://cointelegraph.com/news/sol</link><pubDate>Fri, 18 Dec 2026 19:00:00 GMT</pubDate></item>
+      <item><title>SOL update</title><link>https://cointelegraph.com/news/sol</link><pubDate>Fri, 18 Dec 2026 19:00:00 GMT</pubDate><description>Solana &lt;b&gt;network&lt;/b&gt; update.</description></item>
       <item><title>No link item</title></item>
+    </channel></rss>` };
+  }
+  if (String(url).includes('coindesk.com') || String(url).includes('decrypt.co') || String(url).includes('bitcoinmagazine.com')) {
+    newsFetchCount++;
+    const src = String(url).includes('coindesk') ? 'coindesk' : String(url).includes('decrypt') ? 'decrypt' : 'btcmag';
+    return { ok: true, status: 200, text: async () => `<rss><channel>
+      <item><title>Bitcoin &amp; Ethereum rally</title><link>https://${src}.example/dup</link><pubDate>Fri, 18 Dec 2026 21:00:00 GMT</pubDate></item>
+      <item><title>${src} exclusive headline</title><link>https://${src}.example/1</link><pubDate>Fri, 18 Dec 2026 18:00:00 GMT</pubDate><description>${src} summary</description></item>
     </channel></rss>` };
   }
   if (String(url).includes('api.alternative.me/fng')) {
     fgFetchCount++;
-    return { ok: true, status: 200, json: async () => ({ data: [{ value: '72', value_classification: 'Greed', timestamp: '1797624000' }] }) };
+    return { ok: true, status: 200, json: async () => ({ data: Array.from({ length: 31 }, (_, i) => ({ value: String(72 - i), value_classification: i === 0 ? 'Greed' : 'Neutral', timestamp: String(1797624000 - i * 86400), time_until_update: '3600' })) }) };
   }
   if (String(url).includes('pro-api.coinmarketcap.com/v1/cryptocurrency/quotes/latest')) {
     cmcQuotesFetchCount++;
     lastCmcRequest = { url: String(url), key: opts && opts.headers ? opts.headers['X-CMC_PRO_API_KEY'] : null };
     if (cmcFail) return { ok: false, status: 500, json: async () => ({ status: { error_message: 'mock failure' } }) };
-    const cmcRow = (name, rank, price, mcap, vol, supply) => ({ name, cmc_rank: rank, circulating_supply: supply, total_supply: supply, max_supply: null, quote: { USD: { price, volume_24h: vol, market_cap: mcap, percent_change_24h: 1.25, last_updated: '2026-12-18T22:00:00.000Z' } } });
+    const cmcRow = (name, rank, price, mcap, vol, supply) => ({ name, cmc_rank: rank, circulating_supply: supply, total_supply: supply, max_supply: null, quote: { USD: { price, volume_24h: vol, market_cap: mcap, percent_change_1h: 0.1, percent_change_24h: 1.25, percent_change_7d: 3.5, percent_change_30d: -2, volume_change_24h: 5, market_cap_dominance: 1.5, last_updated: '2026-12-18T22:00:00.000Z' } } });
     return { ok: true, status: 200, json: async () => ({ data: {
       BTC: cmcRow('Bitcoin', 1, 100000, 1980000000000, 45000000000, 19800000),
       ETH: [cmcRow('Ethereum', 2, 3000, 360000000000, 18000000000, 120000000)],
@@ -46,6 +55,9 @@ globalThis.fetch = async (url, opts) => {
       ADA: cmcRow('Cardano', 9, 1, 35000000000, 900000000, 35000000000),
       DOGE: cmcRow('Dogecoin', 7, 0.3, 44000000000, 3000000000, 147000000000),
       SHIB: cmcRow('Shiba Inu', 12, 0.00002, 11800000000, 400000000, 589000000000000),
+      TRX: cmcRow('TRON', 8, 0.3, 28000000000, 600000000, 95000000000),
+      LINK: cmcRow('Chainlink', 11, 22, 15000000000, 700000000, 680000000),
+      PEPE: cmcRow('Pepe', 20, 0.00001, 4200000000, 300000000, 420000000000000),
     } }) };
   }
   if (String(url).includes('pro-api.coinmarketcap.com/v1/global-metrics/quotes/latest')) {
@@ -53,11 +65,19 @@ globalThis.fetch = async (url, opts) => {
     lastCmcRequest = { url: String(url), key: opts && opts.headers ? opts.headers['X-CMC_PRO_API_KEY'] : null };
     if (cmcFail) return { ok: false, status: 500, json: async () => ({ status: { error_message: 'mock failure' } }) };
     return { ok: true, status: 200, json: async () => ({ data: {
-      btc_dominance: 57.25, eth_dominance: 10.5, active_cryptocurrencies: 9800,
-      quote: { USD: { total_market_cap: 3450000000000, total_volume_24h: 120000000000, last_updated: '2026-12-18T22:00:00.000Z' } },
+      btc_dominance: 57.25, eth_dominance: 10.5, active_cryptocurrencies: 9800, active_exchanges: 780,
+      quote: { USD: { total_market_cap: 3450000000000, total_volume_24h: 120000000000, altcoin_market_cap: 1470000000000, altcoin_volume_24h: 60000000000, total_market_cap_yesterday: 3400000000000, total_volume_24h_yesterday: 110000000000, defi_market_cap: 90000000000, stablecoin_market_cap: 180000000000, last_updated: '2026-12-18T22:00:00.000Z' } },
     } }) };
   }
-  if (String(url).includes('api.binance.com')) {
+  if (String(url).includes('/api/v3/klines')) {
+    // V116: BTC = uptrend + pullback (BUY BIAS), everything else flat.
+    const sym = new URL(String(url)).searchParams.get('symbol');
+    const closes = [];
+    if (sym === 'BTCUSDT') { for (let i = 0; i < 236; i++) closes.push(100 + i); let p = closes[closes.length - 1]; for (let i = 0; i < 14; i++) { p += i % 2 ? 1 : -3; closes.push(p); } }
+    else for (let i = 0; i < 250; i++) closes.push(100);
+    return { ok: true, status: 200, json: async () => closes.map((c, i) => [i * 3600000, String(c), String(c * 1.001), String(c * 0.999), String(c), '1000']) };
+  }
+  if (String(url).includes('api.binance.com') || String(url).includes('data-api.binance.vision')) {
     return { ok: true, status: 200, json: async () => [
       { symbol: 'BTCUSDT', price: '100000' }, { symbol: 'ETHUSDT', price: '3000' },
       { symbol: 'SOLUSDT', price: '200' }, { symbol: 'BNBUSDT', price: '600' },
@@ -66,6 +86,7 @@ globalThis.fetch = async (url, opts) => {
     ] };
   }
   sentEmail = { url, body: JSON.parse(opts.body), auth: opts.headers.Authorization };
+  if (resendFail115) return { ok: false, status: 500, text: async () => 'mock resend failure' };
   return { ok: true, status: 200 };
 };
 
@@ -224,7 +245,7 @@ assert(r.status === 200 && prof.profile.avatar === '', 'avatar removal (empty) s
 // ---- V27/V28: 8 coins, robot ALL/emailAlerts, equity, trade email alerts ----
 r = await worker.fetch(new Request('https://worker.test/health'), env);
 let health = await r.json();
-assert(r.status === 200 && health.version === 'V114', 'GET /health reports V89');
+assert(r.status === 200 && health.version === 'V126', 'GET /health reports V89');
 r = await worker.fetch(authed('/portfolio', 'PUT', {
   cash: 8000,
   positions: { BTCUSDT: 0.01, SOLUSDT: 2, SHIBUSDT: 1000000, FAKEUSDT: 5 },
@@ -252,9 +273,13 @@ let alert = await r.json();
 assert(r.status === 200 && alert.ok, 'POST /alerts/trade 200');
 assert(sentEmail.body.to[0] === 'user@example.com', 'trade alert emailed to session email, not body email');
 assert(sentEmail.body.subject.includes('SOLUSDT') && sentEmail.body.text.includes('PAPER') && sentEmail.body.text.includes('take-profit'), 'trade alert email contains trade details + paper warning');
-// Rate limit: 20/hour/email (1 already used)
-for (let i = 0; i < 19; i++) await worker.fetch(authed('/alerts/trade', 'POST', { symbol: 'BTCUSDT', side: 'BUY', amount: 100, price: 67000 }), env);
-r = await worker.fetch(authed('/alerts/trade', 'POST', { symbol: 'BTCUSDT', side: 'BUY', amount: 100, price: 67000 }), env);
+// V116: forged trade alert (not on account) rejected, no email sent
+sentEmail = null;
+r = await worker.fetch(authed('/alerts/trade', 'POST', { symbol: 'BTCUSDT', side: 'BUY', amount: 100, price: 67000, pnl: 99999 }), env);
+assert(r.status === 404 && sentEmail === null, 'V116 forged trade alert rejected server-side');
+// Rate limit: 20/hour/email (1 already used, verified trade only)
+for (let i = 0; i < 19; i++) await worker.fetch(authed('/alerts/trade', 'POST', { symbol: 'SOLUSDT', side: 'SELL', amount: 300, price: 150 }), env);
+r = await worker.fetch(authed('/alerts/trade', 'POST', { symbol: 'SOLUSDT', side: 'SELL', amount: 300, price: 150 }), env);
 assert(r.status === 429, 'trade alert rate limit after 20/hour');
 
 // ---- V28: price alerts, leaderboard opt-in ----
@@ -272,11 +297,26 @@ assert(r.status === 200 && saved.portfolio.priceAlerts.length === 1 && saved.por
 r = await worker.fetch(req('/alerts/price', { symbol: 'BTCUSDT', condition: 'above', targetPrice: 120000, currentPrice: 121000 }), env);
 assert(r.status === 401, 'POST /alerts/price without token rejected');
 r = await worker.fetch(authed('/alerts/price', 'POST', { symbol: 'FAKEUSDT', condition: 'above', targetPrice: 1, currentPrice: 2 }), env);
-assert(r.status === 400, 'price alert with unknown symbol rejected');
-r = await worker.fetch(authed('/alerts/price', 'POST', { symbol: 'BTCUSDT', condition: 'above', targetPrice: 120000, currentPrice: 121000, email: 'victim@example.com' }), env);
+assert(r.status === 404, 'V115 price alert not stored on account rejected');
+r = await worker.fetch(authed('/alerts/price', 'POST', { alertId: 'a1', symbol: 'BTCUSDT', condition: 'above', targetPrice: 120000, currentPrice: 121000, email: 'victim@example.com' }), env);
+assert(r.status === 409, 'V115 client cannot forge trigger: server live price 100000 < target 120000');
+r = await worker.fetch(authed('/portfolio'), env);
+assert((await r.json()).portfolio.priceAlerts.length === 1, 'V115 untriggered alert kept active');
+// Lower the stored target below the mock live price, then it must fire + email + be removed.
+await worker.fetch(authed('/portfolio', 'PUT', {
+  cash: 9000, positions: { BTCUSDT: 0.02 }, trades: [], equity: [{ t: 1, v: 11000 }],
+  priceAlerts: [{ id: 'a1', symbol: 'BTCUSDT', condition: 'above', price: 90000, active: true, createdAt: 1 }],
+}), env);
+r = await worker.fetch(authed('/alerts/price', 'POST', { alertId: 'a1', email: 'victim@example.com' }), env);
 alert = await r.json();
-assert(r.status === 200 && alert.ok, 'POST /alerts/price 200');
+assert(r.status === 200 && alert.ok && alert.currentPrice === 100000, 'POST /alerts/price 200 at server live price');
 assert(sentEmail.body.to[0] === 'user@example.com' && sentEmail.body.subject.includes('BTCUSDT'), 'price alert emailed to session email only');
+assert(Array.isArray(alert.priceAlerts) && alert.priceAlerts.length === 0, 'V115 fired alert removed server-side');
+// Restore an alert for the /auth/me check below.
+await worker.fetch(authed('/portfolio', 'PUT', {
+  cash: 9000, positions: { BTCUSDT: 0.02 }, trades: [], equity: [{ t: 1, v: 11000 }],
+  priceAlerts: [{ id: 'a1', symbol: 'BTCUSDT', condition: 'above', price: 120000, active: true, createdAt: 1 }],
+}), env);
 // Leaderboard: empty before opt-in, ghost (not opted in) excluded, sorted, no email leaked
 r = await worker.fetch(new Request('https://worker.test/leaderboard'), env);
 let lb = await r.json();
@@ -307,17 +347,17 @@ assert(parseFearGreed({ data: [{ value: '10', value_classification: 'Extreme Fea
 assert(parseFearGreed({ data: [{ value: '999' }] }) === null && parseFearGreed({}) === null, 'V29 parseFearGreed rejects invalid');
 r = await worker.fetch(new Request('https://worker.test/news'), env);
 let news = await r.json();
-assert(r.status === 200 && news.ok && news.items.length === 2 && news.items[0].title.includes('Bitcoin'), 'GET /news returns parsed RSS items, linkless dropped');
-assert(store.has('news:v1'), 'news cached in KV news:v1');
+assert(r.status === 200 && news.ok && news.items.length === 5 && news.items[0].title.includes('Bitcoin') && news.sources.length === 4, 'V117 GET /news merges 4 real RSS sources, dedupes titles, linkless dropped');
+assert(store.has('news:v2'), 'news cached in KV news:v2');
 r = await worker.fetch(new Request('https://worker.test/news'), env);
 news = await r.json();
-assert(news.cached === true && newsFetchCount === 1, 'GET /news second call served from KV cache');
+assert(news.cached === true && newsFetchCount === 4, 'GET /news second call served from KV cache');
 r = await worker.fetch(new Request('https://worker.test/fear-greed'), env);
 let fg = await r.json();
-assert(r.status === 200 && fg.ok && fg.value === 72 && fg.classification === 'Greed', 'GET /fear-greed returns value + classification');
+assert(r.status === 200 && fg.ok && fg.value === 72 && fg.classification === 'Greed' && fg.history.length === 31 && fg.yesterday === 71 && fg.lastWeek === 65 && fg.lastMonth === 42, 'V117 GET /fear-greed returns value + 31-day history + yesterday/week/month');
 r = await worker.fetch(new Request('https://worker.test/fear-greed'), env);
 fg = await r.json();
-assert(fg.cached === true && fgFetchCount === 1 && store.has('fear-greed:v1'), 'GET /fear-greed cached in KV 1h');
+assert(fg.cached === true && fgFetchCount === 1 && store.has('fear-greed:v2'), 'GET /fear-greed cached in KV 1h');
 // Copy trading: profile stores target/enabled, invalid target rejected, leaderboard exposes robot settings
 r = await worker.fetch(authed('/profile', 'PUT', { username: 'quant_mohamed', leaderboardOptIn: true, copyTarget: 'second_trader', copyEnabled: true }), env);
 prof = await r.json();
@@ -361,11 +401,11 @@ assert(!JSON.stringify(lb).includes('soundAlerts') && !JSON.stringify(lb).includ
 
 // ---- V32: CoinMarketCap quotes + global proxy (mocked CMC, key from env secret only) ----
 assert(JSON.stringify(parseCmcSymbols('btc, ETH,FAKE,btc')) === JSON.stringify(['BTC','ETH']), 'V32 parseCmcSymbols uppercases, dedupes, drops unsupported');
-assert(parseCmcSymbols('').length === 8 && parseCmcSymbols('FAKE').length === 0, 'V32 parseCmcSymbols defaults to 8, empty for junk');
+assert(parseCmcSymbols('').length === 20 && parseCmcSymbols('FAKE').length === 0, 'V117 parseCmcSymbols defaults to top-20, empty for junk');
 const pq = parseCmcQuotes({ data: { BTC: { name: 'Bitcoin', cmc_rank: 1, circulating_supply: 19800000, quote: { USD: { price: 100000, market_cap: 1980000000000, volume_24h: 45000000000, percent_change_24h: 1.25 } } }, ETH: [{ name: 'Ethereum', cmc_rank: 2, circulating_supply: 120000000, quote: { USD: { price: 3000, market_cap: 360000000000, volume_24h: 18000000000 } } }] } }, ['BTC','ETH','SOL']);
 assert(pq.BTC.rank === 1 && pq.BTC.marketCap === 1980000000000 && pq.BTC.volume24h === 45000000000 && pq.BTC.circulatingSupply === 19800000, 'V32 parseCmcQuotes normalizes rank/marketCap/volume/supply');
 assert(pq.ETH.rank === 2 && !('SOL' in pq) && Object.keys(parseCmcQuotes({}, ['BTC'])).length === 0, 'V32 parseCmcQuotes handles array rows, missing coins, junk');
-const pg = parseCmcGlobal({ data: { btc_dominance: 57.25, eth_dominance: 10.5, active_cryptocurrencies: 9800, quote: { USD: { total_market_cap: 3450000000000, total_volume_24h: 120000000000 } } } });
+const pg = parseCmcGlobal({ data: { btc_dominance: 57.25, eth_dominance: 10.5, active_cryptocurrencies: 9800, active_exchanges: 780, quote: { USD: { total_market_cap: 3450000000000, total_volume_24h: 120000000000 } } } });
 assert(pg.btcDominance === 57.25 && pg.totalMarketCap === 3450000000000 && pg.totalVolume24h === 120000000000, 'V32 parseCmcGlobal normalizes dominance/total cap/total volume');
 assert(parseCmcGlobal({}) === null && parseCmcGlobal({ data: { quote: { USD: {} } } }) === null, 'V32 parseCmcGlobal rejects junk');
 r = await worker.fetch(new Request('https://worker.test/cmc/quotes?symbols=BTC,ETH,SOL,BNB,XRP,ADA,DOGE,SHIB'), env);
@@ -373,7 +413,7 @@ let cmc = await r.json();
 assert(r.status === 200 && cmc.ok && cmc.quotes.BTC.rank === 1 && cmc.quotes.SHIB.circulatingSupply === 589000000000000, 'GET /cmc/quotes returns normalized quotes for 8 coins');
 assert(lastCmcRequest.url.includes('pro-api.coinmarketcap.com/v1/cryptocurrency/quotes/latest') && lastCmcRequest.url.includes('symbol=BTC%2CETH'), 'V32 quotes proxy hits CMC quotes/latest with symbols');
 assert(lastCmcRequest.key === 'test-cmc-key-not-real' && !JSON.stringify(cmc).includes('test-cmc-key'), 'V32 CMC key sent as header from env, never in response');
-assert(store.has('cmc:quotes:v1:BTC,ETH,SOL,BNB,XRP,ADA,DOGE,SHIB'), 'V32 quotes cached in KV (5 min TTL)');
+assert(store.has('cmc:quotes:v2:BTC,ETH,SOL,BNB,XRP,ADA,DOGE,SHIB'), 'V32 quotes cached in KV (5 min TTL)');
 r = await worker.fetch(new Request('https://worker.test/cmc/quotes?symbols=BTC,ETH,SOL,BNB,XRP,ADA,DOGE,SHIB'), env);
 cmc = await r.json();
 assert(cmc.cached === true && cmcQuotesFetchCount === 1, 'GET /cmc/quotes second call served from KV cache');
@@ -383,7 +423,7 @@ assert(r.status === 200 && cmc.ok === false && Object.keys(cmc.quotes).length ==
 r = await worker.fetch(new Request('https://worker.test/cmc/global'), env);
 cmc = await r.json();
 assert(r.status === 200 && cmc.ok && cmc.global.btcDominance === 57.25 && cmc.global.totalMarketCap === 3450000000000, 'GET /cmc/global returns dominance + total market cap/volume');
-assert(lastCmcRequest.url.includes('/v1/global-metrics/quotes/latest') && store.has('cmc:global:v1'), 'V32 global proxy hits CMC global-metrics, cached in KV (10 min TTL)');
+assert(lastCmcRequest.url.includes('/v1/global-metrics/quotes/latest') && store.has('cmc:global:v2'), 'V32 global proxy hits CMC global-metrics, cached in KV (10 min TTL)');
 r = await worker.fetch(new Request('https://worker.test/cmc/global'), env);
 cmc = await r.json();
 assert(cmc.cached === true && cmcGlobalFetchCount === 1, 'GET /cmc/global second call served from KV cache');
@@ -392,7 +432,7 @@ const envNoCmc = { ...env }; delete envNoCmc.CMC_API_KEY;
 r = await worker.fetch(new Request('https://worker.test/cmc/quotes?symbols=SOL,ETH'), envNoCmc);
 cmc = await r.json();
 assert(r.status === 200 && cmc.ok === false && /not configured/.test(cmc.message), 'V32 quotes missing CMC_API_KEY graceful fallback');
-store.delete('cmc:global:v1');
+store.delete('cmc:global:v2');
 r = await worker.fetch(new Request('https://worker.test/cmc/global'), envNoCmc);
 cmc = await r.json();
 assert(r.status === 200 && cmc.ok === false && cmc.global === null, 'V32 global missing CMC_API_KEY graceful fallback');
@@ -896,7 +936,7 @@ assert(saved.portfolio.v86.lookback === 120 && saved.portfolio.v86.confidence ==
 const lb86 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb86.includes('v86') && !lb86.includes('crypto-crash'), 'V86 leaderboard leaks no portfolio-risk state');
 const health86 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health86.ok === true && health86.version === 'V114', 'V87 health version (via V86 block)');
+assert(health86.ok === true && health86.version === 'V126', 'V87 health version (via V86 block)');
 
 
 
@@ -924,7 +964,7 @@ assert(saved.portfolio.v87.folds === 4 && saved.portfolio.v87.mode === 'anchored
 const lb87 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb87.includes('v87') && !lb87.includes('overfit'), 'V87 leaderboard leaks no backtest-lab state');
 const health87 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health87.ok === true && health87.version === 'V114', 'V87 health version');
+assert(health87.ok === true && health87.version === 'V126', 'V87 health version');
 
 
 
@@ -950,7 +990,7 @@ assert(saved.portfolio.v88.region === 'US' && saved.portfolio.v88.scenario === '
 const lb88 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb88.includes('v88') && !lb88.includes('Contraction risk'), 'V88 leaderboard leaks no macro state');
 const health88 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health88.ok === true && health88.version === 'V114', 'V88 health version');
+assert(health88.ok === true && health88.version === 'V126', 'V88 health version');
 
 
 
@@ -975,7 +1015,7 @@ assert(saved.portfolio.v89.platform === 'all' && saved.portfolio.v89.riskFilter 
 const lb89 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb89.includes('v89') && !lb89.includes('MOONCAT'), 'V89 leaderboard leaks no buzz state');
 const health89 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health89.ok === true && health89.version === 'V114', 'V89 health version');
+assert(health89.ok === true && health89.version === 'V126', 'V89 health version');
 
 
 
@@ -1000,7 +1040,7 @@ assert(saved.portfolio.v90.profile === 'balanced' && saved.portfolio.v90.capital
 const lb90 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb90.includes('v90') && !lb90.includes('retirementFv'), 'V90 leaderboard leaks no wealth state');
 const health90 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health90.ok === true && health90.version === 'V114', 'V90 health version');
+assert(health90.ok === true && health90.version === 'V126', 'V90 health version');
 
 
 // ---- V91: game center state persist + sanitize ----
@@ -1032,7 +1072,7 @@ assert(saved.portfolio.v91.chips === 1000 && saved.portfolio.v91.seed === 91 && 
 const lb91 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb91.includes('v91') && !lb91.includes('claimedChallenges'), 'V91 leaderboard leaks no game state');
 const health91 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health91.ok === true && health91.version === 'V114', 'V91 health version');
+assert(health91.ok === true && health91.version === 'V126', 'V91 health version');
 
 
 // ---- V92: NFT Lab state persist + sanitize ----
@@ -1073,7 +1113,7 @@ assert(saved.portfolio.v92.seed === 92 && saved.portfolio.v92.avatar.style === '
 const lb92 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb92.includes('v92') && !lb92.includes('totalStakedClaimed'), 'V92 leaderboard leaks no NFT Lab state');
 const health92 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health92.ok === true && health92.version === 'V114', 'V92 health version');
+assert(health92.ok === true && health92.version === 'V126', 'V92 health version');
 
 // ---- V93: automation center state persist + sanitize ----
 r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v93: {
@@ -1107,7 +1147,7 @@ assert(saved.portfolio.v93.seed === 93 && saved.portfolio.v93.voice.lang === 'en
 const lb93 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb93.includes('v93') && !lb93.includes('smartAlerts') && !lb93.includes('QuantExtremeBot'), 'V93 leaderboard leaks no automation state');
 const health93 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health93.ok === true && health93.version === 'V114', 'V93 health version');
+assert(health93.ok === true && health93.version === 'V126', 'V93 health version');
 
 // ---- V94: global settings state persist + sanitize ----
 r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v94: {
@@ -1134,7 +1174,7 @@ assert(saved.portfolio.v94.seed === 94 && saved.portfolio.v94.lang === 'en' && s
 const lb94 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb94.includes('v94') && !lb94.includes('backupSlots') && !lb94.includes('Africa/Casablanca'), 'V94 leaderboard leaks no global settings');
 const health94 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health94.ok === true && health94.version === 'V114', 'V94 health version');
+assert(health94.ok === true && health94.version === 'V126', 'V94 health version');
 
 
 // ---- V95: polish state persist + sanitize ----
@@ -1151,7 +1191,7 @@ assert(saved.portfolio.v95.seed === 95 && saved.portfolio.v95.filter === 'all', 
 const lb95 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb95.includes('v95') && !lb95.includes('auditRuns'), 'V95 leaderboard leaks no polish state');
 const health95 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health95.ok === true && health95.version === 'V114', 'V95 health version');
+assert(health95.ok === true && health95.version === 'V126', 'V95 health version');
 
 // ---- V96: copilot/workspace state persist + sanitize ----
 r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v96: {
@@ -1181,7 +1221,7 @@ assert(saved.portfolio.v96.seed === 96 && saved.portfolio.v96.layout === 'classi
 const lb96 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb96.includes('v96') && !lb96.includes('copilotLog') && !lb96.includes('favorites'), 'V96 leaderboard leaks no workspace state');
 const health96 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health96.ok === true && health96.version === 'V114', 'V96 health version');
+assert(health96.ok === true && health96.version === 'V126', 'V96 health version');
 
 
 
@@ -1208,7 +1248,7 @@ assert(saved.portfolio.v97.seed === 97 && saved.portfolio.v97.tvLayout === 'sing
 const lb97 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb97.includes('v97') && !lb97.includes('apiLog') && !lb97.includes('embedType'), 'V97 leaderboard leaks no studio state');
 const health97 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health97.ok === true && health97.version === 'V114', 'V97 health version');
+assert(health97.ok === true && health97.version === 'V126', 'V97 health version');
 
 // ---- V98: trust center state persist + sanitize ----
 r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v98: {
@@ -1233,7 +1273,7 @@ assert(saved.portfolio.v98.seed === 98 && saved.portfolio.v98.consent.essential 
 const lb98 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb98.includes('v98') && !lb98.includes('consent') && !lb98.includes('deletion') && !lb98.includes('SIM-DEL'), 'V98 leaderboard leaks no trust state');
 const health98 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health98.ok === true && health98.version === 'V114', 'V98 health version');
+assert(health98.ok === true && health98.version === 'V126', 'V98 health version');
 
 
 // ---- V99: launch kit state persist + sanitize ----
@@ -1258,7 +1298,7 @@ assert(saved.portfolio.v99.seed === 99 && saved.portfolio.v99.tourStep === 0 && 
 const lb99 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb99.includes('v99') && !lb99.includes('checklistDone') && !lb99.includes('SIM-FB') && !lb99.includes('Robot button'), 'V99 leaderboard leaks no launch/feedback state');
 const health99 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health99.ok === true && health99.version === 'V114', 'V99 health version');
+assert(health99.ok === true && health99.version === 'V126', 'V99 health version');
 
 
 // ---- V100: grand-finale state persist + sanitize ----
@@ -1279,7 +1319,7 @@ assert(saved.portfolio.v100.seed === 100 && saved.portfolio.v100.guideSection ==
 const lb100 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb100.includes('v100') && !lb100.includes('qaDone') && !lb100.includes('celebratedAt'), 'V100 leaderboard leaks no finale state');
 const health100 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health100.ok === true && health100.version === 'V114', 'V100 health version (now V101)');
+assert(health100.ok === true && health100.version === 'V126', 'V100 health version (now V101)');
 
 
 
@@ -1310,7 +1350,7 @@ assert(saved.portfolio.v101.seed === 101 && saved.portfolio.v101.notes.length ==
 const lb101 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb101.includes('v101') && !lb101.includes('hypotheses') && !lb101.includes('dqLast'), 'V101 leaderboard leaks no research state');
 const health101 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health101.ok === true && health101.version === 'V114', 'V101 health version');
+assert(health101.ok === true && health101.version === 'V126', 'V101 health version');
 
 // ---- V102 verified record state ----
 r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v102: {
@@ -1337,7 +1377,7 @@ assert(saved.portfolio.v102.anchor === null && saved.portfolio.v102.certs.length
 const lb102 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb102.includes('v102') && !lb102.includes('anchor') && !lb102.includes('CERT-'), 'V102 leaderboard leaks no verified-record state');
 const health102 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health102.ok === true && health102.version === 'V114', 'V102 health version');
+assert(health102.ok === true && health102.version === 'V126', 'V102 health version');
 
 
 // ---- V103 product polish state ----
@@ -1368,7 +1408,7 @@ assert(saved.portfolio.v103.onboarding.done === false && saved.portfolio.v103.pr
 const lb103 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb103.includes('v103') && !lb103.includes('onboarding') && !lb103.includes('toastLog'), 'V103 leaderboard leaks no polish state');
 const health103 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health103.ok === true && health103.version === 'V114', 'V103 health version');
+assert(health103.ok === true && health103.version === 'V126', 'V103 health version');
 
 
 
@@ -1403,7 +1443,7 @@ assert(saved.portfolio.v104.seed === 104 && saved.portfolio.v104.agent.agents ==
 const lb104 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb104.includes('v104') && !lb104.includes('cascade') && !lb104.includes('spoofPct'), 'V104 leaderboard leaks no simulation state');
 const health104 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health104.ok === true && health104.version === 'V114', 'V104 health version');
+assert(health104.ok === true && health104.version === 'V126', 'V104 health version');
 
 
 
@@ -1443,7 +1483,7 @@ assert(saved.portfolio.v105.seed === 105 && saved.portfolio.v105.tier === 'free'
 const lb105 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb105.includes('v105') && !lb105.includes('strategyNfts') && !lb105.includes('credits'), 'V105 leaderboard leaks no signal-market state');
 const health105 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health105.ok === true && health105.version === 'V114', 'V105 health version');
+assert(health105.ok === true && health105.version === 'V126', 'V105 health version');
 
 
 // ---- V106 metaverse state ----
@@ -1478,7 +1518,7 @@ assert(saved.portfolio.v106.seed === 106 && saved.portfolio.v106.zone === 'BTCUS
 const lb106 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb106.includes('v106') && !lb106.includes('avatar') && !lb106.includes('spatial'), 'V106 leaderboard leaks no metaverse state');
 const health106 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health106.ok === true && health106.version === 'V114', 'V106 health version');
+assert(health106.ok === true && health106.version === 'V126', 'V106 health version');
 
 // ---- V107 hedge fund state ----
 r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v107: {
@@ -1517,7 +1557,7 @@ assert(saved.portfolio.v107.seed === 107 && saved.portfolio.v107.fund.navPerShar
 const lb107 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb107.includes('v107') && !lb107.includes('highWaterMark') && !lb107.includes('investors'), 'V107 leaderboard leaks no hedge-fund state');
 const health107 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health107.ok === true && health107.version === 'V114', 'V107 health version');
+assert(health107.ok === true && health107.version === 'V126', 'V107 health version');
 
 // ---- V108 exchange state ----
 r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, v108: {
@@ -1559,7 +1599,7 @@ assert(saved.portfolio.v108.seed === 108 && saved.portfolio.v108.book.orders.len
 const lb108 = await (await worker.fetch(new Request('http://worker/leaderboard'), env)).text();
 assert(!lb108.includes('v108') && !lb108.includes('matching') && !lb108.includes('ieo'), 'V108 leaderboard leaks no exchange state');
 const health108 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health108.ok === true && health108.version === 'V114', 'V108 health version');
+assert(health108.ok === true && health108.version === 'V126', 'V108 health version');
 
 
 // ---- V109 blockchain state ----
@@ -1598,7 +1638,7 @@ assert(saved.portfolio.v109.seed === 109 && saved.portfolio.v109.chain.height ==
 const lb109 = JSON.stringify(await (await worker.fetch(new Request('http://worker/leaderboard'), env)).json());
 assert(!lb109.includes('v109') && !lb109.includes('mempool') && !lb109.includes('consensus'), 'V109 leaderboard leaks no blockchain state');
 const health109 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health109.ok === true && health109.version === 'V114', 'V109 health version');
+assert(health109.ok === true && health109.version === 'V126', 'V109 health version');
 
 
 // ---- V110 AI-agent state ----
@@ -1648,7 +1688,7 @@ assert(saved.portfolio.v110.seed === 110 && saved.portfolio.v110.swarm.cash === 
 const lb110 = JSON.stringify(await (await worker.fetch(new Request('http://worker/leaderboard'), env)).json());
 assert(!lb110.includes('v110') && !lb110.includes('guardrails') && !lb110.includes('entryVotes'), 'V110 leaderboard leaks no agent state');
 const health110 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health110.ok === true && health110.version === 'V114', 'V110 health version');
+assert(health110.ok === true && health110.version === 'V126', 'V110 health version');
 
 
 // ---- V111 quantum-lab state ----
@@ -1699,8 +1739,399 @@ assert(saved.portfolio.v111.seed === 111 && saved.portfolio.v111.qubit.cash === 
 const lb111 = JSON.stringify(await (await worker.fetch(new Request('http://worker/leaderboard'), env)).json());
 assert(!lb111.includes('v111') && !lb111.includes('qubit') && !lb111.includes('entanglement'), 'V111 leaderboard leaks no quantum state');
 const health111 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
-assert(health111.ok === true && health111.version === 'V114', 'V111 health version');
+assert(health111.ok === true && health111.version === 'V126', 'V111 health version');
 
-console.log('\nAll OTP + V111 quantum-lab-state + V110 AI-agent-state + V109 blockchain-state + V108 exchange-state + V107 hedge-fund-state + V106 metaverse-state + V105 signal-market-state + V104 deeper-simulation-state + V103 product-polish-state + V102 verified-record-state + V101 research-lab-state + V100 grand-finale-state + V99 launch-kit-state + V98 trust-center-state + V97 studio-state + V96 copilot/workspace-state + V95 final-polish changelog/audit-state + V94 global-settings lang/rtl/currency/timezone/refresh/backup-slots + V93 automation-center voice/report/smart-alerts/rules/webhook/telegram + V92 NFT-Lab avatar/fusion/staking/reminders/log + V91 game-center state/log + V90 wealth-planner settings/log + V89 social-buzz settings/log + V88 macro-desk settings/log + V87 backtest-lab settings/log + V86 portfolio-risk settings/log + V85 options settings/log + V84 market-structure settings/pairs-log + V83 order-flow/spread-history/execution-quality + V82 indicator overlay prefs + V81 a11y/bottom-nav/FAQ prefs + V80 AI-coach habits/reviews/benchmark/export + V79 DeFi-sim wallet/pools/bridge/swap/sniper/gas + V78 quant-ML settings + V77 patterns settings + V76 charts-pro settings + V75 notifications/watchlists/screener/calendar/recent-commands + V74 academy/scenario/FX/risk-calc + V73 goals/compound/report + V72 derivs/watchlist + V71 pro-orders/margin/prediction/launchpad/referral/security + V70 advisor/competition/theme + V69 rebalance/staking/lending/NFT-market/tournaments/API + V68 grid/DCA/options/futures/tax + V67 strategies/social/badges/drawings/multi-account + V66 lab/QEX/NFT + profile/portfolio + robot + username + avatar + V27 + V28 + V29 + V30 + V32 CoinMarketCap + V34 AI engine tests passed.');
+
+// ---- V115: portfolio revisions, robot runtime, server price-alert cron ----
+assert(priceAlertTriggered115({ condition: 'above', price: 100, active: true }, 100) === true, 'V115 above triggers at target');
+assert(priceAlertTriggered115({ condition: 'below', price: 100, active: true }, 101) === false, 'V115 below not triggered above target');
+assert(priceAlertTriggered115({ condition: 'above', price: 100, active: true, triggeredAt: 5 }, 200) === false, 'V115 already-triggered alert does not refire');
+assert(duePriceAlerts115({ priceAlerts: [{ symbol: 'BTCUSDT', condition: 'above', price: 90000, active: true }, { symbol: 'ETHUSDT', condition: 'below', price: 2000, active: true }] }, { BTCUSDT: 100000, ETHUSDT: 3000 }).length === 1, 'V115 due alerts filtered by live prices');
+
+r = await worker.fetch(authed('/portfolio'), env);
+let pf115 = await r.json();
+assert(Number.isFinite(pf115.revision) && pf115.revision > 0, 'V115 GET /portfolio returns revision');
+const rev115 = pf115.revision;
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9100, positions: {}, trades: [], baseRevision: rev115 - 1 }), env);
+assert(r.status === 409, 'V115 stale baseRevision rejected with 409');
+let conflict115 = await r.json();
+assert(conflict115.portfolio && conflict115.revision === rev115, 'V115 409 returns current server portfolio + revision');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9100, positions: {}, trades: [], baseRevision: rev115,
+  robotRuntime: { lastRobotAt: { BTCUSDT: 123456, FAKEUSDT: 1 }, lastSignalKeys: { BTCUSDT: 'BTCUSDT|BUY BIAS|99' }, lastTickAt: 123999, startedAt: 100000 },
+  priceAlerts: [{ id: 'cron1', symbol: 'BTCUSDT', condition: 'above', price: 90000, active: true, email: true, createdAt: 2 }],
+}), env);
+pf115 = await r.json();
+assert(r.status === 200 && pf115.revision === rev115 + 1, 'V115 matching baseRevision saves and bumps revision');
+assert(pf115.portfolio.robotRuntime.lastRobotAt.BTCUSDT === 123456 && !pf115.portfolio.robotRuntime.lastRobotAt.FAKEUSDT, 'V115 robotRuntime persisted, unknown symbols dropped');
+assert(pf115.portfolio.robotRuntime.lastSignalKeys.BTCUSDT.includes('BUY BIAS'), 'V115 duplicate-signal guard persisted');
+assert(JSON.parse(store.get('price-alert-users') || '[]').includes('user@example.com'), 'V115 alert user index updated on save');
+
+// PUT /robot merges robot state without touching cash/trades
+r = await worker.fetch(authed('/robot', 'PUT', { baseRevision: pf115.revision,
+  robot: { on: true, amount: 250, cooldownMin: 20 },
+  robotRuntime: { lastRobotAt: { ETHUSDT: 222 }, lastSignalKeys: {}, lastTickAt: 333, startedAt: 100000 },
+  robotLog: [{ t: 1, text: 'started' }],
+}), env);
+let robot115 = await r.json();
+assert(r.status === 200 && robot115.robot.on === true && robot115.robot.amount === 250, 'V115 PUT /robot saves robot settings');
+r = await worker.fetch(authed('/portfolio'), env);
+pf115 = await r.json();
+assert(pf115.portfolio.cash === 9100 && pf115.portfolio.robotRuntime.lastRobotAt.ETHUSDT === 222, 'V115 PUT /robot merges, cash untouched');
+r = await worker.fetch(authed('/robot', 'PUT', { baseRevision: 1, robot: { on: false } }), env);
+assert(r.status === 409, 'V115 PUT /robot stale revision rejected');
+r = await worker.fetch(new Request('https://worker.test/robot', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ robot: { on: true } }) }), env);
+assert(r.status === 401, 'V115 PUT /robot without token rejected');
+
+// Scheduled checker: email failure keeps alert; success fires + removes
+resendFail115 = true;
+let cron115 = await runScheduledPriceAlerts115(env);
+assert(cron115.fired === 0, 'V115 cron: failed email does not fire/remove alert');
+r = await worker.fetch(authed('/portfolio'), env);
+pf115 = await r.json();
+assert(pf115.portfolio.priceAlerts.some((a) => a.id === 'cron1'), 'V115 cron: alert kept after email failure');
+resendFail115 = false;
+cron115 = await runScheduledPriceAlerts115(env);
+assert(cron115.fired >= 1 && sentEmail.body.to[0] === 'user@example.com' && sentEmail.body.subject.includes('BTCUSDT'), 'V115 cron emails triggered alert to account owner');
+r = await worker.fetch(authed('/portfolio'), env);
+pf115 = await r.json();
+assert(!pf115.portfolio.priceAlerts.some((a) => a.id === 'cron1'), 'V115 cron removes fired one-time alert');
+assert(!JSON.parse(store.get('price-alert-users') || '[]').includes('user@example.com'), 'V115 alert index cleared when no active alerts');
+assert(typeof worker.scheduled === 'function', 'V115 worker exposes scheduled() cron handler');
+
+// Test-email endpoint
+r = await worker.fetch(req('/alerts/test-email', {}), env);
+assert(r.status === 401, 'V115 test-email without token rejected');
+r = await worker.fetch(authed('/alerts/test-email', 'POST', {}), env);
+assert(r.status === 200 && sentEmail.body.subject.includes('test alert'), 'V115 test-email sends to session email');
+
+const health115 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health115.ok === true && health115.version === 'V126', 'V115 health version');
+
+
+// ---- V116: server robot tick (cron) + real email trade alerts ----
+const NOW116 = Date.now();
+const closes116 = (base, steps) => { const c = [...base]; let p = c[c.length - 1]; for (const d of steps) { p += d; c.push(p); } return c; };
+const alt116 = (a, b, n) => Array.from({ length: n }, (_, i) => (i % 2 ? b : a));
+const buyCloses116 = closes116(Array.from({ length: 236 }, (_, i) => 100 + i), alt116(-3, 1, 14));
+const sellCloses116 = closes116(Array.from({ length: 236 }, (_, i) => 400 - i), alt116(3, -1, 14));
+const flatCloses116 = Array.from({ length: 250 }, () => 100);
+const candles116 = (closes) => closes.map((c, i) => ({ t: i * 3600000, o: c, h: c * 1.001, l: c * 0.999, c, v: 1000 }));
+assert(signal116(buyCloses116) === 'BUY BIAS' && entryConfirmation116(buyCloses116).confirmed >= 2, 'V116 server signal BUY BIAS with confirmation');
+assert(signal116(sellCloses116) === 'SELL BIAS', 'V116 server signal SELL BIAS');
+assert(signal116(flatCloses116) === 'HOLD' && marketRegime116(candles116(buyCloses116)).tradeable === true, 'V116 flat HOLD, buy regime tradeable');
+assert(robotDecision116({ signal: 'HOLD', price: 97, entry: 100, units: 1, cash: 0, settings: { stopLoss: 2, takeProfit: 4 }, openPositions: 1 }).reason === 'stop-loss', 'V116 decision stop-loss');
+assert(robotDecision116({ signal: 'HOLD', price: 105, entry: 100, units: 1, cash: 0, settings: { stopLoss: 2, takeProfit: 4 }, openPositions: 1 }).reason === 'take-profit', 'V116 decision take-profit');
+assert(liquidationPrice116(100, 5) === 80.5 && liquidationPrice116(100, 1) === 0, 'V116 liquidation price math');
+
+const robot116 = (over = {}) => ({ on: true, amount: 100, stopLoss: 2, takeProfit: 4, maxPositions: 1, assets: 'BTCUSDT',
+  emailAlerts: true, leverage: 1, cooldownMin: 15, dailyTradeLimit: 5, minRiskReward: 1.5, requireConfirmation: true, ...over });
+const seed116 = (email, pf, updatedAt = 0) => store.set('portfolio:' + email, JSON.stringify({ portfolio: pf, revision: 3, updatedAt }));
+const stored116 = (email) => JSON.parse(store.get('portfolio:' + email)).portfolio;
+const market116 = (prices = {}, candlesBy = {}) => ({ prices: { BTCUSDT: 100000, ETHUSDT: 3000, SOLUSDT: 200, BNBUSDT: 600, XRPUSDT: 2, ADAUSDT: 1, DOGEUSDT: 0.3, SHIBUSDT: 0.00002, ...prices },
+  candlesBy: { BTCUSDT: candles116(buyCloses116), ETHUSDT: candles116(flatCloses116), ...candlesBy } });
+
+// Server tick executes a paper BUY and emails a digest to the account owner
+seed116('robot116@example.com', { cash: 10000, positions: {}, entries: {}, trades: [], robot: robot116() });
+sentEmail = null;
+let tick116 = await tickUserRobot116(env, 'robot116@example.com', market116(), NOW116);
+assert(tick116.trades.length === 1 && tick116.trades[0].side === 'BUY' && tick116.trades[0].s === 'BTCUSDT', 'V116 server tick BUY paper trade');
+assert(stored116('robot116@example.com').cash === 9900 && stored116('robot116@example.com').positions.BTCUSDT > 0, 'V116 server BUY saved to portfolio');
+assert(stored116('robot116@example.com').trades[0].source === 'robot' && stored116('robot116@example.com').trades[0].note === 'server cron', 'V116 server trade labelled robot/server cron');
+assert(stored116('robot116@example.com').robotRuntime.lastTickAt === NOW116, 'V116 lastTickAt persisted');
+assert(tick116.emailed === true && sentEmail.body.to[0] === 'robot116@example.com' && sentEmail.body.subject.includes('V126') && sentEmail.body.text.includes('PAPER'), 'V116 digest email to account owner only');
+assert(JSON.parse(store.get('robot-users') || '[]').includes('robot116@example.com'), 'V116 robot-users index maintained on save');
+
+// Browser-active skip prevents double trades; force overrides for manual tick
+seed116('active116@example.com', { cash: 10000, positions: {}, entries: {}, trades: [], robot: robot116() }, NOW116);
+tick116 = await tickUserRobot116(env, 'active116@example.com', market116(), NOW116 + 1000);
+assert(tick116.skipped === 'browser-active' && tick116.trades.length === 0, 'V116 server skips while browser active');
+tick116 = await tickUserRobot116(env, 'active116@example.com', market116(), NOW116 + 1000, { force: true });
+assert(tick116.trades.length === 1, 'V116 forced manual tick trades');
+// Robot off + lock held
+seed116('off116@example.com', { cash: 10000, positions: {}, entries: {}, trades: [], robot: robot116({ on: false }) });
+assert((await tickUserRobot116(env, 'off116@example.com', market116(), NOW116)).skipped === 'robot-off', 'V116 robot-off skipped');
+seed116('lock116@example.com', { cash: 10000, positions: {}, entries: {}, trades: [], robot: robot116() });
+store.set('robot-lock:lock116@example.com', String(NOW116));
+assert((await tickUserRobot116(env, 'lock116@example.com', market116(), NOW116)).skipped === 'locked', 'V116 KV lock serializes ticks');
+store.delete('robot-lock:lock116@example.com');
+
+// Duplicate-signal guard + cooldown block entries; exits ignore cooldown
+const dupKey116 = 'BTCUSDT|BUY BIAS|' + (249 * 3600000);
+seed116('dup116@example.com', { cash: 10000, positions: {}, entries: {}, trades: [], robot: robot116(),
+  robotRuntime: { lastRobotAt: {}, lastSignalKeys: { BTCUSDT: dupKey116 }, lastTickAt: 0, startedAt: 0 } });
+assert((await tickUserRobot116(env, 'dup116@example.com', market116(), NOW116)).trades.length === 0, 'V116 duplicate signal avoided server-side');
+seed116('cool116@example.com', { cash: 10000, positions: {}, entries: {}, trades: [], robot: robot116(),
+  robotRuntime: { lastRobotAt: { BTCUSDT: NOW116 }, lastSignalKeys: {}, lastTickAt: 0, startedAt: 0 } });
+assert((await tickUserRobot116(env, 'cool116@example.com', market116(), NOW116 + 60000)).trades.length === 0, 'V116 cooldown blocks server entry');
+seed116('sl116@example.com', { cash: 9900, positions: { BTCUSDT: 0.001 }, entries: { BTCUSDT: 100000 }, margins: { BTCUSDT: 100 },
+  trades: [], robot: robot116(), robotRuntime: { lastRobotAt: { BTCUSDT: NOW116 }, lastSignalKeys: {}, lastTickAt: 0, startedAt: 0 } });
+tick116 = await tickUserRobot116(env, 'sl116@example.com', market116({ BTCUSDT: 97000 }), NOW116 + 60000);
+assert(tick116.trades.length === 1 && tick116.trades[0].side === 'SELL' && tick116.trades[0].pnl === -3, 'V116 stop-loss exit ignores cooldown, pnl -3');
+
+// Take-profit, trailing stop, liquidation (loss capped at margin)
+seed116('tp116@example.com', { cash: 9900, positions: { BTCUSDT: 0.001 }, entries: { BTCUSDT: 100000 }, margins: { BTCUSDT: 100 }, trades: [], robot: robot116() });
+tick116 = await tickUserRobot116(env, 'tp116@example.com', market116({ BTCUSDT: 105000 }), NOW116);
+assert(tick116.trades.length === 1 && tick116.trades[0].reason === 'take-profit' && tick116.trades[0].pnl === 5, 'V116 take-profit exit pnl +5');
+seed116('trail116@example.com', { cash: 9900, positions: { BTCUSDT: 0.001 }, entries: { BTCUSDT: 100000 }, margins: { BTCUSDT: 100 },
+  trailingPeaks: { BTCUSDT: 110000 }, trades: [], robot: robot116({ trailingStopEnabled: true, trailingStopPct: 1.5 }) });
+tick116 = await tickUserRobot116(env, 'trail116@example.com', market116({ BTCUSDT: 108000 }), NOW116);
+assert(tick116.trades.length === 1 && tick116.trades[0].reason === 'trailing stop', 'V116 trailing-stop exit');
+seed116('liq116@example.com', { cash: 9900, positions: { BTCUSDT: 0.005 }, entries: { BTCUSDT: 100000 }, margins: { BTCUSDT: 100 },
+  leverageBy: { BTCUSDT: 5 }, trades: [], robot: robot116({ leverage: 5 }) });
+tick116 = await tickUserRobot116(env, 'liq116@example.com', market116({ BTCUSDT: 79000 }), NOW116);
+assert(tick116.trades.length === 1 && tick116.trades[0].reason === 'liquidation' && tick116.trades[0].pnl === -100
+  && stored116('liq116@example.com').cash === 9900, 'V116 liquidation, loss capped at margin');
+
+// Auto-stops: drawdown, daily loss, emergency — robot turned OFF + email note
+seed116('dd116@example.com', { cash: 10000, positions: {}, entries: {}, trades: [], peakValue: 20000, robot: robot116({ maxDrawdownPct: 10 }) });
+sentEmail = null;
+tick116 = await tickUserRobot116(env, 'dd116@example.com', market116(), NOW116);
+assert(tick116.trades.length === 0 && stored116('dd116@example.com').robot.on === false && tick116.stopped.includes('drawdown'), 'V116 drawdown auto-stop');
+assert(sentEmail && sentEmail.body.to[0] === 'dd116@example.com' && sentEmail.body.text.includes('drawdown'), 'V116 auto-stop emailed');
+seed116('dl116@example.com', { cash: 9750, positions: {}, entries: {}, robot: robot116(),
+  trades: [{ id: 'x1', ts: NOW116, s: 'BTCUSDT', side: 'SELL', amount: 100, price: 90000, pnl: -250, source: 'robot' }],
+  risk: { riskPct: 1, stopDistancePct: 2, maxDailyLoss: 200, maxDailyLossEnabled: true } });
+tick116 = await tickUserRobot116(env, 'dl116@example.com', market116(), NOW116);
+assert(stored116('dl116@example.com').robot.on === false && tick116.stopped.includes('daily loss'), 'V116 daily-loss auto-stop');
+seed116('em116@example.com', { cash: 10000, positions: {}, entries: {}, trades: [], robot: robot116({ emergencyStop: true }) });
+tick116 = await tickUserRobot116(env, 'em116@example.com', market116(), NOW116);
+assert(stored116('em116@example.com').robot.on === false && tick116.stopped.includes('emergency'), 'V116 emergency stop turns robot off');
+
+// Email failure / rate limit never roll back server trades
+seed116('fail116@example.com', { cash: 10000, positions: {}, entries: {}, trades: [], robot: robot116() });
+resendFail115 = true;
+tick116 = await tickUserRobot116(env, 'fail116@example.com', market116(), NOW116);
+resendFail115 = false;
+assert(tick116.trades.length === 1 && tick116.emailed === false && stored116('fail116@example.com').positions.BTCUSDT > 0, 'V116 email failure keeps server trade');
+seed116('rl116@example.com', { cash: 10000, positions: {}, entries: {}, trades: [], robot: robot116() });
+store.set('alert-rl:rl116@example.com', '20');
+tick116 = await tickUserRobot116(env, 'rl116@example.com', market116(), NOW116);
+assert(tick116.trades.length === 1 && tick116.emailed === false, 'V116 digest rate limit blocks email, not trade');
+
+// Cron runner: robot-users index, empty index, legacy scan fallback
+seed116('cron116@example.com', { cash: 10000, positions: {}, entries: {}, trades: [], robot: robot116() });
+store.set('robot-users', JSON.stringify(['cron116@example.com']));
+let cron116 = await runScheduledRobot116(env, Date.now());
+assert(cron116.ticked === 1 && cron116.trades === 1 && stored116('cron116@example.com').positions.BTCUSDT > 0, 'V116 cron ticks indexed robot account (mock klines)');
+store.set('robot-users', '[]');
+cron116 = await runScheduledRobot116(env, Date.now());
+assert(cron116.users === 0 && cron116.trades === 0, 'V116 empty robot index = no cron work');
+store.delete('robot-users');
+cron116 = await runScheduledRobot116(env, Date.now());
+assert(cron116.ticked >= 1 && JSON.parse(store.get('robot-users') || '[]').includes('cron116@example.com'), 'V116 legacy fallback scans portfolios and rebuilds index');
+
+// Manual POST /robot/tick: auth, robot-off message, forced tick, rate limit
+r = await worker.fetch(req('/robot/tick', {}), env);
+assert(r.status === 401, 'V116 POST /robot/tick without token rejected');
+await worker.fetch(authed('/robot', 'PUT', { robot: { on: false } }), env);
+r = await worker.fetch(authed('/robot/tick', 'POST', {}), env);
+assert(r.status === 200 && (await r.json()).message.includes('OFF'), 'V116 manual tick explains robot OFF');
+await worker.fetch(authed('/robot', 'PUT', { robot: { on: true, assets: 'BTCUSDT', amount: 100, emailAlerts: false } }), env);
+r = await worker.fetch(authed('/robot/tick', 'POST', {}), env);
+let manual116 = await r.json();
+assert(r.status === 200 && manual116.ok && manual116.portfolio && Number.isFinite(manual116.revision), 'V116 manual server tick returns portfolio + revision');
+for (let i = 0; i < 11; i++) await worker.fetch(authed('/robot/tick', 'POST', {}), env);
+r = await worker.fetch(authed('/robot/tick', 'POST', {}), env);
+assert(r.status === 429, 'V116 manual server tick rate limit 12/hour');
+await worker.fetch(authed('/robot', 'PUT', { robot: { on: false } }), env);
+
+const health116 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health116.ok === true && health116.version === 'V126', 'V120 health version');
+
+
+// ---- V117: top-20 coins, merged news, FG history, richer CMC ----
+assert(mergeNewsItems([[{ title: 'A', link: 'https://x/1?utm=1', publishedAt: 'Fri, 18 Dec 2026 10:00:00 GMT' }], [{ title: 'a', link: 'https://y/2', publishedAt: 'Fri, 18 Dec 2026 11:00:00 GMT' }, { title: 'B', link: 'https://y/3', publishedAt: 'Fri, 18 Dec 2026 12:00:00 GMT' }]]).map((x) => x.title).join() === 'B,A', 'V117 mergeNewsItems dedupes + sorts newest first');
+assert(parseFearGreedHistory({ data: [{ value: '50', value_classification: 'Neutral', timestamp: '10' }, { value: 'bad' }, { value: '40', timestamp: '9' }] }).history.length === 2, 'V117 parseFearGreedHistory skips invalid rows');
+assert(parseCmcSymbols('trx,link,pepe,FAKE').join() === 'TRX,LINK,PEPE', 'V117 CMC symbols include new top-20 coins');
+r = await worker.fetch(new Request('https://worker.test/cmc/quotes?symbols=TRX,LINK,PEPE'), env);
+cmc = await r.json();
+assert(r.status === 200 && cmc.ok && cmc.quotes.TRX.rank === 8 && cmc.quotes.PEPE.percentChange7d === 3.5 && cmc.quotes.LINK.percentChange30d === -2, 'V117 CMC quotes for new coins with 7d/30d changes');
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, positions: { TRXUSDT: 100, PEPEUSDT: 1000000, FAKEUSDT: 5 }, robot: { on: false, maxPositions: 20, assets: 'ALL' } }), env);
+saved = await r.json();
+assert(saved.portfolio.positions.TRXUSDT === 100 && saved.portfolio.positions.PEPEUSDT === 1000000 && !('FAKEUSDT' in saved.portfolio.positions) && saved.portfolio.robot.maxPositions === 20, 'V117 portfolio keeps top-20 positions, maxPositions 20');
+const health117 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health117.ok === true && health117.version === 'V126', 'V120 health version');
+
+
+// ---- V118: real server backtest + real leaderboard + security hardening ----
+assert(sanitizeBacktestParams118({ symbol: 'FAKEUSDT' }) === null, 'V118 backtest rejects unsupported symbol');
+const btParams118 = sanitizeBacktestParams118({ symbol: 'BTCUSDT', interval: 'bogus', limit: 99999, feePct: 99, slippagePct: -1, cooldownBars: 999, settings: { amount: 1000, leverage: 99, stopLoss: 2, takeProfit: 4 } });
+assert(btParams118.interval === '1h' && btParams118.limit === 1000 && btParams118.feePct === 5 && btParams118.slippagePct === 0 && btParams118.cooldownBars === 100 && btParams118.settings.leverage === 5, 'V118 backtest params allowlisted/clamped');
+// Deterministic candles: uptrend + pullback (BUY BIAS) then a crash candle.
+const closes118 = [];
+for (let i = 0; i < 236; i++) closes118.push(100 + i);
+let p118 = closes118[closes118.length - 1];
+for (let i = 0; i < 14; i++) { p118 += i % 2 ? 1 : -3; closes118.push(p118); }
+const candles118 = closes118.map((c, i) => ({ t: i * 3600000, o: c, h: c * 1.001, l: c * 0.999, c, v: 1000 }));
+const btFee118 = runServerBacktest118(candles118, sanitizeBacktestParams118({ symbol: 'BTCUSDT', feePct: 1, slippagePct: 0.5, settings: { amount: 1000, stopLoss: 2, takeProfit: 4, requireConfirmation: false, minRiskReward: 0 } }));
+const btFree118 = runServerBacktest118(candles118, sanitizeBacktestParams118({ symbol: 'BTCUSDT', feePct: 0, slippagePct: 0, settings: { amount: 1000, stopLoss: 2, takeProfit: 4, requireConfirmation: false, minRiskReward: 0 } }), { legacy: true });
+assert(btFee118.totalTrades >= 1 && btFee118.feesPaid > 0 && btFree118.feesPaid === 0, 'V118 server backtest trades on real-shaped candles, fees applied, legacy fee-free');
+assert(btFee118.buyHold && Number.isFinite(btFee118.buyHold.totalPnlPct) && btFee118.equity.length <= 201 && btFee118.exposurePct >= 0, 'V118 backtest buy-and-hold benchmark + downsampled equity + exposure');
+const crash118 = [...candles118, { t: 999 * 3600000, o: p118, h: p118, l: p118 * 0.5, c: p118 * 0.7, v: 5000 }];
+const btLiq118 = runServerBacktest118(crash118, sanitizeBacktestParams118({ symbol: 'BTCUSDT', feePct: 0.1, slippagePct: 0, settings: { amount: 5000, leverage: 5, stopLoss: 50, takeProfit: 500, requireConfirmation: false, minRiskReward: 0, maxDrawdownPct: 0.5 } }));
+assert(btLiq118.trades.some((x) => x.side === 'SELL' && x.reason === 'liquidation'), 'V118 backtest intrabar liquidation on candle low');
+assert(btLiq118.haltedByDrawdown === true, 'V118 backtest max-drawdown entry halt');
+const m118 = backtestMetrics118([{ side: 'SELL', pnl: 100 }, { side: 'SELL', pnl: -50 }], [10000, 10100, 10050], 10000, 10050, '1h');
+assert(m118.winRate === 50 && m118.profitFactor === 2 && m118.expectancy === 25 && m118.maxDrawdownPct > 0, 'V118 backtest metrics math');
+// Endpoint: mock klines (250 candles) + candle cache + legacy comparison.
+r = await worker.fetch(req('/backtest', { symbol: 'BTCUSDT', interval: '1h', limit: 500, feePct: 0.1, slippagePct: 0.05, settings: { amount: 1000, stopLoss: 2, takeProfit: 4 } }), env);
+let bt118 = await r.json();
+assert(r.status === 200 && bt118.ok && bt118.server === true && bt118.candles === 250 && Number.isFinite(bt118.result.finalValue) && bt118.legacy.feesPaid === 0, 'V118 POST /backtest server result + legacy comparison');
+r = await worker.fetch(req('/backtest', { symbol: 'BTCUSDT', interval: '1h', limit: 500, settings: { amount: 1000 } }), env);
+bt118 = await r.json();
+assert(r.status === 200 && bt118.cachedCandles === true && store.has('bt-candles:BTCUSDT:1h:500'), 'V118 backtest candles KV-cached 5 min');
+r = await worker.fetch(req('/backtest', { symbol: 'FAKEUSDT' }), env);
+assert(r.status === 400, 'V118 POST /backtest invalid symbol 400');
+// Leaderboard: index + snapshot cache + rank + opt-out invalidation.
+r = await worker.fetch(new Request('https://worker.test/leaderboard'), env);
+let lb118 = await r.json();
+assert(r.status === 200 && lb118.leaderboard.length >= 2 && lb118.leaderboard[0].rank === 1 && lb118.totalOptedIn >= 2 && lb118.fetchedAt, 'V118 leaderboard ranked with totalOptedIn + fetchedAt');
+assert(store.has('leaderboard-users') && store.has('leaderboard:v118'), 'V118 leaderboard opt-in index + snapshot cache stored');
+r = await worker.fetch(new Request('https://worker.test/leaderboard'), env);
+lb118 = await r.json();
+assert(lb118.cached === true, 'V118 leaderboard second call served from snapshot cache');
+await worker.fetch(authed2('/profile', 'PUT', { username: 'second_trader', leaderboardOptIn: false }), env);
+r = await worker.fetch(new Request('https://worker.test/leaderboard'), env);
+lb118 = await r.json();
+assert(!lb118.leaderboard.some((x) => x.username === 'second_trader') && lb118.cached === false, 'V118 leaderboard opt-out invalidates snapshot immediately');
+await worker.fetch(authed2('/profile', 'PUT', { username: 'second_trader', leaderboardOptIn: true }), env);
+const row118 = leaderboardRow118('x_trader', { cash: 9000, positions: { BTCUSDT: 0.02 }, entries: { BTCUSDT: 50000 }, margins: { BTCUSDT: 1000 }, trades: [], equity: [], robot: { leverage: 1, dcaEnabled: false, amount: 100, stopLoss: 2, takeProfit: 4, maxPositions: 1, assets: 'BOTH' } }, { BTCUSDT: 100000 });
+assert(row118.pnlPct === 10 && row118.priced === true, 'V118 leaderboardRow values leveraged equity at live price');
+// Security hardening: headers, CORS, method/content-type/body guards.
+r = await worker.fetch(new Request('https://worker.test/health', { headers: { Origin: 'https://evil.example' } }), env);
+assert(r.headers.get('x-content-type-options') === 'nosniff' && r.headers.get('cache-control') === 'no-store' && r.headers.get('x-frame-options') === 'DENY', 'V118 security headers on API responses');
+assert(r.headers.get('access-control-allow-origin') === null, 'V118 CORS does not echo disallowed origin');
+r = await worker.fetch(new Request('https://worker.test/health', { method: 'DELETE' }), env);
+assert(r.status === 405, 'V118 method allowlist rejects DELETE');
+r = await worker.fetch(new Request('https://worker.test/backtest', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' }), env);
+assert(r.status === 415, 'V118 JSON content-type required');
+r = await worker.fetch(new Request('https://worker.test/backtest', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': '3000000' }, body: '{}' }), env);
+assert(r.status === 413, 'V118 body size cap 413');
+// Per-IP OTP rate limit (distinct emails, same IP): 20 allowed, 21st blocked.
+let ipStatus118 = 0;
+for (let i = 0; i < 21; i++) {
+  const rr = await worker.fetch(new Request('https://worker.test/auth/request-otp', { method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': '203.0.113.7' },
+    body: JSON.stringify({ email: 'ip118_' + i + '@example.com' }) }), env);
+  ipStatus118 = rr.status;
+}
+assert(ipStatus118 === 429, 'V118 per-IP OTP request rate limit');
+assert(![...store.keys()].some((k) => k.includes('203.0.113.7')), 'V118 client IP hashed, never stored raw');
+// Forged long-lived session token rejected even with a valid signature.
+{
+  const enc118 = new TextEncoder();
+  const b64url118 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const now118 = Math.floor(Date.now() / 1000);
+  const payload118 = b64url118(enc118.encode(JSON.stringify({ sub: 'user@example.com', typ: 'session', iat: now118, exp: now118 + 365 * 86400 })));
+  const key118 = await crypto.subtle.importKey('raw', enc118.encode(env.OTP_PEPPER), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig118 = b64url118(await crypto.subtle.sign('HMAC', key118, enc118.encode(payload118)));
+  assert(await verifySessionToken(env, payload118 + '.' + sig118) === null, 'V118 session token max-lifetime enforced');
+  assert(await verifySessionToken(env, 'a.b.c') === null && await verifySessionToken(env, '') === null, 'V118 malformed session tokens rejected');
+}
+const health118 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health118.ok === true && health118.version === 'V126', 'V120 health version');
+
+const health119 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health119.ok === true && health119.version === 'V126', 'V120 health version');
+
+// ---- V123: repeat/expiry/paused alerts + server-enforced email preferences ----
+const now123 = Date.now();
+assert(emailPrefs123({}).priceAlerts === true && emailPrefs123({ robot: { emailAlerts: true } }).robotTrades === true && emailPrefs123({ emailPrefs: { priceAlerts: false, robotTrades: false }, robot: { emailAlerts: true } }).robotTrades === false, 'V123 emailPrefs defaults + explicit off wins');
+assert(priceAlertTriggered115({ condition: 'above', price: 100, active: false }, 200, now123) === false, 'V123 paused alert never fires');
+assert(priceAlertTriggered115({ condition: 'above', price: 100, active: true, expiresAt: now123 - 1 }, 200, now123) === false, 'V123 expired alert never fires');
+assert(priceAlertTriggered115({ condition: 'above', price: 100, active: true, repeatHours: 6, lastTriggeredAt: now123 - 3600000 }, 200, now123) === false, 'V123 repeat alert in cooldown');
+assert(priceAlertTriggered115({ condition: 'above', price: 100, active: true, repeatHours: 6, lastTriggeredAt: now123 - 7 * 3600000, triggeredAt: now123 - 7 * 3600000 }, 200, now123) === true, 'V123 repeat alert refires after cooldown');
+// Seed: repeating alert + one-time alert, price emails OFF in prefs -> fire without email, repeat stays
+store.set('portfolio:alerts123@example.com', JSON.stringify({ portfolio: { cash: 10000, positions: {}, entries: {}, trades: [],
+  emailPrefs: { priceAlerts: false, robotTrades: false },
+  priceAlerts: [
+    { id: 'rep123', symbol: 'BTCUSDT', condition: 'above', price: 90000, active: true, email: true, repeatHours: 6, note: 'watch', createdAt: 1 },
+    { id: 'once123', symbol: 'ETHUSDT', condition: 'below', price: 4000, active: true, email: true, createdAt: 2 },
+    { id: 'pause123', symbol: 'BTCUSDT', condition: 'above', price: 1, active: false, createdAt: 3 },
+  ] }, revision: 1, updatedAt: 0 }));
+sentEmail = null;
+let chk123 = await checkUserPriceAlerts115(env, 'alerts123@example.com', { BTCUSDT: 100000, ETHUSDT: 3000 }, now123);
+let pf123 = JSON.parse(store.get('portfolio:alerts123@example.com')).portfolio;
+assert(chk123.fired === 2 && chk123.emailed === 0 && sentEmail === null, 'V123 prefs off: alerts fire, no email sent');
+assert(pf123.priceAlerts.some((a) => a.id === 'rep123' && a.triggerCount === 1 && a.lastTriggeredAt === now123 && a.note === 'watch'), 'V123 repeating alert stays active with firing count + note');
+assert(!pf123.priceAlerts.some((a) => a.id === 'once123') && pf123.priceAlerts.some((a) => a.id === 'pause123'), 'V123 one-time removed, paused kept');
+assert(pf123.emailPrefs.priceAlerts === false && pf123.emailPrefs.robotTrades === false, 'V123 email prefs persisted through sanitize');
+// Cooldown: immediate recheck does not refire repeat alert
+chk123 = await checkUserPriceAlerts115(env, 'alerts123@example.com', { BTCUSDT: 100000, ETHUSDT: 3000 }, now123 + 3600000);
+assert(chk123.fired === 0, 'V123 repeat cooldown blocks refire for 6h');
+// After cooldown with prefs ON: emails and increments count
+pf123 = JSON.parse(store.get('portfolio:alerts123@example.com')).portfolio;
+pf123.emailPrefs = { priceAlerts: true, robotTrades: false };
+store.set('portfolio:alerts123@example.com', JSON.stringify({ portfolio: pf123, revision: 9, updatedAt: 0 }));
+sentEmail = null;
+chk123 = await checkUserPriceAlerts115(env, 'alerts123@example.com', { BTCUSDT: 100000, ETHUSDT: 3000 }, now123 + 7 * 3600000);
+pf123 = JSON.parse(store.get('portfolio:alerts123@example.com')).portfolio;
+assert(chk123.fired === 1 && chk123.emailed === 1 && sentEmail.body.to[0] === 'alerts123@example.com', 'V123 after cooldown + prefs on: email sent to owner');
+assert(pf123.priceAlerts.find((a) => a.id === 'rep123').triggerCount === 2, 'V123 trigger count increments');
+// Sanitize clamps bogus repeat/expiry/note via portfolio save path
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 10000, trades: [], priceAlerts: [{ id: 'x123', symbol: 'BTCUSDT', condition: 'above', price: 1, repeatHours: 999, expiresAt: -5, note: 'n'.repeat(200) }] }), env);
+pf123 = (await r.json()).portfolio;
+assert(pf123.priceAlerts[0].repeatHours === 0 && pf123.priceAlerts[0].expiresAt === 0 && pf123.priceAlerts[0].note.length === 80, 'V123 sanitize clamps repeat/expiry/note');
+const health123 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health123.ok === true && health123.version === 'V126', 'V123 health version');
+
+
+// ---- V126: real settings sync + real server backups ----
+assert(sanitizeUiSettings126({theme:'neon',lang:'ar',timeframe:'7m',selected:'DOGE2',customTheme:{accent:'red',radius:999},density:'wide'}).theme==='dark'
+  && sanitizeUiSettings126({lang:'ar'}).lang==='en' && sanitizeUiSettings126({timeframe:'7m'}).timeframe==='1h'
+  && sanitizeUiSettings126({selected:'DOGE2'}).selected==='BTCUSDT'
+  && sanitizeUiSettings126({customTheme:{accent:'red',radius:999}}).customTheme.accent==='#a7f36b'
+  && sanitizeUiSettings126({customTheme:{radius:999}}).customTheme.radius===28, 'V126 ui settings sanitize clamps bogus values');
+assert(sanitizeUiSettings126({theme:'light',lang:'fr',timeframe:'4h',selected:'ETHUSDT',density:'compact',a11y:{largeText:true}}).lang==='fr'
+  && sanitizeUiSettings126({theme:'light'}).theme==='light', 'V126 ui settings keep valid values');
+assert(backupHash126('abc')===backupHash126('abc') && backupHash126('abc')!==backupHash126('abd') && backupMeta126({id:'x',portfolio:{cash:1}}).portfolio===undefined, 'V126 backup hash stable + meta strips portfolio');
+// unauthenticated guards
+r = await worker.fetch(new Request('https://worker.test/backups'), env);
+assert(r.status === 401, 'V126 backups list requires auth');
+r = await worker.fetch(new Request('https://worker.test/settings'), env);
+assert(r.status === 401, 'V126 settings requires auth');
+// seed a known portfolio for the authed user, then settings sync
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 9000, trades: [{ s:'BTCUSDT', side:'BUY', amount:100, price:50000, ts:1 }] }), env);
+let pf126 = await r.json();
+assert(r.status === 200 && pf126.portfolio.cash === 9000, 'V126 seed portfolio saved');
+r = await worker.fetch(authed('/settings', 'PUT', { uiSettings:{ theme:'light', lang:'es', timeframe:'15m', selected:'SOLUSDT', density:'compact', customTheme:{preset:'custom',accent:'#112233',bg:'#000000',surface:'#111111',text:'#ffffff',radius:8}, a11y:{largeText:true} }, baseRevision: pf126.revision }), env);
+let set126 = await r.json();
+assert(r.status === 200 && set126.uiSettings.theme === 'light' && set126.uiSettings.lang === 'es' && set126.uiSettings.selected === 'SOLUSDT' && set126.uiSettings.customTheme.accent === '#112233' && set126.revision === pf126.revision + 1, 'V126 settings sync saves + bumps revision');
+r = await worker.fetch(authed('/settings', 'GET'), env);
+set126 = await r.json();
+assert(set126.uiSettings.timeframe === '15m' && set126.uiSettings.density === 'compact' && set126.uiSettings.a11y.largeText === true, 'V126 settings read back on another device');
+// stale device -> 409 with server settings, no clobber
+r = await worker.fetch(authed('/settings', 'PUT', { uiSettings:{ theme:'dark' }, baseRevision: pf126.revision }), env);
+set126 = await r.json();
+assert(r.status === 409 && set126.uiSettings.theme === 'light', 'V126 stale settings save rejected 409');
+// settings merge does not clobber cash/trades
+r = await worker.fetch(authed('/portfolio', 'GET'), env);
+pf126 = await r.json();
+assert(pf126.portfolio.cash === 9000 && pf126.portfolio.trades.length === 1 && pf126.portfolio.ui126.theme === 'light', 'V126 settings merge keeps portfolio + ui126 persisted');
+// create backup, change portfolio, restore with safety backup
+r = await worker.fetch(authed('/backups', 'POST', { name:'Before test' }), env);
+let bk126 = await r.json();
+assert(r.status === 200 && bk126.backup.name === 'Before test' && bk126.backup.cash === 9000 && bk126.backup.portfolio === undefined && bk126.backups.length === 1, 'V126 server backup created, meta only in response');
+const bkId126 = bk126.backup.id;
+r = await worker.fetch(authed('/portfolio', 'PUT', { cash: 5000, trades: [] }), env);
+pf126 = await r.json();
+r = await worker.fetch(authed('/backups/restore', 'POST', { id: bkId126, baseRevision: pf126.revision }), env);
+bk126 = await r.json();
+assert(r.status === 200 && bk126.portfolio.cash === 9000 && bk126.portfolio.trades.length === 1 && bk126.safetyBackup && bk126.backups.length === 2, 'V126 restore brings back snapshot + safety backup of previous state');
+// restore unknown id -> 404; delete works
+r = await worker.fetch(authed('/backups/restore', 'POST', { id:'nope126' }), env);
+assert(r.status === 404, 'V126 restore unknown backup 404');
+r = await worker.fetch(authed('/backups/delete', 'POST', { id: bkId126 }), env);
+bk126 = await r.json();
+assert(r.status === 200 && bk126.backups.length === 1 && bk126.backups[0].auto === true, 'V126 backup delete leaves safety backup');
+// max 5 backups, newest first
+for (let i = 0; i < 6; i++) { r = await worker.fetch(authed('/backups', 'POST', { name:'B' + i }), env); }
+bk126 = await r.json();
+assert(bk126.backups.length === 5 && bk126.backups[0].name === 'B5', 'V126 backups capped at 5 newest first');
+const health126 = await (await worker.fetch(new Request('http://worker/health'), env)).json();
+assert(health126.ok === true && health126.version === 'V126', 'V126 health version');
+
+
+console.log('\nAll OTP + V126 settings-sync/server-backups + V123 alerts-management/email-prefs + V122 portfolio-analytics/CSV-export + V121 chart/order-book + V120 finale-audit/reality-map + V119 mobile/PWA/offline + V118 server-backtest/leaderboard/security + V117 real-data top20/news/FG/CMC + V116 server-robot-tick/email-alerts + V115 server-alerts/robot-runtime/revisions + V111 quantum-lab-state + V110 AI-agent-state + V109 blockchain-state + V108 exchange-state + V107 hedge-fund-state + V106 metaverse-state + V105 signal-market-state + V104 deeper-simulation-state + V103 product-polish-state + V102 verified-record-state + V101 research-lab-state + V100 grand-finale-state + V99 launch-kit-state + V98 trust-center-state + V97 studio-state + V96 copilot/workspace-state + V95 final-polish changelog/audit-state + V94 global-settings lang/rtl/currency/timezone/refresh/backup-slots + V93 automation-center voice/report/smart-alerts/rules/webhook/telegram + V92 NFT-Lab avatar/fusion/staking/reminders/log + V91 game-center state/log + V90 wealth-planner settings/log + V89 social-buzz settings/log + V88 macro-desk settings/log + V87 backtest-lab settings/log + V86 portfolio-risk settings/log + V85 options settings/log + V84 market-structure settings/pairs-log + V83 order-flow/spread-history/execution-quality + V82 indicator overlay prefs + V81 a11y/bottom-nav/FAQ prefs + V80 AI-coach habits/reviews/benchmark/export + V79 DeFi-sim wallet/pools/bridge/swap/sniper/gas + V78 quant-ML settings + V77 patterns settings + V76 charts-pro settings + V75 notifications/watchlists/screener/calendar/recent-commands + V74 academy/scenario/FX/risk-calc + V73 goals/compound/report + V72 derivs/watchlist + V71 pro-orders/margin/prediction/launchpad/referral/security + V70 advisor/competition/theme + V69 rebalance/staking/lending/NFT-market/tournaments/API + V68 grid/DCA/options/futures/tax + V67 strategies/social/badges/drawings/multi-account + V66 lab/QEX/NFT + profile/portfolio + robot + username + avatar + V27 + V28 + V29 + V30 + V32 CoinMarketCap + V34 AI engine tests passed.');
 
 

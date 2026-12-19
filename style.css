@@ -1221,3 +1221,82 @@ pre{overflow-x:auto;max-width:100%}
  .accounttext{display:none}
  .copilotfab96{width:48px;height:48px}
 }
+
+/* ===== V119 mobile polish + PWA banners ===== */
+.pwabanner119{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 12px;padding:10px 12px;border:1px solid var(--border,#2a3a4d);border-radius:12px;font-size:13px;background:var(--surface,rgba(127,127,127,.08))}
+.pwabanner119 span{flex:1 1 220px;min-width:0}
+.pwabanner119 button{min-height:44px;padding:8px 14px;border-radius:10px;cursor:pointer;touch-action:manipulation}
+.pwabanner119.update119{border-color:var(--accent,#a7f36b)}
+html{-webkit-tap-highlight-color:transparent}
+body{overscroll-behavior-y:none}
+@media(max-width:860px){
+ #topbar{flex-wrap:nowrap;gap:6px;padding:calc(6px + env(safe-area-inset-top)) 8px 6px}
+ #topbar .viewtitle{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px}
+ .topbalance{flex:0 0 auto}.topbalance small{display:none}
+ .topright{flex:0 0 auto;flex-wrap:nowrap;gap:2px;margin-inline-start:0}
+ #wsStatus,#offlinePill,.live-dot{display:none!important}
+ .topright button{min-height:44px;min-width:40px;padding:6px 7px}
+ #paletteBtn{display:none}
+ #refresh{font-size:0}#refresh::after{content:'↻';font-size:17px}
+ #installApp{font-size:0}#installApp::after{content:'📲';font-size:16px}
+ .accountbtn{padding:4px}.avatarwrap{flex:0 0 auto}
+ .bottomnav{padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+ .copilotfab96{bottom:calc(150px + env(safe-area-inset-bottom))}
+ .consentbanner98{bottom:calc(84px + env(safe-area-inset-bottom))}
+ .pwabanner119{margin:8px}
+}
+@media(max-width:400px){
+ .topbalance b{font-size:13px}
+ #langToggle{display:none}
+}
+
+/* ===== V120 reality map ===== */
+.reality120{align-items:start}
+.reality120 ul{margin:8px 0 0;padding-left:18px;text-align:left;font-size:13px;line-height:1.55}
+.reality120 li{margin:4px 0;overflow-wrap:anywhere}
+@media(max-width:860px){.reality120{grid-template-columns:1fr}}
+
+/* ===== V123 chart + order book ===== */
+.chartohlc121{margin:0 0 8px;font-size:12px;color:var(--text-2);font-variant-numeric:tabular-nums;min-height:16px}
+.depthmeta121{margin:0 0 10px;font-size:12px;color:var(--text-2);font-variant-numeric:tabular-nums}
+.depthrow{grid-template-columns:1fr auto auto;display:grid}
+.depthtotal{position:relative;color:var(--text-2);min-width:64px;text-align:right}
+.tfbar .tfbtn{padding:7px 11px}
+@media(max-width:700px){.depthtotal{min-width:52px}.chartohlc121{font-size:11px}}
+
+/* V123 portfolio analytics */
+#analytics122Panel .tablewrap{overflow-x:auto}
+#analyticsPositions122 table{width:100%;border-collapse:collapse;font-size:.86rem}
+#analyticsPositions122 th,#analyticsPositions122 td{padding:.45rem .5rem;text-align:right;white-space:nowrap}
+#analyticsPositions122 th:first-child,#analyticsPositions122 td:first-child{text-align:left}
+
+/* V123 alerts management */
+#alertToolbar123{align-items:end;flex-wrap:wrap}#alertToolbar123 label{display:flex;flex-direction:column;gap:4px}#emailPrefs123Panel{margin:12px 0}#alertsList button{min-height:36px}
+
+/* V124 performance: stable scrollbar gutter avoids layout shift when views
+   change height; hidden panels stay display:none (already above). */
+html{scrollbar-gutter:stable}
+
+/* V125 accessibility: keyboard focus, forced colors, contrast, motion, targets */
+:focus-visible{outline:3px solid var(--accent,#a7f36b);outline-offset:2px}
+canvas:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--accent,#a7f36b);outline-offset:3px}
+button:disabled,input:disabled,select:disabled,textarea:disabled{cursor:not-allowed}
+@media (pointer:coarse){button,.sidenavbtn,.bottomnavbtn,input,select,textarea{min-height:44px}}
+@media (prefers-contrast:more){
+ :root{--muted:#d7e6f5;--border:#7fa6c9}
+ .panel,.metric,.faqitem{border-width:2px}
+ a,.footerlink98{text-decoration:underline}
+}
+@media (forced-colors:active){
+ *{forced-color-adjust:auto}
+ :focus-visible{outline:3px solid Highlight;outline-offset:2px}
+ .sidenavbtn.active,.bottomnavbtn.active,.tfbtn.active,.drawbtn.active,.paletteitem.active{outline:2px solid Highlight;outline-offset:-2px}
+ .pill,.stamp,.wspill{border:1px solid CanvasText}
+ button,input,select,textarea{border:1px solid ButtonText}
+ .live-dot{forced-color-adjust:none;background:Highlight}
+}
+@media (prefers-reduced-motion:reduce){
+ html{scroll-behavior:auto!important}
+ *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}

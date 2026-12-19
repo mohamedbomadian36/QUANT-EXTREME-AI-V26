@@ -1,6 +1,101 @@
-# QUANT EXTREME AI V114
+# QUANT EXTREME AI V126
 
-A browser-based multi-coin market dashboard (BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB) with public Binance data, indicators, email OTP accounts, P/L statistics and an automated paper-trading robot.
+## V126 — Real settings sync + real server backups
+
+- **Settings sync (real):** theme, custom colours, language, timeframe, selected coin, density/layout and accessibility prefs — previously localStorage-only on one device — now sync to the account as `ui126` in the portfolio, with a small merge endpoint `GET/PUT /settings` (same optimistic-concurrency revision guard as `/robot`; a stale device gets 409 + the server settings). Applied at login on any device; changes debounce-sync. Server allowlist-sanitizes every field.
+- **Server backups (real):** `GET/POST /backups`, `POST /backups/restore`, `POST /backups/delete`. Up to 5 full sanitized portfolio snapshots stored server-side in KV under `backups:<email>` with name/time/trades/cash/size/hash/revision metadata — replacing the V94 simulated cloud (metadata synced, snapshot local). Restore is revision-guarded and first auto-saves a safety backup of the current state. Optional hourly auto-backup on save. Guests keep device-only slots, labelled as such.
+- `/health` reports `V126`. Paper/demo only — no real orders, no exchange keys. Not deployed by this change.
+
+## V125 — Accessibility, keyboard + screen reader
+
+- **Modal focus management**: command palette, NFT modal, confirm dialog and onboarding trap Tab/Shift+Tab inside the dialog, focus the first sensible control on open, and return focus to the opener on close (including Escape and backdrop click). Copilot and mobile menu also return focus on Escape/close; navigating from the sidebar moves focus to the view title instead of leaving it in a closed drawer.
+- **Off-canvas sidebar**: when the sidebar is translated off-screen (≤860px or hidden-sidebar layout) and closed, it is `inert` + `aria-hidden`, so keyboard/screen-reader users no longer tab through 60 invisible nav buttons. It becomes focusable again when opened or on desktop; resize and layout changes re-sync it.
+- **Command palette**: proper combobox/listbox — `aria-expanded`, `aria-controls`, `aria-activedescendant` pointing at the selected `role="option"`, ArrowUp/Down plus Home/End, Enter to run, Escape to close.
+- **Toggle state**: timeframe, chart drawing-tool and theme buttons expose `aria-pressed` (kept in sync on render/click); the language button announces current and next language; decorative nav icons are `aria-hidden` (text labels remain).
+- **Charts**: every canvas has `role="img"` and an accessible name. The main price chart is keyboard-focusable: Left/Right move one candle, PageUp/PageDown ten, Home/End jump to first/last, and the OHLC/volume readout above the chart updates (also its `aria-describedby`).
+- **Tables/forms/live regions**: static table headers get `scope="col"`/`scope="row"`; previously unlabeled chat, fund-report and palette inputs get accessible names (584/588 controls were already wrapped in labels); the per-second clock is no longer a live region; view changes announce the human view name; the consent banner is a non-modal `region` (it never trapped focus).
+- **CSS**: stronger `:focus-visible` (including canvas/`[tabindex]`), 44px targets on coarse pointers, `prefers-contrast: more`, `forced-colors` (Windows High Contrast) outlines for active nav/toggles, and reduced-motion support.
+- `/health` reports `V125`. Paper/demo only — no real orders, no exchange keys. Not deployed by this change.
+
+## V124 — Performance + code split / lazy load
+
+- **Code split**: changelog data, academy lessons, glossary terms and the FR/ES/DE dictionaries moved out of `app.js` into `chunks/data124.js` (~43 KB raw / ~17 KB gzip). It lazy-loads on first need (Changelog or Academy view, FR/ES/DE language switch) and is idle-prefetched after boot; the service worker runtime-caches it after first load — it is **not** precached. `app.js` shrank by ~30 KB raw / ~14 KB gzip. English stays in the main bundle (default language).
+- **Boot render gating**: the 44 heavy lab-view wiring blocks no longer render every view at startup — only the active view renders; other views render on open via `activateView`. Portfolio load likewise renders only the visible view plus global pieces (notification badge, robot, trades).
+- **Tick render gating**: WebSocket kline/depth/feed ticks render only what the visible view needs (chart/AI on Trade, Charts Pro, Patterns, depth/feed on Trade/Flow); price DOM updates skip hidden tabs and reuse cached watchlist rows; RSI/EMA/MACD are cached per candle.
+- **Priority candle loading**: `load()` fetches candles first for the selected coin, BTC, ETH, held positions and robot assets (typically 3–5 requests instead of 20 × 500 candles); the remaining coins load deferred in idle batches of 5 and re-render scanner/engine views when ready. Opening a candle-heavy view flushes the deferred load immediately. Timeframe race guard and per-timeframe cache unchanged.
+- **Deferred boot network**: news, Fear & Greed, CoinMarketCap and leaderboard load on idle instead of competing with first paint. Resize redraws are rAF-debounced and view-gated; the 1-second clock and relative-time updates skip hidden tabs. `app.js` is preloaded; avatar images are lazy/decoding-async; stable scrollbar gutter avoids layout shift.
+- `/health` reports `V124`. Paper/demo only — no real orders, no exchange keys. Not deployed by this change.
+
+## V123 — Real alerts management + email preferences
+
+- Price alerts: pause/resume, edit, duplicate, search/filter/sort, distance to target, bulk pause/resume, clear expired.
+- Repeat alerts (max 1 per 1h/6h/24h), optional expiry (1/7/30/90 days) and notes, enforced by the 5-minute server cron; one-time alerts delete after firing, repeating alerts stay active with a firing count.
+- Account email preferences (price alerts / robot trades) are saved in the portfolio, sanitized server-side, and enforced for cron price alerts, browser-triggered alerts, robot trade emails and the server digest. Per-alert email on/off also applies. Test email always sends for delivery verification.
+- Paper only; no real orders. Not deployed by this change.
+
+A browser-based multi-coin market dashboard (top 20: BTC, ETH, SOL, BNB, XRP, ADA, DOGE, SHIB, TRX, LINK, AVAX, XLM, SUI, HBAR, LTC, DOT, BCH, NEAR, UNI, PEPE) with public Binance data, indicators, email OTP accounts, P/L statistics and an automated paper-trading robot.
+
+## V122 real portfolio analytics + CSV export (paper / simulation)
+- **Analytics panel** (Portfolio view): computed from the actual paper account only — portfolio value vs the $10,000 start, cash/invested split, notional exposure, gross leverage, margin used, unrealized P/L, estimated day P/L from live 24h change on open notional, and realized P/L over the last 7/30 days.
+- **Risk/concentration**: largest and top-3 position weights, Herfindahl index (HHI, cash included) and effective positions; equity-curve peak, max/current drawdown and per-sample volatility from the recorded equity points.
+- **Trade quality**: profit factor, expectancy, average win/loss, payoff ratio, current/longest win-loss streaks, traded volume, turnover vs starting balance and recorded fees. Metrics that need closed trades or equity history return null and render as — until that history exists; nothing is invented.
+- **CSV export**: full analytics summary + positions table (`quant-extreme-ai-v122-portfolio-analytics-YYYY-MM-DD.csv`) or positions only. Cells are quote-escaped and spreadsheet formula injection (`=`, `+`, `-`, `@` prefixes) is neutralised.
+- `/health` reports `V122`. Paper/demo only — no real orders, no exchange keys.
+
+## V121 real chart + real order book (paper / simulation)
+- **13 timeframes**: chart offers every Binance spot interval (1m, 5m, 15m, 30m, 1h, 2h, 4h, 6h, 12h, 1d, 3d, 1w, 1M), 500 real candles per coin/timeframe from data-api.binance.vision, per-timeframe in-memory candle cache (fresh for one candle), remembered timeframe (localStorage), and a load race guard so a slow timeframe load cannot overwrite a newer one. WebSocket kline merge keeps 500 candles (was shrinking to 100).
+- **Chart**: 120 visible candles, real timestamp axis formatted per timeframe, dashed last-price line with label, hover/touch crosshair with that candle's OHLC, % change and volume readout.
+- **Order book**: top 20 bids/asks with cumulative quantity + cumulative USDT total per level (depth bars scale by cumulative USDT), mid price, spread in $ and %, bid-vs-ask USD imbalance, and data source (WS/REST) + update time. Book is symbol-tagged so a previous coin's book never renders after switching.
+- **Live panels**: REST seeding throttled to once per 15s per coin (was refetching depth + 500 aggTrades on every 5s REST poll); timeframe switches keep the book/tape instead of clearing them.
+- `/health` reports `V121`. Paper/demo only — no real orders, no exchange keys.
+
+## V120 finale real audit (paper / simulation)
+- **Reality map** (Finale view + table below): every feature is labelled **REAL**, **PAPER / SIMULATED** or **NEVER**. Anything not REAL does not touch real money, a real blockchain or a real exchange.
+- **Cleanup**: roadmap order fixed (V115→V120), stale "Current version" tags removed from V105/V111, finale view count corrected to 60, current-version strings bumped to V120 (historical changelog entries untouched).
+- **Audit**: 60 views / nav parity, 0 duplicate IDs, all buttons typed, all images have alt text, Arabic still 0 characters in site files (EN/FR/ES/DE), simulation labels checked in place.
+- `/health` reports `V120`. Paper/demo only — no real orders, no exchange keys.
+
+| Label | What |
+|---|---|
+| ✅ REAL | Live Binance-vision prices/candles/WebSocket (top 20), RSI/EMA/MACD on live candles, merged RSS news, Fear & Greed history, CoinMarketCap quotes, email OTP accounts, saved paper portfolio with revisions, server robot cron tick, server price/trade email alerts, server backtest on real historical candles, opt-in leaderboard at live prices, PWA install + offline shell (stale snapshot labelled, never traded on) |
+| 🧪 PAPER / SIMULATED | All money ($10,000 virtual, paper trades, simulated leverage), QEX points/credits (no token/blockchain/value), 777 NFTs + NFT Lab + marketplace minting, Exchange / Blockchain / DeFi / Hedge Fund / Metaverse / Quantum / AI Agents labs, seeded signal providers & copy robots, tournaments/games/spin wheel, Telegram/webhook/wallet-connect panels (send/connect nothing), AI confidence & forecasts (indicator scores, not guarantees) |
+| ⛔ NEVER | Real exchange orders, deposits, withdrawals, exchange API keys, wallet keys/seed phrases, token sale, real NFT mint, cash-out, guaranteed returns |
+
+**Publish checklist (when Mohamed says publish):** push frontend + worker files to `main` (approval tap) → Pages auto-deploy, Workers Builds auto-deploys the Worker (cron included) → verify `/health` = `V122` and https://quant-extreme.pages.dev shows V122 (close/reopen or use the in-app update prompt to drop the cached shell) → phone check: dashboard prices live, Portfolio analytics + CSV export, chart timeframes, Accept all, install banner.
+
+## V119 mobile polish + real PWA install + offline cache (paper / simulation)
+- **Mobile polish**: phone top bar no longer wraps/crowds (status pills collapse to the bottom-nav/offline banner, icon-only Refresh/Install, ellipsis view title), safe-area insets for notch + home bar on top bar, bottom nav, copilot FAB and cookie banner, tap-highlight/overscroll fixes.
+- **Real PWA install**: install banner using the captured `beforeinstallprompt` on Android/desktop, step-by-step Share → Add to Home Screen instructions on iPhone/iPad (Safari has no install prompt), standalone/installed detection, 14-day dismiss memory, `appinstalled` handling, manifest `id`/categories/`display_override` and home-screen shortcuts (Dashboard / Smart Trade / Robot), and a real install/offline status line in Settings.
+- **Offline cache**: service worker (`quant-extreme-ai-v119`) precaches the shell tolerantly (one missing asset cannot break install), stale-while-revalidate for static assets, network-first navigations with a 4 s timeout and cached-shell fallback, and an explicit update flow — a new version waits and the app shows "new version ready, reload" instead of silently swapping or serving a stale shell forever. APIs/market data/auth are never cached.
+- **Offline price snapshot**: last live prices + closes (and the selected coin's candles) are saved on-device (throttled, localStorage). Offline they reload labelled STALE with their age; the browser robot and manual paper trades refuse to execute on stale snapshot data — a fresh live price is required.
+- `/health` reports `V119`. Paper/demo only — no real orders, no exchange keys.
+
+## V118 real server backtest + real leaderboard + security hardening (paper / simulation)
+- **Real server backtest**: `POST /backtest` runs the same robot decision logic (RSI/EMA/MACD signal, 2-of-3 confirmation, SL/TP, trailing stop) on the Worker over real Binance-vision historical candles — top-20 coins, 15m/1h/4h/1d, 500 or 1000 candles — with fees, slippage, cooldown bars, intrabar liquidation check for leveraged positions and a max-drawdown entry halt. No look-ahead (signal at bar i uses candles up to i only). Returns trades, downsampled equity, win rate, profit factor, expectancy, Sharpe (annualized per interval), max drawdown, exposure %, fees paid, buy-and-hold benchmark and a legacy (no fees/confirmation) comparison run. Candles are KV-cached 5 minutes per symbol/interval/limit; parameters are allowlisted/clamped server-side; per-IP rate limit when the platform reports a client IP. The frontend uses the server result and falls back to the identical local calculation (labelled as fallback) if the Worker is unreachable. Never touches any account portfolio.
+- **Real leaderboard**: opt-in index (`leaderboard-users`) maintained on profile save, with a legacy profile-scan fallback that rebuilds it; 60-second KV snapshot (`leaderboard:v118`) invalidated on every profile/portfolio write. Rows are ranked, valued at live Binance-vision prices (equity, not notional, for leveraged positions), and expose only username, P/L %, closed-trade stats, risk rating and public robot settings — never email. Response adds `totalOptedIn`, `fetchedAt`, `priced` and `cached`.
+- **Security hardening**: security headers on every API response (`Cache-Control: no-store`, `nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, restrictive `Permissions-Policy`); CORS echoes allowlisted origins only (operator extras must be https or localhost); method allowlist, JSON content-type requirement and 2 MB body cap at the router; bounded JSON bodies and per-IP rate limits (hashed IP, never stored raw) on OTP request/verify and backtest; unbiased 6-digit OTP codes via rejection sampling; stricter session-token validation (shape, normalized subject, iat/exp window, max lifetime). Username uniqueness (KV index) already existed and is unchanged.
+- `/health` reports `V118`. Paper/demo only — no real orders, no exchange keys.
+
+## V117 real data (paper / simulation)
+- **Top-20 coin universe**: TRX, LINK, AVAX, XLM, SUI, HBAR, LTC, DOT, BCH, NEAR, UNI and PEPE added to the original 8 (kept first, so saved portfolios carry over). Live Binance-vision prices/candles/WebSocket, AI scanner, robot `ALL` (max positions now 20), server robot/price alerts/leaderboard and every coin select (populated from the coin list at boot) cover all 20.
+- **Real news**: `GET /news` merges Cointelegraph, CoinDesk, Decrypt and Bitcoin Magazine RSS in parallel, dedupes by link/title, sorts newest-first (30 items with descriptions), reports which sources answered + fetch time, KV-cached 15 min (`news:v2`). Frontend auto-refreshes every 15 min.
+- **Real Fear & Greed**: `GET /fear-greed` fetches alternative.me `limit=31` — current value/classification/timestamp plus 31-day history and yesterday/last-week/last-month values, KV-cached 1h (`fear-greed:v2`). Frontend shows the history strip and auto-refreshes hourly.
+- **Real CoinMarketCap**: quotes for all 20 coins with 1h/24h/7d/30d percent changes, volume change and market-cap dominance (key only in the Worker secret, cached 5 min); global metrics add altcoin market cap/volume, yesterday totals (day change), DeFi/stablecoin market cap and active exchanges (cached 10 min). Market watch shows rank/market cap/volume/7d per coin; the CMC panel adds a ranked top-20 table. Missing key/upstream failure still degrades gracefully — Binance data keeps working.
+- `/health` reports `V117`. Paper/demo only — no real orders, no exchange keys.
+
+## V116 server robot (paper / simulation)
+- **Server-side robot tick**: the Worker Cron Trigger (every 5 minutes, `[triggers]` in `worker/wrangler.toml`, active after deploy) now runs the paper robot server-side — same RSI/EMA/MACD signal, 2-of-3 confirmation, regime/liquidity gate, cooldown (entries only), duplicate-signal guard, SL/TP, trailing stop, leveraged liquidation, max-drawdown and max-daily-loss auto-stop as the browser robot, on 1h Binance-vision candles. Paper trades execute even with the browser closed. Exits run for any open position; entries only for the selected assets.
+- **Anti-double-trade**: the server skips an account whose portfolio was saved in the last 2 minutes (browser active — it saves robot state every tick) and a KV lock serializes concurrent ticks; robot + price-alert cron work runs sequentially. `robot-users` KV index (maintained on save, portfolio-scan fallback) limits cron loads to accounts with the robot ON.
+- **Real email trade alerts**: one digest email per server tick (trades + auto-stops, paper balance) to the account email only, sharing the 20/hour alert rate limit; an email failure never rolls back trades. Browser robot alerts (`POST /alerts/trade`) are now server-verified against the stored trade, with P/L and balance computed server-side — clients cannot forge alerts.
+- **Manual check**: `POST /robot/tick` (authenticated, 12/hour) + "Run server tick now" button run one server tick immediately; the robot panel shows server status and last tick time.
+- `/health` reports `V116`. Paper/demo only — no real orders, no exchange keys. Note: `onboarding@resend.dev` only delivers to the Resend account owner until a domain is verified.
+
+## V115 real fixes (paper / simulation)
+- **Server-side price alerts**: the Worker checks stored alerts every 5 minutes via a Cron Trigger (`[triggers]` in `worker/wrangler.toml`, active after deploy) and emails the account owner through Resend — alerts fire even with the browser closed. The server verifies the alert exists on the account and the live Binance-vision price actually crossed the target before sending; a failed email keeps the alert active for the next check. `POST /alerts/test-email` + the "Send test email" button verify delivery (note: `onboarding@resend.dev` only delivers to the Resend account owner until a domain is verified).
+- **Robot server-side persistence**: cooldown timestamps and duplicate-signal guards (`robotRuntime`) are saved to the account via `PUT /robot` (small merge that cannot clobber trades/cash) and survive refresh and device changes.
+- **Portfolio revisions**: saves carry `baseRevision`; a stale device gets `409` with the current server copy instead of overwriting newer data. Save bursts in the browser are coalesced into one in-flight request plus at most one follow-up.
+- **Performance**: heavy per-view renderers only run for the visible view (re-rendered on open); the watchlist updates prices in place instead of rebuilding its DOM on every tick.
+- `/health` reports `V115`. Paper/demo only — no real orders, no exchange keys.
 
 ## V114 audit fix (paper / simulation)
 - Headless audit of all 60 views, 928 buttons and 641 inputs in guest, logged-in and network-failure modes: 0 JS errors.
