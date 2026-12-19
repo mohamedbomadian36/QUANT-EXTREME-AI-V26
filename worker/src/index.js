@@ -1,4 +1,4 @@
-// QUANT EXTREME AI V130 — dashboard on load / no forced scroll, on V128 final audit (all views/buttons; frontend fixes) on V127 daily email digest + real browser notifications on V126 settings-sync/server-backups / accessibility/keyboard/screen-reader frontend on V124 performance/code-split / real chart/order-book on V120 audit / V119 mobile/PWA/offline on V118 real server backtest + real cached leaderboard + security hardening on V117 real data / V116 server robot (Cloudflare Workers, free tier)
+// QUANT EXTREME AI V131 — stronger paper robot (trend filter, pullback entries, ATR stops, out-of-sample backtest validation), paper only, no wallet/API keys/real orders; on V130 dashboard on load / no forced scroll, on V128 final audit (all views/buttons; frontend fixes) on V127 daily email digest + real browser notifications on V126 settings-sync/server-backups / accessibility/keyboard/screen-reader frontend on V124 performance/code-split / real chart/order-book on V120 audit / V119 mobile/PWA/offline on V118 real server backtest + real cached leaderboard + security hardening on V117 real data / V116 server robot (Cloudflare Workers, free tier)
 // Secrets (never in code): RESEND_API_KEY, OTP_PEPPER, CMC_API_KEY  -> wrangler secret put
 // Vars: RESEND_FROM_EMAIL, ALLOWED_ORIGIN (optional override)
 // KV binding: OTP_KV
@@ -145,7 +145,7 @@ async function sendResendEmail(env, email, subject, text, html) {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: `QUANT EXTREME AI V130 <${from}>`, to: [email], subject, text, html }),
+    body: JSON.stringify({ from: `QUANT EXTREME AI V131 <${from}>`, to: [email], subject, text, html }),
   });
   return res.ok;
 }
@@ -247,7 +247,7 @@ async function verifyOtp(request, env) {
 const DEFAULT_PROFILE = { username: '', name: '', phone: '', country: '', avatar: '', leaderboardOptIn: false, copyTarget: '', copyEnabled: false };
 const STARTING_BALANCE_USD = 10000; // every new account starts with $10,000 paper balance
 const zeroSymbols = () => Object.fromEntries(SYMBOLS.map((sym) => [sym, 0]));
-const DEFAULT_PORTFOLIO = { cash: STARTING_BALANCE_USD, startingBalance: STARTING_BALANCE_USD, positions: zeroSymbols(), entries: zeroSymbols(), trades: [], equity: [], robot: { on: false, amount: 100, stopLoss: 2, takeProfit: 4, maxPositions: 1, assets: 'BOTH', emailAlerts: false, soundAlerts: false, leverage: 1, cooldownMin: 15, sizingMode: 'fixed', sizePct: 2, dcaEnabled: false, requireConfirmation: true, trailingStopEnabled: false, trailingStopPct: 1.5, maxDrawdownPct: 10, dailyTradeLimit: 5, minRiskReward: 1.5, emergencyStop: false }, margins: zeroSymbols(), leverageBy: zeroSymbols(), robotRuntime: { lastRobotAt: {}, lastSignalKeys: {}, lastTickAt: 0, startedAt: 0 }, robotLog: [], priceAlerts: [], emailPrefs: { priceAlerts: true, robotTrades: false, dailyDigest: false, digestHourUtc: 7 }, risk: { riskPct: 1, stopDistancePct: 2, maxDailyLoss: 200, maxDailyLossEnabled: true }, peakValue: STARTING_BALANCE_USD, trailingPeaks: zeroSymbols(), lab: { whaleThresholdUsd: 50000, whaleMultiplier: 8, ensembleWeights: null, ensembleStats: null, ensembleSamples: 0, ensembleTrainedAt: 0 }, qex: { points: 0, lifetimeEarned: 0, lifetimeSpent: 0, awardedIds: [] }, nfts: { ownedIds: [], mintedAt: {} }, v67: { strategies: [], following: [], achievements: {}, drawings: [], paperAccounts: [{ id: 'main', name: 'Main', snapshot: null }], activePaperAccount: 'main' }, v68: { grid: { on: false, symbol: 'BTCUSDT', lower: 0, upper: 0, levels: 10, amountPerGrid: 100, mode: 'arithmetic', lastPrice: 0, held: [], fills: [], realizedPnl: 0, startedAt: 0 }, dca: { on: false, symbol: 'BTCUSDT', amount: 100, intervalHours: 24, dropPct: 2, maxOrders: 10, orders: [], lastAt: 0, totalInvested: 0, units: 0, avgEntry: 0, startedAt: 0 }, options: [], futures: [], taxYear: new Date().getUTCFullYear() }, v69: { rebalance: { targets: { CASH: 20, BTCUSDT: 35, ETHUSDT: 25, SOLUSDT: 10, BNBUSDT: 5, XRPUSDT: 2, ADAUSDT: 1, DOGEUSDT: 1, SHIBUSDT: 1 }, thresholdPct: 5, lastAt: 0 }, staking: [], lending: [], nftListings: [], nftSales: [], tournaments: {}, apiKeys: [], webhooks: [], webhookUrl: '' }, v70: { riskProfile: 'balanced', goal: 'growth', competition: { joinedAt: 0, startValue: STARTING_BALANCE_USD, claimed: false }, theme: { preset: 'dark', accent: '#a7f36b', bg: '#060b12', surface: '#0e1722', text: '#e9f1f9', radius: 16 } }, v71: { orders: [], margin: { balance: STARTING_BALANCE_USD, positions: [] }, predictions: [], launchpad: [], referral: { code: '', referredBy: '', bonusClaimed: false, invites: 0, earnedQex: 0 }, security: { sessions: [], checklist: {}, twoFaGuideRead: false } }, v72: { symbol: 'BTCUSDT', horizon: 24, watchlist: [] }, v73: { goals: [], compound: { principal: 10000, monthly: 200, annualRatePct: 8, years: 10, compoundsPerYear: 12 }, reportPeriod: 'daily', selectedTrader: '' }, v74: { completedLessons: [], quizBest: {}, scenario: 'crash', fxFrom: 'USD', fxTo: 'EUR', fxAmount: 100, riskCalc: { account: 10000, riskPct: 1, entry: 100, stop: 95, target: 115, leverage: 1, winRate: 55, avgWin: 150, avgLoss: 100 } }, v75: { notifications: [], notifFilter: 'all', watchlists: [{ id: 'main', name: 'My watchlist', symbols: ['BTCUSDT', 'ETHUSDT'] }, { id: 'alts', name: 'Alts', symbols: ['SOLUSDT', 'ADAUSDT', 'DOGEUSDT', 'SHIBUSDT'] }], activeWatchlist: 'main', screener: { minChange: -100, maxChange: 100, minRsi: 0, maxRsi: 100, signal: 'any', sort: 'changeDesc', onlyWatchlist: false }, calendarCategory: 'all', recentCommands: [] }, v76: { gridSymbols: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT'], tapeWindowSec: 60, footprintCandles: 6, footprintRows: 8, profileBins: 24, valueAreaPct: 70 }, v77: { swingStrength: 3, srLevels: 6, fibDirection: 'auto', minConfidence: 40 }, v78: { hidden: 8, epochs: 60, popSize: 24, generations: 12, mcPaths: 1000, mcHorizon: 90, wfFolds: 4, kellyFraction: 0.5, seed: 42 }, v79: { chain: 'ethereum', walletConnected: false, walletLabel: '', walletAddress: '', signedMessage: '', balances: { ethereum: { USDT: 8000, ETH: 0.5, BTC: 0.02, SOL: 0, BNB: 0, XRP: 0, ADA: 0, DOGE: 0, SHIB: 0 }, arbitrum: { USDT: 1000, ETH: 0.1, BTC: 0, SOL: 0, BNB: 0, XRP: 0, ADA: 0, DOGE: 0, SHIB: 0 }, polygon: { USDT: 500, ETH: 0, BTC: 0, SOL: 0, BNB: 0, XRP: 0, ADA: 0, DOGE: 0, SHIB: 0 }, bnb: { USDT: 500, ETH: 0, BTC: 0, SOL: 0, BNB: 1, XRP: 0, ADA: 0, DOGE: 0, SHIB: 0 }, solana: { USDT: 500, ETH: 0, BTC: 0, SOL: 5, BNB: 0, XRP: 0, ADA: 0, DOGE: 0, SHIB: 0 } }, poolPositions: [], bridgeHistory: [], swapHistory: [], sniper: { rarity: 'rare', maxPriceQex: 400, minPower: 55, watchIds: [] }, gasAlertGwei: 30, gasUpdatedAt: 0 }, v80: { customHabits: [], checks: {}, reviews: [], benchmark: { btcStartPrice: 0, startValue: STARTING_BALANCE_USD, startedAt: 0 }, goal: '', exportCount: 0, lastExportAt: 0, coachNote: '' }, v81: { largeText: false, reduceMotion: false, highContrast: false, bottomNav: true, faqOpen: [], helpSeenAt: 0, offlineEvents: 0 }, v82: { overlays: ['ema'], oscillator: 'stochastic' }, v83: { depthLevels: 10, tradeWindow: 60, orderUsd: 1000, side: 'BUY', feeBps: 10, spreadHistory: [], executions: [] }, v84: { lookback: 100, swingStrength: 2, pairA: 'BTCUSDT', pairB: 'ETHUSDT', zEntry: 2, zExit: 0.5, zStop: 3.5, pairBudget: 1000, feeBps: 10, mrZ: 2, breakoutLookback: 20, pairsLog: [] }, v85: { symbol: 'BTCUSDT', days: 30, volPct: 60, ratePct: 2, strikePct: 100, skew: 0.35, curvature: 1.2, contracts: 1, ivType: 'call', ivMarketPrice: 0, straddleSide: 'long', strangleWidthPct: 10, condorWidthPct: 10, condorWingPct: 10, hedgeSteps: 10, hedgeMovePct: 2, feeBps: 10, log: [] }, v86: { lookback: 120, confidence: 95, horizonDays: 1, riskFreePct: 2, tau: 0.05, viewSymbol: 'BTCUSDT', viewReturnPct: 10, viewConfidence: 50, maxWeightPct: 60, frontierPoints: 12, log: [] }, v87: { symbol: 'BTCUSDT', folds: 4, mode: 'anchored', feeBps: 10, slippageBps: 5, clusterK: 3, seasonBy: 'weekday', log: [] }, v88: { region: 'US', scenario: 'base', summaryCount: 5, earningsDays: 30, seed: 88, log: [] }, v89: { platform: 'all', riskFilter: 'all', minScore: 0, seed: 89, focus: 'SIMDOGE', log: [] }, v90: { profile: 'balanced', capital: 10000, monthly: 300, years: 20, returnPct: 7, inflationPct: 2, taxRatePct: 20, goal: 250000, seed: 90, log: [] }, v91: { symbol: 'BTCUSDT', seed: 91, chips: 1000, round: 0, wins: 0, losses: 0, streak: 0, bestStreak: 0, battleRound: 0, battleWins: 0, battleLosses: 0, battleDraws: 0, playerScore: 0, aiScore: 0, dayKey: '', daily: { game: 0, battle: 0, spin: 0, treasure: 0, win: 0 }, claimedChallenges: [], lastSpinDay: '', spinCount: 0, lastSpinReward: 0, huntDay: '', dug: [], found: [], attempts: 0, seasonId: '', seasonScore: 0, claimedSeasons: [], log: [] }, v93: { seed: 93, voice: { lang: 'en-US', rate: 1, autoSpeak: true, log: [] }, report: { auto: true, hour: 8, lastDay: '', history: [] }, smartAlerts: [], alertLog: [], rules: [], ruleLog: [], webhook: { url: 'https://example.com/quant-hook', event: 'alert', log: [] }, telegram: { botName: 'QuantExtremeBot', chat: [] } }, v92: { seed: 92, avatar: { prompt: 'turbo mechanic robot with golden wrench', style: 'mechanic', seed: 92, name: '', generatedAt: 0 }, fused: [], fusionCount: 0, staked: [], totalStakedClaimed: 0, reminders: [], log: [] }, v95: { seed: 95, query: '', filter: 'all', auditRuns: 0, lastAuditAt: 0, log: [] }, v96: { seed: 96, copilotOpen: false, copilotLog: [], favorites: ['dashboard', 'trade', 'bots'], layout: 'classic', density: 'comfortable', layouts: [], recent: [], searchQuery: '', searchScope: 'all', timelineFilter: 'all', shortcutsSeen: false, log: [] } };
+const DEFAULT_PORTFOLIO = { cash: STARTING_BALANCE_USD, startingBalance: STARTING_BALANCE_USD, positions: zeroSymbols(), entries: zeroSymbols(), trades: [], equity: [], robot: { on: false, amount: 100, stopLoss: 2, takeProfit: 4, maxPositions: 1, assets: 'BOTH', emailAlerts: false, soundAlerts: false, leverage: 1, cooldownMin: 15, sizingMode: 'fixed', sizePct: 2, dcaEnabled: false, requireConfirmation: true, trailingStopEnabled: true, trailingStopPct: 1.5, trailingActivatePct: 1, maxDrawdownPct: 10, dailyTradeLimit: 5, minRiskReward: 1.5, emergencyStop: false, signalThreshold: 35, requirePullback: true, atrStopMult: 2, riskPerTradePct: 1, maxExposurePct: 40, maxConsecutiveLosses: 3 }, margins: zeroSymbols(), leverageBy: zeroSymbols(), robotRuntime: { lastRobotAt: {}, lastSignalKeys: {}, lastTickAt: 0, startedAt: 0 }, robotLog: [], priceAlerts: [], emailPrefs: { priceAlerts: true, robotTrades: false, dailyDigest: false, digestHourUtc: 7 }, risk: { riskPct: 1, stopDistancePct: 2, maxDailyLoss: 200, maxDailyLossEnabled: true }, peakValue: STARTING_BALANCE_USD, trailingPeaks: zeroSymbols(), lab: { whaleThresholdUsd: 50000, whaleMultiplier: 8, ensembleWeights: null, ensembleStats: null, ensembleSamples: 0, ensembleTrainedAt: 0 }, qex: { points: 0, lifetimeEarned: 0, lifetimeSpent: 0, awardedIds: [] }, nfts: { ownedIds: [], mintedAt: {} }, v67: { strategies: [], following: [], achievements: {}, drawings: [], paperAccounts: [{ id: 'main', name: 'Main', snapshot: null }], activePaperAccount: 'main' }, v68: { grid: { on: false, symbol: 'BTCUSDT', lower: 0, upper: 0, levels: 10, amountPerGrid: 100, mode: 'arithmetic', lastPrice: 0, held: [], fills: [], realizedPnl: 0, startedAt: 0 }, dca: { on: false, symbol: 'BTCUSDT', amount: 100, intervalHours: 24, dropPct: 2, maxOrders: 10, orders: [], lastAt: 0, totalInvested: 0, units: 0, avgEntry: 0, startedAt: 0 }, options: [], futures: [], taxYear: new Date().getUTCFullYear() }, v69: { rebalance: { targets: { CASH: 20, BTCUSDT: 35, ETHUSDT: 25, SOLUSDT: 10, BNBUSDT: 5, XRPUSDT: 2, ADAUSDT: 1, DOGEUSDT: 1, SHIBUSDT: 1 }, thresholdPct: 5, lastAt: 0 }, staking: [], lending: [], nftListings: [], nftSales: [], tournaments: {}, apiKeys: [], webhooks: [], webhookUrl: '' }, v70: { riskProfile: 'balanced', goal: 'growth', competition: { joinedAt: 0, startValue: STARTING_BALANCE_USD, claimed: false }, theme: { preset: 'dark', accent: '#a7f36b', bg: '#060b12', surface: '#0e1722', text: '#e9f1f9', radius: 16 } }, v71: { orders: [], margin: { balance: STARTING_BALANCE_USD, positions: [] }, predictions: [], launchpad: [], referral: { code: '', referredBy: '', bonusClaimed: false, invites: 0, earnedQex: 0 }, security: { sessions: [], checklist: {}, twoFaGuideRead: false } }, v72: { symbol: 'BTCUSDT', horizon: 24, watchlist: [] }, v73: { goals: [], compound: { principal: 10000, monthly: 200, annualRatePct: 8, years: 10, compoundsPerYear: 12 }, reportPeriod: 'daily', selectedTrader: '' }, v74: { completedLessons: [], quizBest: {}, scenario: 'crash', fxFrom: 'USD', fxTo: 'EUR', fxAmount: 100, riskCalc: { account: 10000, riskPct: 1, entry: 100, stop: 95, target: 115, leverage: 1, winRate: 55, avgWin: 150, avgLoss: 100 } }, v75: { notifications: [], notifFilter: 'all', watchlists: [{ id: 'main', name: 'My watchlist', symbols: ['BTCUSDT', 'ETHUSDT'] }, { id: 'alts', name: 'Alts', symbols: ['SOLUSDT', 'ADAUSDT', 'DOGEUSDT', 'SHIBUSDT'] }], activeWatchlist: 'main', screener: { minChange: -100, maxChange: 100, minRsi: 0, maxRsi: 100, signal: 'any', sort: 'changeDesc', onlyWatchlist: false }, calendarCategory: 'all', recentCommands: [] }, v76: { gridSymbols: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT'], tapeWindowSec: 60, footprintCandles: 6, footprintRows: 8, profileBins: 24, valueAreaPct: 70 }, v77: { swingStrength: 3, srLevels: 6, fibDirection: 'auto', minConfidence: 40 }, v78: { hidden: 8, epochs: 60, popSize: 24, generations: 12, mcPaths: 1000, mcHorizon: 90, wfFolds: 4, kellyFraction: 0.5, seed: 42 }, v79: { chain: 'ethereum', walletConnected: false, walletLabel: '', walletAddress: '', signedMessage: '', balances: { ethereum: { USDT: 8000, ETH: 0.5, BTC: 0.02, SOL: 0, BNB: 0, XRP: 0, ADA: 0, DOGE: 0, SHIB: 0 }, arbitrum: { USDT: 1000, ETH: 0.1, BTC: 0, SOL: 0, BNB: 0, XRP: 0, ADA: 0, DOGE: 0, SHIB: 0 }, polygon: { USDT: 500, ETH: 0, BTC: 0, SOL: 0, BNB: 0, XRP: 0, ADA: 0, DOGE: 0, SHIB: 0 }, bnb: { USDT: 500, ETH: 0, BTC: 0, SOL: 0, BNB: 1, XRP: 0, ADA: 0, DOGE: 0, SHIB: 0 }, solana: { USDT: 500, ETH: 0, BTC: 0, SOL: 5, BNB: 0, XRP: 0, ADA: 0, DOGE: 0, SHIB: 0 } }, poolPositions: [], bridgeHistory: [], swapHistory: [], sniper: { rarity: 'rare', maxPriceQex: 400, minPower: 55, watchIds: [] }, gasAlertGwei: 30, gasUpdatedAt: 0 }, v80: { customHabits: [], checks: {}, reviews: [], benchmark: { btcStartPrice: 0, startValue: STARTING_BALANCE_USD, startedAt: 0 }, goal: '', exportCount: 0, lastExportAt: 0, coachNote: '' }, v81: { largeText: false, reduceMotion: false, highContrast: false, bottomNav: true, faqOpen: [], helpSeenAt: 0, offlineEvents: 0 }, v82: { overlays: ['ema'], oscillator: 'stochastic' }, v83: { depthLevels: 10, tradeWindow: 60, orderUsd: 1000, side: 'BUY', feeBps: 10, spreadHistory: [], executions: [] }, v84: { lookback: 100, swingStrength: 2, pairA: 'BTCUSDT', pairB: 'ETHUSDT', zEntry: 2, zExit: 0.5, zStop: 3.5, pairBudget: 1000, feeBps: 10, mrZ: 2, breakoutLookback: 20, pairsLog: [] }, v85: { symbol: 'BTCUSDT', days: 30, volPct: 60, ratePct: 2, strikePct: 100, skew: 0.35, curvature: 1.2, contracts: 1, ivType: 'call', ivMarketPrice: 0, straddleSide: 'long', strangleWidthPct: 10, condorWidthPct: 10, condorWingPct: 10, hedgeSteps: 10, hedgeMovePct: 2, feeBps: 10, log: [] }, v86: { lookback: 120, confidence: 95, horizonDays: 1, riskFreePct: 2, tau: 0.05, viewSymbol: 'BTCUSDT', viewReturnPct: 10, viewConfidence: 50, maxWeightPct: 60, frontierPoints: 12, log: [] }, v87: { symbol: 'BTCUSDT', folds: 4, mode: 'anchored', feeBps: 10, slippageBps: 5, clusterK: 3, seasonBy: 'weekday', log: [] }, v88: { region: 'US', scenario: 'base', summaryCount: 5, earningsDays: 30, seed: 88, log: [] }, v89: { platform: 'all', riskFilter: 'all', minScore: 0, seed: 89, focus: 'SIMDOGE', log: [] }, v90: { profile: 'balanced', capital: 10000, monthly: 300, years: 20, returnPct: 7, inflationPct: 2, taxRatePct: 20, goal: 250000, seed: 90, log: [] }, v91: { symbol: 'BTCUSDT', seed: 91, chips: 1000, round: 0, wins: 0, losses: 0, streak: 0, bestStreak: 0, battleRound: 0, battleWins: 0, battleLosses: 0, battleDraws: 0, playerScore: 0, aiScore: 0, dayKey: '', daily: { game: 0, battle: 0, spin: 0, treasure: 0, win: 0 }, claimedChallenges: [], lastSpinDay: '', spinCount: 0, lastSpinReward: 0, huntDay: '', dug: [], found: [], attempts: 0, seasonId: '', seasonScore: 0, claimedSeasons: [], log: [] }, v93: { seed: 93, voice: { lang: 'en-US', rate: 1, autoSpeak: true, log: [] }, report: { auto: true, hour: 8, lastDay: '', history: [] }, smartAlerts: [], alertLog: [], rules: [], ruleLog: [], webhook: { url: 'https://example.com/quant-hook', event: 'alert', log: [] }, telegram: { botName: 'QuantExtremeBot', chat: [] } }, v92: { seed: 92, avatar: { prompt: 'turbo mechanic robot with golden wrench', style: 'mechanic', seed: 92, name: '', generatedAt: 0 }, fused: [], fusionCount: 0, staked: [], totalStakedClaimed: 0, reminders: [], log: [] }, v95: { seed: 95, query: '', filter: 'all', auditRuns: 0, lastAuditAt: 0, log: [] }, v96: { seed: 96, copilotOpen: false, copilotLog: [], favorites: ['dashboard', 'trade', 'bots'], layout: 'classic', density: 'comfortable', layouts: [], recent: [], searchQuery: '', searchScope: 'all', timelineFilter: 'all', shortcutsSeen: false, log: [] } };
 
 async function requireAuth(request, env) {
   if (!env.OTP_PEPPER) return null;
@@ -404,16 +404,23 @@ function sanitizePortfolio(body) {
     soundAlerts: rb.soundAlerts === true,
     leverage: Math.round(clamp(rb.leverage, 1, 5, 1)),
     cooldownMin: Math.round(clamp(rb.cooldownMin, 15, 30, 15)),
-    sizingMode: rb.sizingMode === 'percent' ? 'percent' : 'fixed',
+    sizingMode: ['percent', 'risk'].includes(rb.sizingMode) ? rb.sizingMode : 'fixed',
     sizePct: clamp(rb.sizePct, 0.1, 100, 2),
     dcaEnabled: rb.dcaEnabled === true,
     requireConfirmation: rb.requireConfirmation !== false,
-    trailingStopEnabled: rb.trailingStopEnabled === true,
+    trailingStopEnabled: rb.trailingStopEnabled !== false,
+    trailingActivatePct: clamp(rb.trailingActivatePct, 0, 50, 1),
     trailingStopPct: clamp(rb.trailingStopPct, 0.1, 50, 1.5),
     maxDrawdownPct: clamp(rb.maxDrawdownPct, 0.5, 90, 10),
     dailyTradeLimit: Math.round(clamp(rb.dailyTradeLimit, 1, 100, 5)),
     minRiskReward: clamp(rb.minRiskReward, 0, 10, 1.5),
     emergencyStop: rb.emergencyStop === true,
+    signalThreshold: Math.round(clamp(rb.signalThreshold, 20, 60, 35)),
+    requirePullback: rb.requirePullback !== false,
+    atrStopMult: clamp(rb.atrStopMult, 0, 4, 2),
+    riskPerTradePct: clamp(rb.riskPerTradePct, 0.1, 5, 1),
+    maxExposurePct: clamp(rb.maxExposurePct, 5, 100, 40),
+    maxConsecutiveLosses: Math.round(clamp(rb.maxConsecutiveLosses, 0, 20, 3)),
   };
   const robotLog = Array.isArray(body.robotLog)
     ? body.robotLog.slice(0, 50).filter((x) => typeof x === 'string').map((x) => x.slice(0, 200))
@@ -2470,11 +2477,11 @@ async function handleTradeAlert(request, env) {
     pnl !== null ? `Realized P/L: ${pnl >= 0 ? '+' : '-'}${money(Math.abs(pnl))}` : null,
     reason ? `Reason: ${reason}` : null,
     balance !== null ? `Paper balance: ${money(balance)}` : null,
-    'Server-verified paper trade · QUANT EXTREME AI V130 · simulated, no real money was used.',
+    'Server-verified paper trade · QUANT EXTREME AI V131 · simulated, no real money was used.',
   ].filter(Boolean);
   const sent = await sendResendEmail(
     env, email,
-    `🤖 Robot ${side} ${symbol} — QUANT EXTREME AI V130 (paper)`,
+    `🤖 Robot ${side} ${symbol} — QUANT EXTREME AI V131 (paper)`,
     lines.join('\n'),
     '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>',
   );
@@ -2519,10 +2526,10 @@ async function sendPriceAlertEmail115(env, email, alert, current) {
   const lines = [
     `Price alert triggered: ${alert.symbol} is ${alert.condition} your target.`,
     `Target: $${alert.price} · Current price: $${current}`,
-    'Checked server-side by QUANT EXTREME AI V130 · PAPER MODE · not financial advice.',
+    'Checked server-side by QUANT EXTREME AI V131 · PAPER MODE · not financial advice.',
   ];
   return sendResendEmail(env, email,
-    `🔔 Price alert ${alert.symbol} ${alert.condition} $${alert.price} — QUANT EXTREME AI V130`,
+    `🔔 Price alert ${alert.symbol} ${alert.condition} $${alert.price} — QUANT EXTREME AI V131`,
     lines.join('\n'), '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>');
 }
 async function priceAlertRateLimited115(env, email) {
@@ -2589,7 +2596,7 @@ async function handleTestAlertEmail(request, env) {
   if (!env.RESEND_API_KEY) return json(request, env, 500, { error: 'Server not configured.' });
   if (await priceAlertRateLimited115(env, email)) return json(request, env, 429, { error: 'Too many alert emails. Try again later.' });
   const sent = await sendResendEmail(env, email,
-    '✅ QUANT EXTREME AI V130 — test alert email',
+    '✅ QUANT EXTREME AI V131 — test alert email',
     'Your QUANT EXTREME AI price-alert email works. Alerts are checked server-side every 5 minutes, even with the browser closed. PAPER MODE only.',
     '<p>Your <b>QUANT EXTREME AI</b> price-alert email works.</p><p>Alerts are checked server-side every 5 minutes, even with the browser closed. PAPER MODE only.</p>');
   if (!sent) return json(request, env, 502, { error: 'Could not send. Check the Resend sender: onboarding@resend.dev only delivers to the Resend account owner until a domain is verified.' });
@@ -2671,9 +2678,9 @@ export function buildDailyDigest127(portfolio, market, now = Date.now()) {
     lines.push(`Top 24h losers: ${bottom}`);
   }
   if (prices.BTCUSDT > 0) lines.push(`BTC ${money127(prices.BTCUSDT)} (${pct127(changes.BTCUSDT)} 24h)` + (prices.ETHUSDT > 0 ? ` · ETH ${money127(prices.ETHUSDT)} (${pct127(changes.ETHUSDT)} 24h)` : ''));
-  lines.push('Sent server-side by QUANT EXTREME AI V130 · PAPER MODE · virtual money only, not financial advice. Turn it off in Price Alerts → Email preferences.');
+  lines.push('Sent server-side by QUANT EXTREME AI V131 · PAPER MODE · virtual money only, not financial advice. Turn it off in Price Alerts → Email preferences.');
   return {
-    subject: `🗞 Daily digest ${money127(value)} (${pct127(pnl / STARTING_BALANCE_USD * 100)}) — QUANT EXTREME AI V130 (paper)`,
+    subject: `🗞 Daily digest ${money127(value)} (${pct127(pnl / STARTING_BALANCE_USD * 100)}) — QUANT EXTREME AI V131 (paper)`,
     text: lines.join('\n'),
     summary: { value: Math.round(value * 100) / 100, cash: Math.round((+pf.cash || 0) * 100) / 100,
       pnlPct: Math.round(pnl / STARTING_BALANCE_USD * 10000) / 100, openPositions: open.length,
@@ -2796,33 +2803,124 @@ export function ema116(a, p) {
   for (let i = p; i < a.length; i++) v = a[i] * m + v * (1 - m);
   return v;
 }
-export function rsi116(a, p = 14) {
-  if (!Array.isArray(a) || a.length <= p) return null;
+export function rsi116(a, p = 14) { // V131: proper Wilder RSI
+  const x = (a || []).filter(Number.isFinite);
+  if (x.length <= p) return null;
   let g = 0, l = 0;
-  for (let i = a.length - p; i < a.length; i++) { const d = a[i] - a[i - 1]; if (d > 0) g += d; else l -= d; }
+  for (let i = 1; i <= p; i++) { const d = x[i] - x[i - 1]; if (d > 0) g += d; else l -= d; }
+  g /= p; l /= p;
+  for (let i = p + 1; i < x.length; i++) { const d = x[i] - x[i - 1]; g = (g * (p - 1) + Math.max(d, 0)) / p; l = (l * (p - 1) + Math.max(-d, 0)) / p; }
   if (l === 0) return 100;
+  if (g === 0) return 0;
   return 100 - 100 / (1 + g / l);
+}
+function emaSeries131(a, p) {
+  const out = new Array(a.length).fill(null);
+  if (a.length < p) return out;
+  let v = a.slice(0, p).reduce((x, y) => x + y, 0) / p;
+  out[p - 1] = v;
+  const m = 2 / (p + 1);
+  for (let i = p; i < a.length; i++) { v = a[i] * m + v * (1 - m); out[i] = v; }
+  return out;
+}
+export function macdHist131(a) {
+  const x = (a || []).filter(Number.isFinite);
+  if (x.length < 35) return null;
+  const e12 = emaSeries131(x, 12), e26 = emaSeries131(x, 26), line = [];
+  for (let i = 25; i < x.length; i++) line.push(e12[i] - e26[i]);
+  const sig = ema116(line, 9);
+  if (sig === null) return null;
+  return { line: line[line.length - 1], signal: sig, hist: line[line.length - 1] - sig };
+}
+export function atrPctFromCloses131(a, period = 14) {
+  const x = (a || []).filter(Number.isFinite);
+  if (x.length < period + 1) return null;
+  let s = 0;
+  for (let i = x.length - period; i < x.length; i++) s += Math.abs(x[i] / x[i - 1] - 1) * 100;
+  return s / period;
+}
+// V131 scored signal (mirror of browser signalScore131): trend filter +
+// pullback entry, never chase the top, never buy overbought RSI.
+export function signalScore131(closes, candles, threshold) {
+  const a = (closes || []).filter(Number.isFinite);
+  const thr = Math.min(60, Math.max(20, +threshold || 35));
+  const base = { score: 0, signal: 'HOLD', rsi: null, trendOk: false, pullbackOk: false, overbought: false, ema20: null, ema50: null, ema200: null, macdHist: null, roc10: null, volumeRatio: null, adx: null, distEma20Pct: null };
+  if (a.length < 55) return base;
+  const price = a[a.length - 1], r = rsi116(a), e20 = ema116(a, 20), e50 = ema116(a, 50);
+  const e200 = a.length >= 200 ? ema116(a, 200) : null;
+  const mh = macdHist131(a), roc = a.length > 10 ? (price / a[a.length - 11] - 1) * 100 : null;
+  const rPrev = a.length > 17 ? rsi116(a.slice(0, -3)) : null;
+  let score = 0;
+  const spread = e50 ? ((e20 - e50) / e50) * 100 : 0;
+  score += e20 > e50 ? 18 : -18;
+  score += Math.max(-10, Math.min(10, spread * 4));
+  if (e200) { score += price > e200 ? 12 : -12; score += e50 > e200 ? 6 : -6; }
+  if (mh) { score += Math.max(-18, Math.min(18, (mh.hist / price * 100) * 30)); score += mh.line > 0 ? 6 : -6; }
+  if (r !== null) {
+    if (r >= 45 && r <= 65) score += 14;
+    else if (r >= 35 && r < 45) score += 6;
+    else if (r > 65 && r <= 72) score += 2;
+    else if (r > 72) score -= 16;
+    else if (r < 30) score += e20 > e50 ? 8 : -8;
+    if (rPrev !== null && r > rPrev && r >= 35 && r <= 68) score += 8;
+  }
+  if (roc !== null) score += Math.max(-15, Math.min(15, roc * 2.5));
+  const dist = e20 ? ((price - e20) / e20) * 100 : null;
+  const trendOk = e20 > e50 && (!e200 || price > e200);
+  const pullbackOk = trendOk && dist !== null && dist >= -2.5 && dist <= 2.5 && price >= e50 * 0.99;
+  if (trendOk && dist !== null) {
+    if (dist >= -1.5 && dist <= 1.5) score += 12;
+    else if (dist > 3) score -= 25;
+    else if (dist > 2.5) score -= 12;
+  }
+  let volumeRatio = null, adxVal = null;
+  const c = (candles || []).filter((x) => x && Number.isFinite(x.c));
+  if (c.length >= 55) {
+    volumeRatio = volumeRatio116(c);
+    adxVal = adx116(c);
+    if (volumeRatio !== null) { if (volumeRatio > 1.3) score += score > 0 ? 8 : -8; else if (volumeRatio < 0.5) score -= 5; }
+    if (adxVal !== null) { if (adxVal >= 25) score += e20 > e50 ? 8 : -8; else if (adxVal < 15) score *= 0.85; }
+  }
+  score = Math.max(-100, Math.min(100, Math.round(score)));
+  const overbought = r !== null && r > 72;
+  let signal = 'HOLD';
+  if (score >= thr && trendOk && !overbought) signal = 'BUY BIAS';
+  else if (e20 < e50 && (!e200 || price < e200) && spread < -0.5 && score < 20) signal = 'SELL BIAS'; // trend down: exit / stay out, even on a bounce
+  return { score, signal, rsi: r, trendOk, pullbackOk, overbought, ema20: e20, ema50: e50, ema200: e200,
+    macdHist: mh ? mh.hist : null, roc10: roc, volumeRatio, adx: adxVal, distEma20Pct: dist, threshold: thr };
+}
+export function effectiveStops131(settings, atrPct) {
+  const s = settings || {}, baseSl = Math.max(0.1, +s.stopLoss || 2), baseTp = Math.max(0.1, +s.takeProfit || 4);
+  let sl = baseSl;
+  const mult = +s.atrStopMult;
+  if (mult > 0 && atrPct > 0) sl = Math.min(baseSl * 2.5, Math.max(baseSl * 0.6, Math.min(12, Math.max(0.5, atrPct * mult))));
+  const ratio = Math.max(baseTp / baseSl, 1); // preserve configured RR; minRiskReward gate still validates it
+  return { stopLoss: Math.round(sl * 100) / 100, takeProfit: Math.round(Math.max(baseTp, sl * ratio) * 100) / 100 };
+}
+export function consecutiveLosses131(trades) {
+  const sells = (trades || []).filter((t) => t && t.side === 'SELL' && t.source === 'robot' && Number.isFinite(+t.pnl))
+    .sort((x, y) => (+y.ts || 0) - (+x.ts || 0));
+  let n = 0;
+  for (const t of sells) { if (+t.pnl < 0) n++; else break; }
+  return { streak: n, lastLossAt: n && sells[0] ? +sells[0].ts || 0 : 0 };
 }
 export function macd116(a) {
   const fast = ema116(a, 12), slow = ema116(a, 26);
   return fast === null || slow === null ? null : fast - slow;
 }
-export function signal116(closes) {
-  const a = (closes || []).filter(Number.isFinite);
-  const r = rsi116(a), e20 = ema116(a, 20), e50 = ema116(a, 50), m = macd116(a);
-  if (r === null || !e20 || !e50) return 'HOLD';
-  if (r < 35 && e20 > e50 && m > 0) return 'BUY BIAS';
-  if (r > 70 && e20 < e50 && m < 0) return 'SELL BIAS';
-  return 'HOLD';
+export function signal116(closes, candles, threshold) {
+  return signalScore131(closes, candles, threshold).signal;
 }
-export function entryConfirmation116(closes) {
+export function entryConfirmation116(closes, candles, threshold) {
   const a = (closes || []).filter(Number.isFinite);
-  if (a.length < 55) return { rsi: null, rsiOk: false, emaOk: false, macdOk: false, confirmed: 0 };
-  const r = rsi116(a), e20 = ema116(a, 20), e50 = ema116(a, 50), m = macd116(a);
-  const rsiOk = r !== null && r >= 42 && r <= 72;
-  const emaOk = Boolean(e20 && e50 && e20 > e50);
-  const macdOk = m !== null && m > 0;
-  return { rsi: r, rsiOk, emaOk, macdOk, confirmed: (rsiOk ? 1 : 0) + (emaOk ? 1 : 0) + (macdOk ? 1 : 0) };
+  if (a.length < 55) return { rsi: null, rsiOk: false, emaOk: false, macdOk: false, confirmed: 0, score: 0, trendOk: false, pullbackOk: false, overbought: false };
+  const scored = signalScore131(a, candles, threshold);
+  const mh = macdHist131(a);
+  const rsiOk = scored.rsi !== null && scored.rsi >= 40 && scored.rsi <= 72;
+  const emaOk = Boolean(scored.ema20 && scored.ema50 && scored.ema20 > scored.ema50);
+  const macdOk = mh !== null && mh.hist > 0;
+  return { rsi: scored.rsi, rsiOk, emaOk, macdOk, confirmed: (rsiOk ? 1 : 0) + (emaOk ? 1 : 0) + (macdOk ? 1 : 0),
+    score: scored.score, trendOk: scored.trendOk, pullbackOk: scored.pullbackOk, overbought: scored.overbought };
 }
 function atr116(candles, period = 14) {
   const c = (candles || []).filter((x) => x && [x.h, x.l, x.c].every(Number.isFinite));
@@ -2870,11 +2968,18 @@ export function robotSymbols116(robot) {
   if (robot && SYMBOLS.includes(robot.assets)) return [robot.assets];
   return ['BTCUSDT', 'ETHUSDT'];
 }
-export function positionAmount116(settings, accountValue) {
-  const s = settings || {};
+export function positionAmount116(settings, accountValue, atrPct) {
+  const s = settings || {}, acct = +accountValue || 0;
+  if (s.sizingMode === 'risk') {
+    const riskPct = Math.min(5, Math.max(0.1, +s.riskPerTradePct || 1));
+    const sl = effectiveStops131(s, atrPct).stopLoss;
+    const lev = Math.min(5, Math.max(1, Math.round(+s.leverage) || 1));
+    const margin = (acct * riskPct / 100) / (sl / 100) / lev;
+    return Math.max(10, Math.round(Math.min(margin, acct * 0.25)));
+  }
   if (s.sizingMode === 'percent') {
     const pct = Math.min(100, Math.max(0.1, +s.sizePct || 2));
-    return Math.max(10, Math.round((+accountValue || 0) * pct / 100));
+    return Math.max(10, Math.round(acct * pct / 100));
   }
   return Math.max(10, +s.amount || 100);
 }
@@ -2896,6 +3001,11 @@ export function riskGate116({ settings, trades, currentValue, peakValue, regime,
   if (settings && settings.emergencyStop) return 'emergency stop active';
   if (settings && settings.maxDrawdownPct > 0 && drawdownPct116(currentValue, peakValue) >= settings.maxDrawdownPct) return 'max drawdown protection';
   if (settings && settings.dailyTradeLimit > 0 && robotTradesToday116(trades, now) >= settings.dailyTradeLimit) return 'daily trading limit reached';
+  if (settings && settings.maxConsecutiveLosses > 0) {
+    const cl = consecutiveLosses131(trades);
+    if (cl.streak >= settings.maxConsecutiveLosses && cl.lastLossAt > 0 && (now || Date.now()) - cl.lastLossAt < 86400000)
+      return 'consecutive-loss circuit breaker (' + cl.streak + ' losses, 24h pause)';
+  }
   if (regime && regime.tradeable === false) return regime.reason;
   return '';
 }
@@ -2906,23 +3016,36 @@ export function liquidationPrice116(entry, leverage) {
 }
 // Mirror of the browser robotDecision(): exits first (trailing/SL/TP/sell
 // signal), then gated entries. Cooldown is applied by the caller to entries.
-export function robotDecision116({ signal, price, entry, units, cash, settings, openPositions, confirmation, peakPrice, riskGate, duplicate }) {
+export function robotDecision116({ signal, price, entry, units, cash, settings, openPositions, confirmation, peakPrice, riskGate, duplicate, atrPct, exposurePct }) {
   if (!price || !(price > 0)) return { action: 'HOLD', reason: 'no price' };
+  const stops = effectiveStops131(settings, atrPct);
   if (units > 0 && entry > 0) {
-    if (settings.trailingStopEnabled && peakPrice > entry && price <= peakPrice * (1 - (settings.trailingStopPct || 1.5) / 100)) return { action: 'SELL', reason: 'trailing stop', amount: units * price };
-    if (price <= entry * (1 - settings.stopLoss / 100)) return { action: 'SELL', reason: 'stop-loss', amount: units * price };
-    if (price >= entry * (1 + settings.takeProfit / 100)) return { action: 'SELL', reason: 'take-profit', amount: units * price };
+    if (price <= entry * (1 - stops.stopLoss / 100)) return { action: 'SELL', reason: 'stop-loss', amount: units * price };
+    if (price >= entry * (1 + stops.takeProfit / 100)) return { action: 'SELL', reason: 'take-profit', amount: units * price };
+    const armPct = settings.trailingActivatePct !== undefined ? +settings.trailingActivatePct : 1;
+    if (settings.trailingStopEnabled !== false && peakPrice >= entry * (1 + Math.max(0, armPct) / 100)
+      && price <= peakPrice * (1 - (settings.trailingStopPct || 1.5) / 100)) return { action: 'SELL', reason: 'trailing stop', amount: units * price };
+    if (peakPrice >= entry * (1 + Math.max(stops.takeProfit * 0.5, 1) / 100) && price <= entry * 1.001)
+      return { action: 'SELL', reason: 'break-even stop', amount: units * price };
   }
-  if (signal === 'SELL BIAS' && units > 0) return { action: 'SELL', reason: 'sell signal', amount: units * price };
+  if (signal === 'SELL BIAS' && units > 0) return { action: 'SELL', reason: 'sell signal (trend down)', amount: units * price };
   if (signal === 'BUY BIAS' && (units === 0 || settings.dcaEnabled === true)) {
     if (settings.emergencyStop) return { action: 'HOLD', reason: 'emergency stop active' };
     if (riskGate) return { action: 'HOLD', reason: riskGate };
     if (duplicate) return { action: 'HOLD', reason: 'duplicate signal avoided' };
-    if (settings.minRiskReward > 0 && settings.stopLoss > 0 && (settings.takeProfit / settings.stopLoss) < settings.minRiskReward) return { action: 'HOLD', reason: 'risk/reward below minimum' };
+    if (confirmation && confirmation.overbought) return { action: 'HOLD', reason: 'overbought RSI — not buying the top' };
+    if (confirmation && confirmation.trendOk === false) return { action: 'HOLD', reason: 'trend filter: no long in a downtrend' };
+    if (settings.requirePullback !== false && confirmation && confirmation.pullbackOk === false)
+      return { action: 'HOLD', reason: 'waiting for pullback toward EMA20 (not chasing)' };
+    if (confirmation && Number.isFinite(confirmation.score) && settings.signalThreshold
+      && confirmation.score < settings.signalThreshold) return { action: 'HOLD', reason: 'signal score ' + confirmation.score + ' below threshold ' + settings.signalThreshold };
+    if (settings.minRiskReward > 0 && stops.stopLoss > 0 && (stops.takeProfit / stops.stopLoss) < settings.minRiskReward) return { action: 'HOLD', reason: 'risk/reward below minimum' };
     if (settings.requireConfirmation && confirmation && confirmation.confirmed < 2) return { action: 'HOLD', reason: 'waiting RSI/EMA/MACD confirmation (' + confirmation.confirmed + '/3)' };
     if (units === 0 && openPositions >= settings.maxPositions) return { action: 'HOLD', reason: 'max open positions' };
+    if (settings.maxExposurePct > 0 && Number.isFinite(exposurePct) && exposurePct >= settings.maxExposurePct)
+      return { action: 'HOLD', reason: 'max exposure reached (' + exposurePct.toFixed(1) + '% of account in positions)' };
     if (cash < settings.amount) return { action: 'HOLD', reason: 'not enough virtual cash' };
-    return { action: 'BUY', reason: units > 0 ? 'DCA add (buy signal)' : 'buy signal', amount: settings.amount };
+    return { action: 'BUY', reason: units > 0 ? 'DCA add (pullback in uptrend)' : 'pullback buy in uptrend', amount: settings.amount };
   }
   return { action: 'HOLD', reason: 'signal ' + signal };
 }
@@ -3010,10 +3133,10 @@ export async function sendRobotDigestEmail116(env, email, trades, balance, note)
     (t.reason ? ` · ${t.reason}` : ''));
   if (note) lines.push(note);
   if (Number.isFinite(balance)) lines.push(`Paper balance: ${money116(balance)}`);
-  lines.push('Executed server-side by QUANT EXTREME AI V130 · PAPER MODE · simulated trades, no real money, not financial advice.');
+  lines.push('Executed server-side by QUANT EXTREME AI V131 · PAPER MODE · simulated trades, no real money, not financial advice.');
   const subject = trades.length
-    ? `🤖 Robot ${trades.map((t) => t.side + ' ' + t.s).join(', ')} — QUANT EXTREME AI V130 (paper)`
-    : '🤖 Robot stopped — QUANT EXTREME AI V130 (paper)';
+    ? `🤖 Robot ${trades.map((t) => t.side + ' ' + t.s).join(', ')} — QUANT EXTREME AI V131 (paper)`
+    : '🤖 Robot stopped — QUANT EXTREME AI V131 (paper)';
   return sendResendEmail(env, email, subject, lines.join('\n'),
     '<p>' + lines.map((l) => escapeHtml(l)).join('<br>') + '</p>');
 }
@@ -3070,21 +3193,26 @@ export async function tickUserRobot116(env, email, market, now = Date.now(), opt
         if (!(price > 0)) continue;
         const candles = candlesBy[s] || [];
         const closes = candles.map((x) => x.c);
-        const signal = signal116(closes);
+        const scored = signalScore131(closes, candles, pf.robot.signalThreshold);
+        const signal = scored.signal;
+        const regime = marketRegime116(candles);
         if (pf.positions[s] > 0) pf.trailingPeaks[s] = Math.max(pf.trailingPeaks[s] || 0, price);
         else pf.trailingPeaks[s] = 0;
         const coolingDown = pf.robotRuntime.lastRobotAt[s]
           && now - pf.robotRuntime.lastRobotAt[s] < (pf.robot.cooldownMin || 15) * 60000;
         const candleT = candles.length ? candles[candles.length - 1].t : 0;
         const sigKey = s + '|' + signal + '|' + candleT;
-        const settings = { ...pf.robot, amount: positionAmount116(pf.robot, portfolioValue116(pf, prices)) };
+        const acctNow = portfolioValue116(pf, prices);
+        const exposurePct = acctNow > 0 ? SYMBOLS.reduce((sum, x) => sum + (pf.positions[x] > 0 ? marginOf116(pf, x) : 0), 0) / acctNow * 100 : 0;
+        const settings = { ...pf.robot, amount: positionAmount116(pf.robot, acctNow, regime.atrPct) };
         const d = robotDecision116({ signal, price, entry: pf.entries[s], units: pf.positions[s], cash: pf.cash,
           settings, openPositions: SYMBOLS.filter((x) => pf.positions[x] > 0).length,
-          confirmation: entryConfirmation116(closes), peakPrice: pf.trailingPeaks[s],
+          confirmation: { ...entryConfirmation116(closes, candles, pf.robot.signalThreshold), ...scored },
+          peakPrice: pf.trailingPeaks[s],
           riskGate: pf.positions[s] > 0 ? '' : riskGate116({ settings: pf.robot, trades: pf.trades,
-            currentValue: portfolioValue116(pf, prices), peakValue: pf.peakValue,
-            regime: marketRegime116(candles), now }),
-          duplicate: pf.positions[s] === 0 && pf.robotRuntime.lastSignalKeys[s] === sigKey });
+            currentValue: acctNow, peakValue: pf.peakValue, regime, now }),
+          duplicate: pf.positions[s] === 0 && pf.robotRuntime.lastSignalKeys[s] === sigKey,
+          atrPct: regime.atrPct, exposurePct });
         if (d.action === 'HOLD') continue;
         if (d.action === 'BUY' && (coolingDown || !entrySymbols.includes(s))) continue; // cooldown/asset gate entries only
         if (d.action === 'BUY') pf.robotRuntime.lastSignalKeys[s] = sigKey;
@@ -3094,7 +3222,7 @@ export async function tickUserRobot116(env, email, market, now = Date.now(), opt
           t.reason = d.reason;
           trades.push(t);
           pf.robotRuntime.lastRobotAt[s] = now;
-          log(`ROBOT ${d.action} ${s} margin ${money116(d.amount)} x${pf.robot.leverage || 1} @ ${money116(price)} (${d.reason}, signal ${signal}) — PAPER (server cron)`);
+          log(`ROBOT ${d.action} ${s} margin ${money116(d.amount)} x${pf.robot.leverage || 1} @ ${money116(price)} (${d.reason}, signal ${signal}, score ${scored.score}) — PAPER (server cron)`);
         }
       }
     }
@@ -3236,7 +3364,8 @@ export function runServerBacktest118(candles, params, opts = {}) {
   const slipPct = opts.legacy ? 0 : params.slippagePct;
   const cooldownBars = opts.legacy ? 0 : params.cooldownBars;
   const settings0 = { ...params.settings, emergencyStop: false,
-    requireConfirmation: opts.legacy ? false : params.settings.requireConfirmation };
+    requireConfirmation: opts.legacy ? false : params.settings.requireConfirmation,
+    requirePullback: opts.legacy ? false : params.settings.requirePullback };
   const lev = opts.legacy ? 1 : Math.min(5, Math.max(1, Math.round(+settings0.leverage) || 1));
   let cash = start, units = 0, entry = 0, margin = 0, peakPrice = 0, fees = 0;
   let lastBuyIndex = -1e9, barsInPosition = 0, halted = false, peakEquity = start;
@@ -3262,10 +3391,13 @@ export function runServerBacktest118(candles, params, opts = {}) {
     }
     if (units > 0 || i < c.length) {
       const slice = closes.slice(0, i + 1);
-      const settings = { ...settings0, amount: positionAmount116(settings0, equityNow(price)) };
-      const d = robotDecision116({ signal: signal116(slice), price, entry, units, cash, settings,
-        openPositions: units > 0 ? 1 : 0, confirmation: entryConfirmation116(slice),
-        peakPrice, riskGate: halted ? 'max drawdown halt' : '',
+      const atrPct = atrPctFromCloses131(slice);
+      const scored = signalScore131(slice, c.slice(0, i + 1), settings0.signalThreshold);
+      const settings = { ...settings0, amount: positionAmount116(settings0, equityNow(price), atrPct) };
+      const d = robotDecision116({ signal: scored.signal, price, entry, units, cash, settings,
+        openPositions: units > 0 ? 1 : 0,
+        confirmation: { ...entryConfirmation116(slice, c.slice(0, i + 1), settings0.signalThreshold), ...scored },
+        peakPrice, riskGate: halted ? 'max drawdown halt' : '', atrPct,
         duplicate: units === 0 && i - lastBuyIndex <= cooldownBars });
       if (d.action === 'BUY' && units === 0 && !halted) {
         const exec = price * (1 + slipPct / 100);
@@ -3305,6 +3437,20 @@ export function runServerBacktest118(candles, params, opts = {}) {
     ...backtestMetrics118(trades, equity.map((x) => x.v), start, finalValue, params.interval),
   };
 }
+export function backtestValidation131(candles, params) {
+  const c = (candles || []).filter((x) => x && Number.isFinite(x.c) && x.c > 0);
+  if (c.length < 200) return { verdict: 'insufficient data', note: 'Need at least 200 candles for an out-of-sample check.', train: null, test: null };
+  const split = Math.floor(c.length * 0.6);
+  const train = runServerBacktest118(c.slice(0, split), params);
+  const test = runServerBacktest118(c.slice(Math.max(0, split - 50)), params);
+  let verdict, note;
+  if (test.closedTrades < 5) { verdict = 'insufficient trades'; note = 'Only ' + test.closedTrades + ' closed trades out-of-sample — too few to trust. No conclusion.'; }
+  else if (test.profitFactor > 1.2 && test.totalPnl > 0 && test.maxDrawdownPct < 15) { verdict = 'validated out-of-sample'; note = 'Profitable on unseen data with controlled drawdown. Still not a guarantee of future profit.'; }
+  else if (test.profitFactor > 1 && test.totalPnl > 0) { verdict = 'weak'; note = 'Barely profitable out-of-sample — edge is thin after fees/slippage.'; }
+  else { verdict = 'failed validation'; note = 'Lost money or profit factor <= 1 on unseen data — do not trust this configuration.'; }
+  const pick = (r) => ({ closedTrades: r.closedTrades, winRate: r.winRate, profitFactor: r.profitFactor, maxDrawdownPct: r.maxDrawdownPct, totalPnl: r.totalPnl, expectancy: r.expectancy });
+  return { verdict, note, splitAt: split, train: pick(train), test: pick(test) };
+}
 async function handleBacktest(request, env) {
   if (await ipRateLimited118(request, env, 'backtest', 60)) {
     return json(request, env, 429, { error: 'Too many backtests from this network. Try again later.' });
@@ -3331,12 +3477,13 @@ async function handleBacktest(request, env) {
   }
   const result = runServerBacktest118(candles, params);
   const legacy = runServerBacktest118(candles, params, { legacy: true });
+  const validation = backtestValidation131(candles, params);
   return json(request, env, 200, { ok: true, server: true, cachedCandles: cached,
     symbol: params.symbol, interval: params.interval, candles: candles.length,
     from: candles[0].t || null, to: candles[candles.length - 1].t || null,
     params: { startingBalance: params.startingBalance, feePct: params.feePct,
       slippagePct: params.slippagePct, cooldownBars: params.cooldownBars },
-    result, legacy,
+    result, legacy, validation,
     note: 'Server backtest on real Binance historical candles. No look-ahead; fees/slippage applied. Past backtest is not future profit. Paper only.' });
 }
 
@@ -3485,7 +3632,7 @@ async function handleNews(request, env) {
   } catch { /* fall through to live fetch */ }
   const results = await Promise.all(NEWS_SOURCES.map(async (src) => {
     try {
-      const res = await fetch(src.url, { headers: { 'User-Agent': 'QUANT-EXTREME-AI-V130 news reader' } });
+      const res = await fetch(src.url, { headers: { 'User-Agent': 'QUANT-EXTREME-AI-V131 news reader' } });
       if (!res.ok) return null;
       const items = parseRss(await res.text(), src.name, 15);
       return items.length ? { name: src.name, items } : null;
@@ -3692,7 +3839,7 @@ export default {
     }
     if (request.method === 'POST' && url.pathname === '/auth/request-otp') return requestOtp(request, env);
     if (request.method === 'POST' && url.pathname === '/auth/verify-otp') return verifyOtp(request, env);
-    if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true, version: 'V130' });
+    if (request.method === 'GET' && url.pathname === '/health') return json(request, env, 200, { ok: true, version: 'V131' });
     if (request.method === 'GET' && url.pathname === '/auth/me') return handleMe(request, env);
     if (request.method === 'GET' && url.pathname === '/profile') return handleGetProfile(request, env);
     if (request.method === 'PUT' && url.pathname === '/profile') return handlePutProfile(request, env);

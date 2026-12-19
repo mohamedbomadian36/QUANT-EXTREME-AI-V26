@@ -1,4 +1,37 @@
-# QUANT EXTREME AI V130
+# QUANT EXTREME AI V131
+
+## V131 — Stronger paper robot: follow the trend, buy pullbacks
+
+Paper only. **No wallet connect, no API keys, no real orders, no profit
+guarantee** — virtual $10,000, simulated leverage, loss capped at margin.
+
+- **Scored signal** (`signalScore131`, mirrored browser + Worker): EMA20/50/200
+  trend, MACD histogram, Wilder RSI zone + RSI turning up, 10-bar momentum,
+  volume ratio, ADX. Replaces the old contradictory `RSI<35 AND EMA20>EMA50
+  AND MACD>0` rule (and its confirmation gate that wanted RSI 42–72).
+- **Trend filter:** no longs in a downtrend (EMA20<EMA50 or price < EMA200).
+- **Pullback entries only** (default on): price must be near EMA20
+  (−2.5%…+2.5%); extended price >3% above EMA20 is penalised/blocked —
+  the robot waits instead of buying the top. **Overbought RSI >72 is a
+  hard no-buy.**
+- **Exits:** ATR-aware stop-loss/take-profit (`atrStopMult`, default 2,
+  clamped around the configured %), trailing stop **on by default** and
+  armed only after a +1% gain, break-even stop after half the take-profit,
+  sell signal when the trend turns down.
+- **Risk:** risk-% position sizing mode (margin sized so a stop-out loses
+  ~`riskPerTradePct` of account), max-exposure cap (default 40% of account
+  in open margin), consecutive-loss circuit breaker (default 3 losses →
+  24h entry pause), plus existing drawdown/daily-loss/daily-limit/cooldown/
+  duplicate/emergency gates. New settings are sanitized server-side and
+  editable in the robot panel (threshold, pullback toggle, ATR mult, risk %,
+  exposure, breaker).
+- **Backtest validation:** server `/backtest` and the local fallback now
+  report an out-of-sample verdict from a 60/40 split (validated / weak /
+  failed / insufficient trades). A configuration that fails out-of-sample
+  should not be trusted; no backtest guarantees future profit.
+- Same logic in the browser robot, the 5-minute server cron robot and the
+  server backtest, so what you backtest is what paper-trades.
+
 
 ## V130 — Normal vertical scroll restored
 
