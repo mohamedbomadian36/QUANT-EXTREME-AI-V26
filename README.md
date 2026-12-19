@@ -1,4 +1,16 @@
-# QUANT EXTREME AI V131
+# QUANT EXTREME AI V132
+
+## V132 — Punkz HD: 777 modern punk cats (1024×1024 HD)
+
+- New Marketplace collection **Punkz HD**: 777 unique modern punk cats,
+  generated locally at **1024×1024 HD** with traits, rarity ranks and
+  ERC-721-style metadata (`~/workspace/punkcats777/`); preview sheet served
+  from `punkz-hd/preview-sheet.jpg`.
+- **Simulated preview only — no real mint now**, no wallet connect, no sale,
+  no monetary value.
+- Roadmap: a future **Shibarium mint is planned only**; it would need explicit
+  user approval, smart-contract review, verified metadata hosting and hard
+  safety limits first.
 
 ## V131 — Stronger paper robot: follow the trend, buy pullbacks
 

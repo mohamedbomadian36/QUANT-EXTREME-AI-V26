@@ -1643,11 +1643,11 @@ assert(lazyPlan81('global',[]).run.join()==='v94'&&lazyPlan81('changelog',[]).ru
 
 // ---- V95 final polish: changelog / audit / bundle / SEO ----
 const cl95=changelog95();
-assert(cl95[0].v==='V131'&&cl95[1].v==='V130'&&cl95[2].v==='V129'&&cl95[3].v==='V128'&&cl95[4].v==='V127'&&cl95[5].v==='V126'&&cl95[6].v==='V125'&&cl95[7].v==='V124'&&cl95[8].v==='V123'&&cl95[9].v==='V122'&&cl95[cl95.length-1].v==='V26'&&cl95.length>=30,'V123 changelog spans V123..V26');
+assert(cl95[0].v==='V132'&&cl95[1].v==='V131'&&cl95[2].v==='V130'&&cl95[3].v==='V129'&&cl95[4].v==='V128'&&cl95[5].v==='V127'&&cl95[6].v==='V126'&&cl95[7].v==='V125'&&cl95[8].v==='V124'&&cl95[9].v==='V123'&&cl95[10].v==='V122'&&cl95[cl95.length-1].v==='V26'&&cl95.length>=30,'V123 changelog spans V123..V26');
 assert(new Set(cl95.map(e=>e.v)).size===cl95.length,'V95 changelog versions unique');
 assert(filterChangelog95(cl95,'robot','all').length>=2&&filterChangelog95(cl95,'robot','all').every(e=>(e.v+e.title+e.items.join(' ')).toLowerCase().includes('robot')),'V95 changelog search robot');
 assert(filterChangelog95(cl95,'','major').every(e=>['V26','V27','V28','V29','V30','V31','V32','V33','V34','V66'].includes(e.v)),'V95 changelog major filter');
-assert(filterChangelog95(cl95,'','recent').every(e=>parseInt(e.v.slice(1),10)>=90)&&filterChangelog95(cl95,'','recent')[0].v==='V131','V95 changelog recent filter');
+assert(filterChangelog95(cl95,'','recent').every(e=>parseInt(e.v.slice(1),10)>=90)&&filterChangelog95(cl95,'','recent')[0].v==='V132','V95 changelog recent filter');
 assert(filterChangelog95(cl95,'zzzznope','all').length===0&&filterChangelog95(null,'x','bogus').length===0,'V95 changelog no-match/invalid safe');
 const au95=auditSummary95([{name:'a',ok:true},{name:'b',ok:true},{name:'c',ok:false}]);
 assert(au95.total===3&&au95.passed===2&&au95.failed===1&&au95.score===67&&au95.failures.join()==='c','V95 audit summary score/failures');
@@ -1731,7 +1731,7 @@ assert(san97.deck==='risk'&&san97.slideIndex===20&&san97.shotShowBalance===false
 assert(san97.apiLog.length===1&&san97.docsSection==='safety'&&san97.docsQuery.length===80&&san97.log.length===1,'V97 sanitize api log/docs/log');
 assert(sanitizeV97('nope').seed===97&&defaultV97().tvSymbol==='BTCUSDT'&&sanitizeV97({}).shotShowBalance===true,'V97 defaults safe');
 assert(shortcutMap()['Alt+6']==='studio'&&lazyPlan81('studio',[]).run.join()==='v97'&&viewList96().includes('studio'),'V97 Alt+6 + lazy plan + favorites view');
-assert(changelog95()[12].v==='V119'&&changelog95()[13].v==='V118','V99 changelog newest first');
+assert(changelog95()[13].v==='V119'&&changelog95()[14].v==='V118','V99 changelog newest first');
 
 // ---- V98 trust center: security audit / privacy / terms / consent / deletion sim / status ----
 const audit98=securityAudit98({https:true,consentChoice:'essential-only',termsAccepted:true});
@@ -1930,7 +1930,7 @@ const san102=sanitizeV102({anchor:{head:'zzzz',blocks:5,ts:1,hashes:[chain102.he
 assert(san102.anchor===null&&san102.certs[0].grade==='F'&&san102.certs[0].winRate===100&&san102.audit.length===1&&san102.lastCheck.status==='no-anchor','V102 sanitize anchor/cert/audit/check');
 assert(san102.profile.displayName.length===60&&san102.profile.visible===false&&san102.profile.showStats===false&&sanitizeV102('nope').anchor===null,'V102 sanitize profile + non-object safe');
 assert(shortcutMap()['Alt+/']==='verified'&&lazyPlan81('verified',[]).run.join()==='v102'&&viewList96().includes('verified')&&viewList96().length===60,'V102 Alt+/ + lazy plan + 51 views');
-assert(changelog95()[29].v==='V102'&&featureIndex100('verified','all').features.some(f=>f.view==='verified'),'V102 changelog + feature index');
+assert(changelog95()[30].v==='V102'&&featureIndex100('verified','all').features.some(f=>f.view==='verified'),'V102 changelog + feature index');
 
 
 // ---- V103 product polish: onboarding / empty states / skeletons / toasts / confirm / undo ----
@@ -1978,7 +1978,7 @@ assert(san103.onboarding.done===false&&san103.onboarding.step===4&&san103.onboar
 assert(san103.prefs.toastPosition==='bottom-right'&&san103.prefs.toastDuration===12000&&san103.prefs.undoLimit===1,'V103 sanitize prefs clamp');
 assert(san103.toastLog[0].type==='info'&&san103.undoLog[0].action==='push'&&sanitizeV103('nope').prefs.toastDuration===4500,'V103 sanitize logs + non-object safe');
 assert(shortcutMap()['Alt+;']==='polish'&&lazyPlan81('polish',[]).run.join()==='v103'&&viewList96().includes('polish')&&viewList96().length===60,'V103 Alt+; + lazy plan + 52 views');
-assert(changelog95()[28].v==='V103'&&featureIndex100('polish','all').features.some(f=>f.view==='polish'),'V103 changelog head + feature index');
+assert(changelog95()[29].v==='V103'&&featureIndex100('polish','all').features.some(f=>f.view==='polish'),'V103 changelog head + feature index');
 
 
 
@@ -2021,7 +2021,7 @@ assert(san104.seed===1&&san104.agent.agents===1000&&san104.agent.steps===20&&san
 assert(san104.cascade.leverage===125&&san104.crash.dropPct===95&&san104.whale.spoofPct===100&&san104.runs[1].kind==='agent'&&san104.lastKind===''&&sanitizeV104('nope').seed===104,'V104 sanitize allowlists + non-object safe');
 assert(runRecord104('cascade',ca104,1000).headline.includes('liquidated')&&simHeadline104('whale',wh104).includes('risk'),'V104 run record headlines');
 assert(shortcutMap()["Alt+'"]==='simlab'&&lazyPlan81('simlab',[]).run.join()==='v104'&&viewList96().includes('simlab')&&viewList96().length===60,'V104 Alt+\' + lazy plan + 53 views');
-assert(changelog95()[27].v==='V104'&&featureIndex100('simlab','all').features.some(f=>f.view==='simlab'),'V104 changelog head + feature index');
+assert(changelog95()[28].v==='V104'&&featureIndex100('simlab','all').features.some(f=>f.view==='simlab'),'V104 changelog head + feature index');
 
 
 
@@ -2080,7 +2080,7 @@ assert(san105.credits.balance===1000000&&san105.credits.ledger[1].kind==='spend'
 assert(san105.tracked[0].coin==='BTCUSDT'&&san105.tracked[0].side==='BUY'&&san105.strategyNfts[0].rarity==='common'&&san105.strategyNfts[0].score===100,'V105 sanitize fallbacks');
 assert(defaultV105().credits.balance===20&&sanitizeV105('nope').tier==='free','V105 defaults + non-object safe');
 assert(shortcutMap()['Alt+]']==='signalmarket'&&lazyPlan81('signalmarket',[]).run.join()==='v105'&&viewList96().includes('signalmarket')&&viewList96().length===60,'V105 Alt+] + lazy plan + 56 views');
-assert(changelog95()[26].v==='V105'&&featureIndex100('signalmarket','all').features.some(f=>f.view==='signalmarket'),'V105 changelog head + feature index');
+assert(changelog95()[27].v==='V105'&&featureIndex100('signalmarket','all').features.some(f=>f.view==='signalmarket'),'V105 changelog head + feature index');
 
 
 // ---- V106 metaverse ----
@@ -2116,7 +2116,7 @@ assert(san106.avatar.name.length===40&&san106.avatar.style==='robot'&&san106.ava
 assert(san106.office.theme==='neon'&&san106.office.desk==='standard'&&san106.spatial.layout==='arc'&&san106.log.length===1,'V106 sanitize office/spatial/log');
 assert(defaultV106().zone==='BTCUSDT'&&sanitizeV106('nope').avatar.xp===0,'V106 defaults + non-object safe');
 assert(shortcutMap()['Alt+[']==='metaverse'&&lazyPlan81('metaverse',[]).run.join()==='v106'&&viewList96().includes('metaverse')&&viewList96().length===60,'V106 Alt+[ + lazy plan + 56 views');
-assert(changelog95()[25].v==='V106'&&featureIndex100('metaverse','all').features.some(f=>f.view==='metaverse'),'V106 changelog head + feature index');
+assert(changelog95()[26].v==='V106'&&featureIndex100('metaverse','all').features.some(f=>f.view==='metaverse'),'V106 changelog head + feature index');
 
 // ---- V107 hedge fund (all simulated) ----
 const sim107=hedgeFundSim107({seed:107,strategy:'long-short',days:252,leverage:1.5,volatilityPct:1.1,driftPct:0.05,startNav:100});
@@ -2152,7 +2152,7 @@ assert(san107.sim.days===1000&&san107.sim.leverage===4&&san107.investors.length=
 assert(san107.allocations.length===2&&san107.allocations[0].weightPct===200&&san107.allocations[0].side==='long'&&san107.allocations[1].side==='cash'&&san107.log.length===1,'V107 sanitize allocations/log');
 assert(defaultV107().fund.navPerShare===112.5&&sanitizeV107('nope').investors.length===4,'V107 defaults + non-object safe');
 assert(shortcutMap()['Alt+\\']==='hedgefund'&&lazyPlan81('hedgefund',[]).run.join()==='v107'&&viewList96().includes('hedgefund')&&viewList96().length===60,'V107 Alt+\\ + lazy plan + 57 views');
-assert(changelog95()[24].v==='V107'&&featureIndex100('hedgefund','all').features.some(f=>f.view==='hedgefund'),'V107 changelog head + feature index');
+assert(changelog95()[25].v==='V107'&&featureIndex100('hedgefund','all').features.some(f=>f.view==='hedgefund'),'V107 changelog head + feature index');
 
 // ---- V108 exchange (all simulated) ----
 const pairs108=exchangePairs108(108,{BTCUSDT:100000});
@@ -2208,7 +2208,7 @@ assert(san108.listing.ticker==='MECH'&&san108.listing.audit===100&&san108.listin
 assert(san108.ieo.vestingMonths===60&&san108.ieo.tgePct===100&&san108.qex.burnPct===100&&san108.log.length===1,'V108 sanitize IEO/QEX/log');
 assert(defaultV108().book.orders.length===6&&sanitizeV108('nope').ieo.ticker==='ROBO','V108 defaults + non-object safe');
 assert(shortcutMap()['Alt+`']==='exchange'&&lazyPlan81('exchange',[]).run.join()==='v108'&&viewList96().includes('exchange')&&viewList96().length===60,'V108 Alt+` + lazy plan + 58 views');
-assert(changelog95()[23].v==='V108'&&featureIndex100('exchange','all').features.some(f=>f.view==='exchange'),'V108 changelog head + feature index');
+assert(changelog95()[24].v==='V108'&&featureIndex100('exchange','all').features.some(f=>f.view==='exchange'),'V108 changelog head + feature index');
 
 
 // ---- V109 blockchain (all simulated) ----
@@ -2263,7 +2263,7 @@ assert(san109.contracts[0].template==='vault'&&san109.tokens[0].symbol==='MECH'&
 assert(san109.consensus.type==='pos'&&san109.consensus.maliciousPct===100&&san109.log.length===1,'V109 sanitize consensus/log');
 assert(sanitizeV109('nope').chain.height===128&&defaultV109().consensus.type==='pos','V109 defaults + non-object safe');
 assert(shortcutMap()['Alt+-']==='blockchain'&&lazyPlan81('blockchain',[]).run.join()==='v109'&&viewList96().includes('blockchain')&&viewList96().length===60,'V109 Alt+- + lazy plan + 58 views');
-assert(changelog95()[22].v==='V109'&&featureIndex100('blockchain','all').features.some(f=>f.view==='blockchain'),'V109 changelog head + feature index');
+assert(changelog95()[23].v==='V109'&&featureIndex100('blockchain','all').features.some(f=>f.view==='blockchain'),'V109 changelog head + feature index');
 
 
 // ---- V110 AI agents (all simulated) ----
@@ -2345,7 +2345,7 @@ assert(san110.tools.enabled.price_lookup===false&&san110.tools.enabled.indicator
 assert(san110.guardrails.maxPositionPct===50&&san110.guardrails.maxLeverage===5&&san110.guardrails.killSwitch===true&&san110.guardrails.allowedSymbols.join()==='BTCUSDT','V110 sanitize guardrails');
 assert(san110.log.length===1&&sanitizeV110('nope').swarm.cash===10000&&defaultV110().guardrails.maxPositionPct===20,'V110 sanitize log + defaults safe');
 assert(shortcutMap()['Alt+=']==='agents'&&lazyPlan81('agents',[]).run.join()==='v110'&&viewList96().includes('agents')&&viewList96().length===60,'V110 Alt+= + lazy plan + 59 views');
-assert(changelog95()[21].v==='V110'&&featureIndex100('agents','all').features.some(f=>f.view==='agents'),'V110 changelog head + feature index');
+assert(changelog95()[22].v==='V110'&&featureIndex100('agents','all').features.some(f=>f.view==='agents'),'V110 changelog head + feature index');
 
 
 // ---- V111 quantum lab (all simulated) ----
@@ -2424,7 +2424,7 @@ assert(san111.qubit.cash===0&&san111.qubit.units.BTCUSDT===0.1&&!san111.qubit.un
 assert(san111.risk.confidence===99.9&&san111.risk.scenarios===100&&san111.log.length===1,'V111 sanitize risk/log');
 assert(sanitizeV111('nope').qubit.cash===10000&&defaultV111().entanglement.kind==='bell','V111 defaults + non-object safe');
 assert(shortcutMap()['Alt+~']==='quantum'&&lazyPlan81('quantum',[]).run.join()==='v111'&&viewList96().includes('quantum')&&viewList96().length===60,'V111 Alt+~ + lazy plan + 60 views');
-assert(changelog95()[13].v==='V118'&&changelog95()[14].v==='V117'&&featureIndex100('quantum','all').features.some(f=>f.view==='quantum'),'V118 changelog head + feature index');
+assert(changelog95()[14].v==='V118'&&changelog95()[15].v==='V117'&&featureIndex100('quantum','all').features.some(f=>f.view==='quantum'),'V118 changelog head + feature index');
 
 assert(src.includes('dashGuest')&&src.includes('panel.hidden=false'),'V113 guest dashboard visible');
 assert(!src.includes('ar:{refresh'),'V113 Arabic dictionary removed');
@@ -2436,7 +2436,7 @@ assert(savePlan115(true,false)==='queue'&&savePlan115(false,true)==='run-again'&
 assert(src.includes("apiFetch('/robot'")&&src.includes('robotRuntime'),'V115 frontend persists robot runtime via /robot');
 assert(src.includes('baseRevision')&&src.includes('portfolioRevision'),'V115 frontend sends baseRevision');
 assert(src.includes("apiFetch('/alerts/test-email'")&&src.includes('alertTestEmail'),'V115 test-email wiring present');
-assert(changelog95()[16].v==='V115','V115 changelog sixth');
+assert(changelog95()[17].v==='V115','V115 changelog sixth');
 // ---- V116: server robot frontend wiring ----
 assert(src.includes("apiFetch('/robot/tick'")&&src.includes('robotServerTick'),'V116 frontend server-tick button wired');
 assert(src.includes('await savePortfolio(); // V116'),'V116 trade alert saves portfolio before server verification');
@@ -2451,7 +2451,7 @@ assert(src.includes('setInterval(loadNews,15*60*1000)')&&src.includes('setInterv
 // ---- V118: server backtest + leaderboard wiring ----
 assert(src.includes("AUTH_API_BASE+'/backtest'")&&src.includes('renderBt118')&&src.includes('Local fallback'),'V118 frontend server backtest with honest local fallback');
 assert(src.includes('leaderboardMeta118')&&src.includes('totalOptedIn'),'V118 leaderboard snapshot meta wiring');
-assert(changelog95()[13].v==='V118'&&changelog95()[13].title.includes('server backtest'),'V118 changelog third');
+assert(changelog95()[14].v==='V118'&&changelog95()[14].title.includes('server backtest'),'V118 changelog third');
 
 
 // ---- V119: mobile polish + real PWA install + offline cache ----
@@ -2473,11 +2473,11 @@ assert(src.includes('quant_market_snapshot119') && src.includes('restoreMarketSn
 assert(src.includes("if(state.snapshotStale119)return; // V119: never trade on an offline stale snapshot"), 'V119 robot refuses stale snapshot');
 assert(src.includes('prices shown are a stale snapshot'), 'V119 manual trade refuses stale snapshot');
 assert(src.includes('pwaBanner119') && src.includes('pwaUpdate119') && src.includes('SKIP_WAITING') && src.includes('updatefound'), 'V119 install banner + update prompt wiring');
-assert(changelog95()[12].v==='V119' && changelog95()[12].title.includes('PWA install'), 'V119 changelog third');
+assert(changelog95()[13].v==='V119' && changelog95()[13].title.includes('PWA install'), 'V119 changelog third');
 
 // ---- V120: finale real audit + reality map + honest labels ----
 const html120 = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
-assert(changelog95()[11].v==='V120' && changelog95()[11].title.includes('reality map'), 'V120 changelog second');
+assert(changelog95()[12].v==='V120' && changelog95()[12].title.includes('reality map'), 'V120 changelog second');
 assert(html120.includes('id="realityMap120"') && html120.includes('PAPER / SIMULATED') && html120.includes('NEVER (by design)'), 'V120 reality map panel');
 assert(!html120.includes('Current version — signal market') && !html120.includes('Current version — quantum'), 'V120 stale current tags removed');
 assert(html120.indexOf('roadver">V116') < html120.indexOf('roadver">V117') && html120.indexOf('roadver">V119') < html120.indexOf('roadver">V120'), 'V120 roadmap order');
@@ -2495,12 +2495,12 @@ assert(cum121[0].totalUsd===100 && cum121[1].totalUsd===298 && cum121[2].totalQt
 const book121=parseDepth({bids:[['100','1'],['99','2']],asks:[['101','1'],['102','1']]},20);
 assert(book121.mid===100.5 && book121.spread===1 && Math.abs(book121.spreadPct-0.995)<0.01 && book121.bidUsd===298 && book121.askUsd===203 && book121.imbalancePct>0 && book121.bids[1].totalUsd===298, 'V121 parseDepth mid/spread%/imbalance/cumulative');
 assert(bookStats121({bids:[],asks:[]}).mid===null && bookStats121(null).imbalancePct===null, 'V121 book stats empty safe');
-assert(changelog95()[10].v==='V121' && changelog95()[10].title.includes('order book'), 'V121 changelog second');
+assert(changelog95()[11].v==='V121' && changelog95()[11].title.includes('order book'), 'V121 changelog second');
 const html121=html120;
 assert((html121.match(/data-tf="/g)||[]).length===13 && ['1m','5m','30m','2h','6h','12h','3d','1w','1M'].every(t=>html121.includes('data-tf="'+t+'"')), 'V121 all 13 timeframe buttons');
 assert(html121.includes('id="chartOhlc121"') && html121.includes('id="depthMeta121"') && html121.includes('cumulative USDT totals'), 'V121 OHLC readout + depth meta in HTML');
 assert(src.includes("limit=500") && src.includes('mergeKline(state.ohlcBy[k.symbol]||[],k,500)') && src.includes('quant_timeframe121') && src.includes('loadSeq121'), 'V121 500 candles + remembered timeframe + race guard wiring');
-assert(html121.indexOf('roadver">V120') < html121.indexOf('roadver">V121') && html121.indexOf('roadver">V121') < html121.indexOf('roadver">V122<') && html121.includes('roadver">V132+'), 'V122 roadmap order');
+assert(html121.indexOf('roadver">V120') < html121.indexOf('roadver">V121') && html121.indexOf('roadver">V121') < html121.indexOf('roadver">V122<') && html121.includes('roadver">V133+'), 'V122 roadmap order');
 assert(!/[\u0600-\u06FF]/.test(html121+src), 'V121 Arabic still removed');
 
 
@@ -2531,7 +2531,7 @@ assert(empty122.value===10000 && empty122.profitFactor===null && empty122.winRat
 const csv122=portfolioAnalyticsCsv122(a122,'2026-12-19T12:00:00.000Z');
 assert(csv122.startsWith('section,metric,value') && csv122.includes('summary,portfolio_value_usd,10400') && csv122.includes('summary,profit_factor,2.6') && csv122.includes('\npositions\nsymbol,units,') && csv122.includes('ETHUSDT,1,2000,1800'), 'V122 analytics CSV summary + positions');
 assert(positionsCsv122(a122).split('\n').length===3 && csvSafe122('=2+2')==="'=2+2" && csvSafe122('a,b')==='"a,b"', 'V122 positions CSV + formula-injection guard');
-assert(changelog95()[9].v==='V122' && changelog95()[9].title.includes('analytics'), 'V122 changelog head');
+assert(changelog95()[10].v==='V122' && changelog95()[10].title.includes('analytics'), 'V122 changelog head');
 assert(html121.includes('id="analytics122Panel"') && html121.includes('id="exportAnalyticsCsv122"') && html121.includes('id="exportPositionsCsv122"'), 'V122 analytics panel + export buttons in HTML');
 assert(src.includes('renderAnalytics122()') && src.includes('quant-extreme-ai-v122-portfolio-analytics-'), 'V122 render + download wiring');
 assert(!/[\u0600-\u06FF]/.test(html121+src), 'V122 Arabic still removed');
@@ -2547,10 +2547,10 @@ const alerts123=[{id:'a',symbol:'BTCUSDT',condition:'above',price:110,active:tru
 assert(filterAlerts123(alerts123,{q:'breakout'}, {},now123).length===1 && filterAlerts123(alerts123,{status:'paused'},{},now123)[0].id==='b' && filterAlerts123(alerts123,{sort:'closest'},{BTCUSDT:100,ETHUSDT:100,SOLUSDT:100},now123)[0].id==='c','V123 search/filter/closest sort');
 const sum123=alertSummary123(alerts123,now123);
 assert(sum123.total===3 && sum123.active===1 && sum123.paused===1 && sum123.cooldown===1 && sum123.repeat===1,'V123 alert summary counts');
-assert(changelog95()[8].v==='V123' && changelog95()[8].title.includes('alerts management'),'V123 changelog head');
+assert(changelog95()[9].v==='V123' && changelog95()[9].title.includes('alerts management'),'V123 changelog head');
 assert(html121.includes('id="emailPrefs123Panel"') && html121.includes('id="alertRepeat123"') && html121.includes('id="alertSearch123"') && html121.includes('id="alertPauseAll123"'),'V123 alerts management + prefs UI in HTML');
 assert(src.includes('emailPrefs:sanitizeEmailPrefs123') && src.includes('filterAlerts123(state.priceAlerts'),'V123 prefs payload + management wiring');
-assert(html121.indexOf('roadver">V122')<html121.indexOf('roadver">V123') && html121.indexOf('roadver">V123')<html121.indexOf('roadver">V124') && html121.includes('roadver">V125') && html121.includes('roadver">V132+'),'V124 roadmap order');
+assert(html121.indexOf('roadver">V122')<html121.indexOf('roadver">V123') && html121.indexOf('roadver">V123')<html121.indexOf('roadver">V124') && html121.includes('roadver">V125') && html121.includes('roadver">V133+'),'V124 roadmap order');
 assert(!/[\u0600-\u06FF]/.test(html121+src),'V123 Arabic still removed');
 
 
@@ -2560,14 +2560,14 @@ assert(JSON.stringify(prioritySymbols124(syms124,'SOLUSDT',['XRPUSDT'],'BOTH',fa
 assert(prioritySymbols124(syms124,'BTCUSDT',[],'ALL',true).length===5 && prioritySymbols124(syms124,'SOLUSDT',[],'BNBUSDT',true).includes('BNBUSDT'),'V124 priority: robot ALL/single assets when on');
 assert(tickRenderPlan124('dashboard','kline').length===0 && tickRenderPlan124('trade','kline').join()===['chart','ai'].join() && tickRenderPlan124('charts','depth').join()==='depthchart' && tickRenderPlan124('patterns','kline').join()==='v77','V124 tick render plan view-gated');
 assert(chunkNeededForView124('changelog') && chunkNeededForView124('academy') && !chunkNeededForView124('dashboard'),'V124 chunk needed views');
-assert(quantData124() && quantData124().changelog[0].v==='V131' && quantData124().changelog[1].v==='V130' && quantData124().lessons.length===8 && quantData124().glossary.length>=20 && quantData124().i18n.fr && quantData124().i18n.es && quantData124().i18n.de,'V124 lazy chunk data complete');
+assert(quantData124() && quantData124().changelog[0].v==='V132' && quantData124().changelog[1].v==='V131' && quantData124().lessons.length===8 && quantData124().glossary.length>=20 && quantData124().i18n.fr && quantData124().i18n.es && quantData124().i18n.de,'V124 lazy chunk data complete');
 assert(!src.includes("{v:'V123',title:'Real alerts") && src.includes("s.src='chunks/data124.js'") && src.includes('ensureDataChunk124') && src.includes('idle124(()=>ensureDataChunk124(),6000)'),'V124 changelog split out + lazy loader + idle prefetch');
 assert(src.includes('scheduleDeferredCandles124(deferred,tf,seq,force)') && src.includes('flushDeferredCandles124()') && src.includes('prioritySymbols124(SYMBOLS'),'V124 priority + deferred candle loading wiring');
 assert(src.includes("currentView==='quantum')renderV111()") && src.includes("currentView==='changelog')renderV95()") && !src.includes('try{renderV111()}catch(e){}'),'V124 boot renders gated to active view');
 assert(src.includes("tickRenderPlan124(currentView,'kline')") && src.includes('document.hidden'),'V124 tick gating + hidden-tab skip wiring');
-assert(html121.includes('rel="preload" href="app.js"') && html121.includes('roadver">V124') && html121.includes('QUANT EXTREME AI V131'),'V124 preload + version in HTML');
+assert(html121.includes('rel="preload" href="app.js"') && html121.includes('roadver">V124') && html121.includes('QUANT EXTREME AI V132'),'V124 preload + version in HTML');
 const sw124=readFileSync(new URL('../../sw.js', import.meta.url),'utf8');
-assert(sw124.includes('quant-extreme-ai-v131') && !sw124.includes("'./chunks/data124.js'"),'V124 SW cache bumped, chunk not precached');
+assert(sw124.includes('quant-extreme-ai-v132') && !sw124.includes("'./chunks/data124.js'"),'V124 SW cache bumped, chunk not precached');
 assert(!/[\u0600-\u06FF]/.test(html121+src+chunk124),'V124 Arabic still removed');
 
 
@@ -2576,7 +2576,7 @@ assert(focusTrapIndex125(3,2,false)===0 && focusTrapIndex125(3,0,true)===2 && fo
 assert(sidebarHidden125(390,false,false)===true && sidebarHidden125(390,true,false)===false && sidebarHidden125(1280,false,false)===false && sidebarHidden125(1280,false,true)===true,'V125 off-canvas sidebar hidden only when closed off-canvas');
 assert(paletteOptionId125(2)==='paletteOpt125-2' && paletteOptionId125(-1)==='paletteOpt125-0','V125 palette option ids');
 assert(chartKeyIndex125('ArrowLeft',5,120)===4 && chartKeyIndex125('ArrowRight',119,120)===119 && chartKeyIndex125('Home',50,120)===0 && chartKeyIndex125('End',50,120)===119 && chartKeyIndex125('PageDown',50,120)===40 && chartKeyIndex125('PageUp',50,120)===60 && chartKeyIndex125('ArrowLeft',null,120)===118 && chartKeyIndex125('x',5,120)===null && chartKeyIndex125('ArrowLeft',5,0)===null,'V125 chart keyboard crosshair');
-assert(changelog95()[6].v==='V125' && changelog95()[6].title.includes('Accessibility'),'V125 changelog head');
+assert(changelog95()[7].v==='V125' && changelog95()[7].title.includes('Accessibility'),'V125 changelog head');
 assert(html121.includes('role="combobox"') && html121.includes('aria-activedescendant')===false && html121.includes('id="paletteList" class="palettelist" role="listbox"'),'V125 palette combobox/listbox in HTML');
 assert(html121.includes('<canvas id="chart" height="300" tabindex="0" role="img"') && html121.includes('chartKeys125'),'V125 keyboard chart canvas');
 assert((html121.match(/<canvas[^>]*role="img"[^>]*aria-label=/g)||[]).length>=24,'V125 all canvases named role img');
@@ -2585,16 +2585,16 @@ assert(html121.includes('<div class="topclock" aria-hidden="true">') && html121.
 assert(src.includes('openModal125($(\'nftModal\')') && src.includes('closeModal125(overlay)') && src.includes('openModal125(o)') && src.includes('sb.inert=hidden'),'V125 modal trap + inert sidebar wiring');
 const css125=readFileSync(new URL('../../style.css', import.meta.url),'utf8');
 assert(css125.includes('forced-colors:active') && css125.includes('prefers-contrast:more') && css125.includes('pointer:coarse'),'V125 forced-colors/contrast/target CSS');
-assert(html121.indexOf('roadver">V124')<html121.indexOf('roadver">V125') && html121.includes('roadver">V132+'),'V125 roadmap order');
+assert(html121.indexOf('roadver">V124')<html121.indexOf('roadver">V125') && html121.includes('roadver">V133+'),'V125 roadmap order');
 assert(!/[\u0600-\u06FF]/.test(html121+src+chunk124),'V125 Arabic still removed');
 
 
 // ---- V126: real settings sync + real server backups (frontend wiring) ----
 assert(sanitizeUiSettings126({theme:'neon',lang:'ar',timeframe:'7m',selected:'XXX'}).theme==='dark' && sanitizeUiSettings126({lang:'fr',timeframe:'4h',selected:'ETHUSDT'}).selected==='ETHUSDT','V126 frontend ui settings sanitize');
-assert(changelog95()[5].v==='V126' && changelog95()[5].title.includes('settings sync') && changelog95()[6].v==='V125','V126 changelog head');
+assert(changelog95()[6].v==='V126' && changelog95()[6].title.includes('settings sync') && changelog95()[7].v==='V125','V126 changelog head');
 assert(src.includes("apiFetch('/settings'") && src.includes("apiFetch('/backups'") && src.includes("'/backups/restore'") && src.includes('queueSettingsSync126') && src.includes('applyUiSettings126(pf.ui126)'),'V126 settings sync + server backup wiring');
 assert(html121.includes('id="serverBackupList126"') && html121.includes('real server backups') && !html121.includes('Backup / restore (simulated cloud)'),'V126 backup panel is real, not simulated');
-assert(html121.indexOf('roadver">V125')<html121.indexOf('roadver">V126') && html121.includes('roadver">V132+') && html121.includes('QUANT EXTREME AI V131'),'V126 roadmap order + version');
+assert(html121.indexOf('roadver">V125')<html121.indexOf('roadver">V126') && html121.includes('roadver">V133+') && html121.includes('QUANT EXTREME AI V132'),'V126 roadmap order + version');
 assert(!/[\u0600-\u06FF]/.test(html121+src+chunk124),'V126 Arabic still removed');
 
 
@@ -2603,28 +2603,28 @@ assert(digestHourUi127(0)===0 && digestHourUi127(23)===23 && digestHourUi127(24)
 assert(sanitizeEmailPrefs123({dailyDigest:true,digestHourUtc:5}).dailyDigest===true && sanitizeEmailPrefs123({}).dailyDigest===false && sanitizeEmailPrefs123({digestHourUtc:99}).digestHourUtc===7,'V127 frontend email prefs digest sanitize');
 assert(browserNotifState127(false,'granted',true)==='unsupported' && browserNotifState127(true,'denied',true)==='denied' && browserNotifState127(true,'default',true)==='default' && browserNotifState127(true,'granted',false)==='granted-off' && browserNotifState127(true,'granted',true)==='granted-on','V127 browser notification states');
 assert(shouldBrowserNotify127(true,'granted',true)===true && shouldBrowserNotify127(true,'granted',false)===false && shouldBrowserNotify127(true,'denied',true)===false,'V127 browser notify gate');
-assert(changelog95()[4].v==='V127' && changelog95()[4].title.includes('Daily email digest') && changelog95()[5].v==='V126','V127 changelog head');
+assert(changelog95()[5].v==='V127' && changelog95()[5].title.includes('Daily email digest') && changelog95()[6].v==='V126','V127 changelog head');
 assert(src.includes("apiFetch('/alerts/digest-preview'") && src.includes("apiFetch('/alerts/digest-now'") && src.includes('emailPrefDigest127') && src.includes('notifyBrowser127(title,body') && src.includes('showNotification'),'V127 digest + browser notification wiring');
 assert(!src.includes("price alert',{body:text}"),'V127 duplicate direct Notification removed');
 assert(html121.includes('id="emailPrefDigest127"') && html121.includes('id="browserNotif127Panel"') && html121.includes('not</b> server Web Push'),'V127 digest + browser panel honest label');
-assert(sw124.includes('notificationclick') && sw124.includes('quant-extreme-ai-v131'),'V127 SW notification click + cache');
-assert(html121.indexOf('roadver">V127')<html121.indexOf('roadver">V128') && html121.includes('roadver">V132+') && html121.includes('QUANT EXTREME AI V131'),'V127 roadmap order + version');
+assert(sw124.includes('notificationclick') && sw124.includes('quant-extreme-ai-v132'),'V127 SW notification click + cache');
+assert(html121.indexOf('roadver">V127')<html121.indexOf('roadver">V128') && html121.includes('roadver">V133+') && html121.includes('QUANT EXTREME AI V132'),'V127 roadmap order + version');
 assert(!/[\u0600-\u06FF]/.test(html121+src+chunk124),'V127 Arabic still removed');
 
 
 // ---- V128: final audit — every view, every button ----
-assert(changelog95()[3].v==='V128' && changelog95()[3].title.includes('Final audit'),'V128 changelog head');
+assert(changelog95()[4].v==='V128' && changelog95()[4].title.includes('Final audit'),'V128 changelog head');
 assert((src.match(/function readV88Form\(\)/g)||[]).length===1 && (src.match(/function readV87Form\(\)/g)||[]).length===1,'V128 duplicate readV88Form removed');
 assert(src.includes("document.addEventListener('submit',function(ev){ev.preventDefault()})"),'V128 global submit guard');
 assert(src.includes('function initView129()') && src.includes('try{initView129()}') && !src.includes('(function initView(){'),'V128 initView deferred to boot');
 assert(src.includes('def.shocks.SOLUSDT') && src.includes('(fallback[s]||[0.01,0.06])'),'V128 top-20 fallbacks');
 assert(html121.includes('disabled aria-hidden="true" tabindex="-1" title="Preview only"'),'V128 theme preview disabled');
 assert(!html121.includes('across 49 views') && html121.includes('across 60 views'),'V128 stale 49 views fixed');
-assert(html121.indexOf('roadver">V127')<html121.indexOf('roadver">V128') && html121.includes('roadver">V132+') && html121.includes('QUANT EXTREME AI V131'),'V128 roadmap order + version');
+assert(html121.indexOf('roadver">V127')<html121.indexOf('roadver">V128') && html121.includes('roadver">V133+') && html121.includes('QUANT EXTREME AI V132'),'V128 roadmap order + version');
 assert(!/[\u0600-\u06FF]/.test(html121+src+chunk124),'V128 Arabic still removed');
 // ---- V129: dashboard on load, no forced scroll ----
 assert(initialView129()==='dashboard','V129 initial view always dashboard');
-assert(changelog95()[2].v==='V129' && changelog95()[2].title.includes('Dashboard on load'),'V129 changelog third');
+assert(changelog95()[3].v==='V129' && changelog95()[3].title.includes('Dashboard on load'),'V129 changelog third');
 assert(!src.includes("localStorage.getItem('quant_view')") && !src.includes("localStorage.setItem('quant_view'") && src.includes("localStorage.removeItem('quant_view')"),'V129 last-view restore removed');
 assert(src.includes("history.scrollRestoration='manual'") && html121.includes("scrollRestoration='manual'"),'V129 scroll restoration manual (head guard + boot)');
 assert(src.includes("window.scrollTo({top:0,left:0,behavior:'auto'})") && !src.includes("window.scrollTo({top:0,behavior:'smooth'})"),'V129 instant top, no smooth glide');
@@ -2633,18 +2633,18 @@ assert(html121.indexOf('roadver">V128')<html121.indexOf('roadver">V129'),'V129 r
 assert(!/[\u0600-\u06FF]/.test(html121+src+chunk124),'V129 Arabic still removed');
 
 // ---- V130: normal vertical scroll ----
-assert(changelog95()[1].v==='V130' && changelog95()[1].title.includes('scroll'),'V130 changelog second');
+assert(changelog95()[2].v==='V130' && changelog95()[2].title.includes('scroll'),'V130 changelog second');
 assert(css125.includes('html{overflow-x:clip}') && !css125.includes('html,body{overflow-x:hidden'),'V130 no html/body overflow-x hidden scroll container');
 assert(css125.includes('overscroll-behavior-y:auto') && !css125.includes('overscroll-behavior-y:none'),'V130 overscroll restored');
 assert(css125.includes('[hidden]{display:none!important;pointer-events:none!important}') && css125.includes('#sidebar:not(.open){pointer-events:none;visibility:hidden}'),'V130 hidden/closed overlays never intercept touches');
 assert(css125.includes('touch-action:pan-x pan-y pinch-zoom') && css125.includes('canvas{touch-action:pan-y pinch-zoom}'),'V130 touch-action allows vertical scroll');
 assert(src.includes("open&&window.innerWidth<=860") && src.includes('clear stale scroll lock'),'V130 menu lock only mobile-open + cleared on boot');
 assert(initialView129()==='dashboard','V130 dashboard still opens on load');
-assert(html121.indexOf('roadver">V129')<html121.indexOf('roadver">V130') && html121.indexOf('roadver">V130')<html121.indexOf('roadver">V131') && html121.includes('roadver">V132+') && html121.includes('QUANT EXTREME AI V131'),'V130/V131 roadmap order + version');
+assert(html121.indexOf('roadver">V129')<html121.indexOf('roadver">V130') && html121.indexOf('roadver">V130')<html121.indexOf('roadver">V131') && html121.includes('roadver">V133+') && html121.includes('QUANT EXTREME AI V132'),'V130/V131 roadmap order + version');
 assert(!/[\u0600-\u06FF]/.test(html121+src+chunk124),'V130 Arabic still removed');
 
 // ---- V131: stronger paper robot (trend filter, pullbacks, risk) ----
-assert(changelog95()[0].v==='V131' && changelog95()[0].title.includes('pullback'),'V131 changelog head');
+assert(changelog95()[1].v==='V131' && changelog95()[1].title.includes('pullback'),'V131 changelog head');
 { // uptrend with pullback: steady rise then small dip toward EMA20
  const up131=(()=>{let p=100;const a=[];for(let i=0;i<220;i++){p*=(i%4===3?0.988:1.008);a.push(p)}return a})();
  const dip131=[...up131]; for(let i=1;i<=6;i++)dip131.push(up131[up131.length-1]*(1-0.004*i));
@@ -2684,4 +2684,9 @@ assert(html121.includes('robotSignalThreshold') && html121.includes('robotRequir
 assert(!/[\u0600-\u06FF]/.test(html121+src+chunk124),'V131 Arabic still removed');
 
 
-console.log('\nAll robot + V131 stronger-paper-robot/trend-filter/pullback-entries + V130 normal-vertical-scroll + V129 dashboard-on-load/no-forced-scroll + V128 final-audit + V127 daily-digest/browser-notifications + V126 settings-sync/server-backups + V125 accessibility/keyboard/screen-reader + V124 performance/code-split/lazy-load + V123 alerts-management/email-prefs + V122 portfolio-analytics/CSV-export + V121 chart-13-timeframes/crosshair-OHLC/cumulative-order-book + V120 finale-audit/reality-map + V119 mobile/PWA-install/offline-cache + V118 server-backtest/leaderboard wiring + V117 real-data wiring + V116 server-robot wiring + V115 render-gating/save-coalescing/robot-persistence + V111 quantum circuit-simulator/QAOA-optimization/quantum-random/entanglement-visual/qubit-portfolio/quantum-risk + V110 AI-agents swarm-trading/multi-agent-debate/agent-leaderboard/agent-memory/agent-tools/safety-guardrails + V109 blockchain explorer/block-producer/transaction-pool/smart-contracts/token-factory/consensus + V108 exchange central-simulator/matching-engine/market-maker/listing-simulator/IEO-launchpad/QEX-utility + V107 hedge-fund simulator/manager/investor-dashboard/NAV/performance-fees/report + V106 metaverse floor/VR/3D-chart/avatar/office/spatial + V105 signal-market marketplace/strategy-NFT/copy-leaderboard/accuracy/premium-tiers/QEX-credits + V104 deeper-simulation agent-market/order-book/AMM/liquidation-cascade/flash-crash/whale-education + V103 product-polish onboarding/empty-states/skeletons/toasts/confirm/undo + V102 verified-record hash-chain/proof/certificate/audit/tamper/public-profile + V101 research-lab notebook/hypothesis-tester/experiment-tracker/data-quality/seed-manager/report-export + V100 grand-finale celebration/feature-index/final-QA/deployment-guide/maintenance/V101-roadmap + V99 launch-kit checklist/marketing/share-cards/press-kit/onboarding-tour/feedback-sim + V98 trust-center security-audit/privacy/terms/consent/deletion-sim/status + V97 studio TV/presentation/screenshot/embed/API-playground/developer-docs + V96 copilot/smart-search/timeline/favorites/layouts/shortcuts + V95 final-polish audit/bug-hunt/performance/SEO/landing-hero/changelog + V94 global-settings FR/ES/DE-languages/RTL/MAD-EUR-display/timezone/refresh/simulated-cloud-backup + V93 automation-center voice-assistant/daily-AI-report/smart-alerts/automation-rules/webhook-simulator/telegram-simulator + V92 NFT-Lab avatar-generator/fusion/staking-QEX/collection-floor/trait-rarity/mint-calendar + V91 game-center trading-game/prediction-battle/daily-challenges/spin-wheel/treasure-hunt/leaderboard-seasons + V90 AI-auto-rebalancer/tax-loss-harvesting/dividend-tracker/bond-ladder/real-estate-simulator/retirement-planner + V89 simulated-social-sentiment/influencer-tracker/meme-scanner/airdrop-tracker/presale-scanner/rug-detector + V88 AI-news-summarizer/simulated-earnings/macro/central-banks/inflation/yield-curve + V87 backtest walk-forward-visual/strategy-matrix/parameter-heatmap/overfitting-detector/trade-clustering/seasonality + V86 portfolio VaR/CVaR/stress/factor/frontier/Black-Litterman/risk-parity + V85 Greeks/smile/IV/straddle/strangle/iron-condor/delta-hedging + V84 SMC order-blocks/FVG/liquidity/premium-discount + Wyckoff phases/springs + auction POC/value-area/day-type + pairs stat-arb scanner/simulator + mean-reversion scanner + breakout scanner + V83 order-flow imbalance/delta/CVD/divergence/spread-history/slippage/execution-quality + V82 advanced indicators/overlay-selector + V81 bottom-nav/offline/lazy/a11y/print/FAQ + V80 AI-coach daily-review/habits/journal-insights/attribution/BTC-benchmark/export-all + V79 DeFi-sim dashboard/pools/farms/bridge/DEX-swap/NFT-sniper/gas/wallet-connect + V78 quant-ML neural-net/genetic/Monte-Carlo/walk-forward/regime-HMM/Kelly + V77 patterns/S-R/Fibonacci/Elliott-sim/harmonics/candlestick-scanner + V76 charts-pro multi-chart/depth/tape/footprint/profiles + V75 palette/notifications/watchlists/screener/calendar/import-export + V74 academy/glossary/scenario/risk-suite/FX/clocks + V73 copy-profiles/backtest-report/snapshot/performance/goals/compound + V72 forecast/volatility/liquidation/funding/OI/whale-wallets + V71 pro-orders/margin/prediction/launchpad/referral/security + V70 advisor/sentiment/on-chain/competitions/install/themes + V69 rebalance/staking/lending/NFT-market/tournaments/API + V68 grid/DCA/arbitrage/options/futures/tax + V67 chat/builder/social/badges/drawings/multi-account + V66 lab/QEX/NFT + V27 + V28 + V29 AI + V30 journal/risk/mtf/allocation + V31 live-stream + V32 CoinMarketCap + V33 time/session + V34 AI engine helper tests passed.');
+assert(changelog95()[0].v==='V132' && changelog95()[0].title.includes('Punkz HD'),'V132 changelog head');
+assert(html121.includes('id="punkzHdPanel132"') && html121.includes('Punkz HD') && html121.includes('1024×1024') && html121.includes('punkz-hd/preview-sheet.jpg'),'V132 Punkz HD marketplace panel');
+assert(html121.includes('NO REAL MINT NOW') && html121.includes('Shibarium mint is <b>planned only</b>') && html121.includes('Shibarium mint — planned, not live'),'V132 Shibarium planned only, no real mint');
+assert(html121.indexOf('roadver">V131')<html121.indexOf('roadver">V132') && html121.includes('roadver">V133+') && html121.includes('QUANT EXTREME AI V132'),'V132 roadmap order + version');
+
+console.log('\nAll robot + V132 Punkz-HD-marketplace-preview/Shibarium-planned-only + V131 stronger-paper-robot/trend-filter/pullback-entries + V130 normal-vertical-scroll + V129 dashboard-on-load/no-forced-scroll + V128 final-audit + V127 daily-digest/browser-notifications + V126 settings-sync/server-backups + V125 accessibility/keyboard/screen-reader + V124 performance/code-split/lazy-load + V123 alerts-management/email-prefs + V122 portfolio-analytics/CSV-export + V121 chart-13-timeframes/crosshair-OHLC/cumulative-order-book + V120 finale-audit/reality-map + V119 mobile/PWA-install/offline-cache + V118 server-backtest/leaderboard wiring + V117 real-data wiring + V116 server-robot wiring + V115 render-gating/save-coalescing/robot-persistence + V111 quantum circuit-simulator/QAOA-optimization/quantum-random/entanglement-visual/qubit-portfolio/quantum-risk + V110 AI-agents swarm-trading/multi-agent-debate/agent-leaderboard/agent-memory/agent-tools/safety-guardrails + V109 blockchain explorer/block-producer/transaction-pool/smart-contracts/token-factory/consensus + V108 exchange central-simulator/matching-engine/market-maker/listing-simulator/IEO-launchpad/QEX-utility + V107 hedge-fund simulator/manager/investor-dashboard/NAV/performance-fees/report + V106 metaverse floor/VR/3D-chart/avatar/office/spatial + V105 signal-market marketplace/strategy-NFT/copy-leaderboard/accuracy/premium-tiers/QEX-credits + V104 deeper-simulation agent-market/order-book/AMM/liquidation-cascade/flash-crash/whale-education + V103 product-polish onboarding/empty-states/skeletons/toasts/confirm/undo + V102 verified-record hash-chain/proof/certificate/audit/tamper/public-profile + V101 research-lab notebook/hypothesis-tester/experiment-tracker/data-quality/seed-manager/report-export + V100 grand-finale celebration/feature-index/final-QA/deployment-guide/maintenance/V101-roadmap + V99 launch-kit checklist/marketing/share-cards/press-kit/onboarding-tour/feedback-sim + V98 trust-center security-audit/privacy/terms/consent/deletion-sim/status + V97 studio TV/presentation/screenshot/embed/API-playground/developer-docs + V96 copilot/smart-search/timeline/favorites/layouts/shortcuts + V95 final-polish audit/bug-hunt/performance/SEO/landing-hero/changelog + V94 global-settings FR/ES/DE-languages/RTL/MAD-EUR-display/timezone/refresh/simulated-cloud-backup + V93 automation-center voice-assistant/daily-AI-report/smart-alerts/automation-rules/webhook-simulator/telegram-simulator + V92 NFT-Lab avatar-generator/fusion/staking-QEX/collection-floor/trait-rarity/mint-calendar + V91 game-center trading-game/prediction-battle/daily-challenges/spin-wheel/treasure-hunt/leaderboard-seasons + V90 AI-auto-rebalancer/tax-loss-harvesting/dividend-tracker/bond-ladder/real-estate-simulator/retirement-planner + V89 simulated-social-sentiment/influencer-tracker/meme-scanner/airdrop-tracker/presale-scanner/rug-detector + V88 AI-news-summarizer/simulated-earnings/macro/central-banks/inflation/yield-curve + V87 backtest walk-forward-visual/strategy-matrix/parameter-heatmap/overfitting-detector/trade-clustering/seasonality + V86 portfolio VaR/CVaR/stress/factor/frontier/Black-Litterman/risk-parity + V85 Greeks/smile/IV/straddle/strangle/iron-condor/delta-hedging + V84 SMC order-blocks/FVG/liquidity/premium-discount + Wyckoff phases/springs + auction POC/value-area/day-type + pairs stat-arb scanner/simulator + mean-reversion scanner + breakout scanner + V83 order-flow imbalance/delta/CVD/divergence/spread-history/slippage/execution-quality + V82 advanced indicators/overlay-selector + V81 bottom-nav/offline/lazy/a11y/print/FAQ + V80 AI-coach daily-review/habits/journal-insights/attribution/BTC-benchmark/export-all + V79 DeFi-sim dashboard/pools/farms/bridge/DEX-swap/NFT-sniper/gas/wallet-connect + V78 quant-ML neural-net/genetic/Monte-Carlo/walk-forward/regime-HMM/Kelly + V77 patterns/S-R/Fibonacci/Elliott-sim/harmonics/candlestick-scanner + V76 charts-pro multi-chart/depth/tape/footprint/profiles + V75 palette/notifications/watchlists/screener/calendar/import-export + V74 academy/glossary/scenario/risk-suite/FX/clocks + V73 copy-profiles/backtest-report/snapshot/performance/goals/compound + V72 forecast/volatility/liquidation/funding/OI/whale-wallets + V71 pro-orders/margin/prediction/launchpad/referral/security + V70 advisor/sentiment/on-chain/competitions/install/themes + V69 rebalance/staking/lending/NFT-market/tournaments/API + V68 grid/DCA/arbitrage/options/futures/tax + V67 chat/builder/social/badges/drawings/multi-account + V66 lab/QEX/NFT + V27 + V28 + V29 AI + V30 journal/risk/mtf/allocation + V31 live-stream + V32 CoinMarketCap + V33 time/session + V34 AI engine helper tests passed.');

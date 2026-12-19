@@ -1,9 +1,9 @@
-// QUANT EXTREME AI V131 service worker: offline shell, stale-while-revalidate
+// QUANT EXTREME AI V132 service worker: offline shell, stale-while-revalidate
 // static assets, network-first navigations, explicit update flow.
 // APIs / market data / auth are cross-origin or non-GET and never cached.
 // V127: chunks/data124.js is NOT precached — it lazy-loads on first need
 // and is then runtime-cached by the stale-while-revalidate handler below.
-const CACHE = 'quant-extreme-ai-v131';
+const CACHE = 'quant-extreme-ai-v132';
 const ASSETS = ['./', './index.html', './style.css', './app.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', (event) => {
   // Precache tolerantly: one missing asset must not break the whole install.
@@ -22,7 +22,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
   if (event.data && event.data.type === 'GET_VERSION' && event.ports && event.ports[0]) {
-    event.ports[0].postMessage({ version: 'V131', cache: CACHE });
+    event.ports[0].postMessage({ version: 'V132', cache: CACHE });
   }
 });
 function cacheable(res) {
