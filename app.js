@@ -355,7 +355,7 @@ const I18N_AR={
  fuelTitle:'استهلاك الوقود — EPA (أمريكا)',fuelSource:'المصدر: fueleconomy.gov (EPA/DOE، مجاني). موديلات أمريكية؛ MPG محولة لـL/100km. أرقام WLTP الأوروبية مختلفة.',
  year:'السنة',make:'الماركة',model:'الموديل',version:'النسخة / المحرك',getFuel:'جيب بيانات الوقود'
 };
-const NAV_AR={vehicle:'🚗 سيارة',plate:'🇳🇱 بلاكة NL',vin:'🔢 VIN',dtc:'⚠️ أكواد DTC',torque:'🔩 العزم',oil:'🛢️ الزيت',learn:'📚 البياسات',eu:'🇪🇺 أوروبا',fuse:'⚡ فيوز/أسلاك',labour:'⏱️ الوقت',fuel:'⛽ الوقود'};
+const NAV_AR={vehicle:'🚗 سيارة',plate:'🇳🇱 بلاكة NL',vin:'🔢 VIN',dtc:'⚠️ أكواد DTC',torque:'🔩 العزم',oil:'🛢️ الزيت',learn:'📚 البياسات',eu:'🇪🇺 أوروبا',fuse:'⚡ فيوز/أسلاك',labour:'⏱️ الوقت',fuel:'⛽ الوقود',garage:'🧰 الورشة'};
 const NAV_EN={};document.querySelectorAll('#tabs button').forEach(b=>NAV_EN[b.dataset.tab]=b.textContent);
 const I18N_EN={};document.querySelectorAll('[data-i18n]').forEach(el=>I18N_EN[el.dataset.i18n]=el.innerHTML);
 function setLang(lang){

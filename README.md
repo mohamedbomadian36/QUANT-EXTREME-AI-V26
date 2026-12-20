@@ -34,3 +34,15 @@ year/make/model/version with MPG→L/100km, Arabic/Darija UI toggle (RTL, persis
 Fixed: vehicle search results not rendering (semicolon bug + "undefined" from saveRecent).
 EPA endpoint documented free/no-key/CORS; if it errors the UI says so, nothing invented.
 EU Safety Gate has no documented public API/CORS — official link only, no scraping.
+
+## v4 (2026-12-20, local, NOT published)
+Garage tab (garage.js): customer cars, job cards (status filter, print/PDF sheet,
+make-estimate), estimate/invoice builder (dynamic part lines, labour, discount,
+VAT, totals, print → Save as PDF, copy text, WhatsApp share, saved list),
+parts search links (AUTODOC/Winparts/Mister-Auto/Oscaro via Google site-search,
+eBay NL/bol/Amazon NL/Marktplaats direct search; fitment must be verified by
+engine code/OE number), garage profile for printouts, JSON backup export/import/erase.
+ALL garage data is localStorage only (key mecano_garage_v4) — never sent anywhere;
+clearing browser data erases it, so export backups. Print sheet is the only thing
+printed (print CSS). Tests: test-garage.mjs (16 checks: totals/discount/VAT,
+sanitize, parts-link encoding, estimate text).

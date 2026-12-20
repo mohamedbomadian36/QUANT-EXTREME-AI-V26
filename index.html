@@ -7,7 +7,7 @@
 <header><h1>🔧 MecanoData</h1><p>Live free automotive data for mechanics. <strong>Not OEM / HaynesPro / Autodata</strong> — every result labelled with its source. Verify torque, oil &amp; safety data in the official manual.</p>
 <div class="langbar"><button type="button" data-lang="en">EN</button><button type="button" data-lang="ar">🇲🇦 دارجة</button></div><div id="recent"></div></header>
 <nav id="tabs" aria-label="Tools">
-<button data-tab="vehicle" class="active">🚗 Vehicle</button><button data-tab="plate">🇳🇱 Plate NL</button><button data-tab="vin">🔢 VIN</button><button data-tab="dtc">⚠️ DTC</button><button data-tab="torque">🔩 Torque</button><button data-tab="oil">🛢️ Oil</button><button data-tab="learn">📚 Parts</button><button data-tab="eu">🇪🇺 EU</button><button data-tab="fuse">⚡ Fuse/Wiring</button><button data-tab="labour">⏱️ Labour</button><button data-tab="fuel">⛽ Fuel EPA</button>
+<button data-tab="vehicle" class="active">🚗 Vehicle</button><button data-tab="plate">🇳🇱 Plate NL</button><button data-tab="vin">🔢 VIN</button><button data-tab="dtc">⚠️ DTC</button><button data-tab="torque">🔩 Torque</button><button data-tab="oil">🛢️ Oil</button><button data-tab="learn">📚 Parts</button><button data-tab="eu">🇪🇺 EU</button><button data-tab="fuse">⚡ Fuse/Wiring</button><button data-tab="labour">⏱️ Labour</button><button data-tab="fuel">⛽ Fuel EPA</button><button data-tab="garage">🧰 Garage</button>
 </nav><main>
 <section id="tab-vehicle" class="tab active"><h2>Vehicle search</h2>
 <p class="source">AutoTools catalogue (engine/oil/maintenance/parts/tires if on record) · NHTSA recalls/complaints/safety (US)</p>
@@ -105,6 +105,80 @@
 <label><span data-i18n="version">Version / engine</span><select id="fOpt"></select></label>
 <button class="primary" data-i18n="getFuel">Get fuel data</button></form>
 <div id="fuelOut" class="out" aria-live="polite"></div></section>
+<section id="tab-garage" class="tab"><h2>🧰 Garage — job cards, customer cars, estimates</h2>
+<p class="source">🔒 Everything here is saved only in this browser (localStorage) — never sent anywhere. Export a backup regularly; clearing browser data erases it.</p>
+<div id="garageMsg"></div>
+<div class="chips"><button type="button" onclick="document.getElementById('gCarsHead').scrollIntoView({behavior:'smooth'})">🚗 Cars</button><button type="button" onclick="document.getElementById('gJobsHead').scrollIntoView({behavior:'smooth'})">🧾 Job cards</button><button type="button" onclick="document.getElementById('gEstHead').scrollIntoView({behavior:'smooth'})">💶 Estimate</button><button type="button" onclick="document.getElementById('gPartsHead').scrollIntoView({behavior:'smooth'})">🛒 Parts</button></div>
+
+<details class="card"><summary>🏪 My garage details (for printouts)</summary>
+<form id="garageProfileForm">
+<div class="row"><label>Garage name<input id="gGarage_name" placeholder="Garage Mohamed"></label><label>Phone<input id="gGarage_phone" inputmode="tel"></label><label>Email<input id="gGarage_email" inputmode="email"></label></div>
+<label>Address<input id="gGarage_address" placeholder="Street, postcode, city"></label>
+<div class="row"><label>VAT / BTW nr<input id="gGarage_vat"></label><label>KvK nr<input id="gGarage_kvk"></label><label>IBAN<input id="gGarage_iban"></label></div>
+<div class="row"><label>Default labour rate €/h<input id="gGarage_rate" type="number" inputmode="decimal"></label><label>Default VAT %<input id="gGarage_vatRate" type="number" inputmode="decimal"></label></div>
+<button class="primary">Save garage details</button></form></details>
+
+<h3 id="gCarsHead">🚗 Customer cars</h3>
+<form id="gCarForm"><input type="hidden" id="gCarId">
+<div class="row"><label>Customer name<input id="gCar_customer" placeholder="Ahmed"></label><label>Phone<input id="gCar_phone" inputmode="tel" placeholder="+31 6 ..."></label><label>Plate<input id="gCar_plate" placeholder="ZL-058-R" style="text-transform:uppercase"></label></div>
+<div class="row"><label>Make<input id="gCar_make" placeholder="Volkswagen"></label><label>Model<input id="gCar_model" placeholder="Golf 1.6 TDI"></label><label>Year<input id="gCar_year" inputmode="numeric" placeholder="2018"></label></div>
+<div class="row"><label>VIN<input id="gCar_vin" maxlength="17" style="text-transform:uppercase"></label><label>Km<input id="gCar_km" inputmode="numeric" placeholder="185000"></label></div>
+<label>Notes<textarea id="gCar_notes" rows="2" placeholder="Engine code, tyre size, history..."></textarea></label>
+<button class="primary">💾 Save car</button><button type="button" id="gCarCancel">Cancel edit</button></form>
+<label>Search cars<input id="gCarSearch" placeholder="name, plate, model..."></label>
+<div id="gCarsOut"></div>
+
+<h3 id="gJobsHead">🧾 Job cards</h3>
+<form id="gJobForm"><input type="hidden" id="gJobId">
+<label>Saved car<select id="gJobCar"></select></label>
+<div class="row"><label>Customer<input id="gJob_customer"></label><label>Plate<input id="gJob_plate" style="text-transform:uppercase"></label><label>Car<input id="gJob_carLabel" placeholder="2018 VW Golf 1.6 TDI"></label></div>
+<label>Customer complaint<textarea id="gJob_complaint" rows="2" placeholder="Noise when braking, DPF light..."></textarea></label>
+<label>Work to do / done<textarea id="gJob_work" rows="3"></textarea></label>
+<label>Parts<textarea id="gJob_parts" rows="2" placeholder="Front pads + discs, oil 5W30..."></textarea></label>
+<div class="row"><label>Status<select id="gJob_status"><option value="todo">📥 To do</option><option value="in-progress">🔧 In progress</option><option value="waiting-parts">⏳ Waiting parts</option><option value="done">✅ Done</option><option value="paid">💶 Paid</option></select></label>
+<label>Date in<input id="gJob_dateIn" type="date"></label><label>Date out<input id="gJob_dateOut" type="date"></label><label>Km<input id="gJob_km" inputmode="numeric"></label></div>
+<label>Notes<textarea id="gJob_notes" rows="2"></textarea></label>
+<button class="primary">💾 Save job card</button><button type="button" id="gJobCancel">Cancel edit</button></form>
+<label>Filter status<select id="gJobFilter"><option value="">All</option><option value="todo">📥 To do</option><option value="in-progress">🔧 In progress</option><option value="waiting-parts">⏳ Waiting parts</option><option value="done">✅ Done</option><option value="paid">💶 Paid</option></select></label>
+<div id="gJobsOut"></div>
+
+<h3 id="gEstHead">💶 Estimate / invoice</h3>
+<p class="source">Prices ex VAT. Print button → choose “Save as PDF” in the print dialog.</p>
+<form id="gEstForm"><input type="hidden" id="gEstId">
+<div class="row"><label>Document<select id="gEst_docType"><option value="estimate">Estimate / Offerte</option><option value="invoice">Invoice / Factuur</option></select></label>
+<label>Date<input id="gEst_date" type="date"></label><label>Valid days<input id="gEst_validDays" type="number" inputmode="numeric"></label></div>
+<label>Saved car<select id="gEstCar"></select></label>
+<div class="row"><label>Customer<input id="gEst_customer"></label><label>Plate<input id="gEst_plate" style="text-transform:uppercase"></label><label>Car<input id="gEst_carLabel"></label></div>
+<h4>Parts / work lines (description · qty · unit € ex VAT)</h4>
+<div id="gEstLines"></div>
+<button type="button" id="gEstAddLine">➕ Add line</button>
+<div class="row"><label>Labour hours<input id="gEst_labourHours" type="number" inputmode="decimal" step="any" value="0"></label>
+<label>Labour rate €/h<input id="gEst_labourRate" type="number" inputmode="decimal" step="any"></label>
+<label>Discount %<input id="gEst_discountPct" type="number" inputmode="decimal" step="any" value="0"></label>
+<label>VAT %<input id="gEst_vatPct" type="number" inputmode="decimal" step="any"></label></div>
+<label>Notes<textarea id="gEst_notes" rows="2"></textarea></label>
+<div id="gEstTotals" class="card"></div>
+<button class="primary">💾 Save estimate</button>
+<div class="btnrow"><button type="button" id="gEstPrint">🖨️ Print / PDF</button><button type="button" id="gEstCopy">📋 Copy text</button><button type="button" id="gEstWhats">💬 WhatsApp</button><button type="button" id="gEstNew">🆕 New</button></div>
+</form>
+<div id="gEstOut"></div>
+
+<h3 id="gPartsHead">🛒 Parts search</h3>
+<p class="source">Opens shop searches in a new tab. Verify fitment by engine code / OE number before ordering.</p>
+<form id="gPartsForm">
+<div class="row"><label>Part / OE number<input id="gPartsQ" placeholder="remblokken voor / 1K0698151"></label>
+<label>Car (optional)<input id="gPartsCar" placeholder="VW Golf 2018 1.6 TDI"></label></div>
+<button class="primary">🔎 Build shop links</button></form>
+<div class="chips" id="gPartChips"></div>
+<div id="gPartsOut"></div>
+
+<details class="card"><summary>💾 Backup / restore / erase</summary>
+<p class="muted">Backup = one JSON file with garage details, cars, job cards and estimates. Keep it safe — it contains customer names/phones.</p>
+<div class="btnrow"><button type="button" id="gExport">⬇️ Export backup</button>
+<label class="linkbtn">⬆️ Import backup<input id="gImportFile" type="file" accept="application/json" hidden></label>
+<button type="button" id="gErase">🗑️ Erase all garage data</button></div></details>
+</section>
 </main>
+<div id="printSheet" aria-hidden="true"></div>
 <footer><p>Sources: <a href="https://opendata.rdw.nl" target="_blank" rel="noopener">RDW Open Data</a> · <a href="https://vpic.nhtsa.dot.gov/api" target="_blank" rel="noopener">NHTSA vPIC</a> · <a href="https://www.nhtsa.gov/nhtsa-datasets-and-apis" target="_blank" rel="noopener">NHTSA</a> · <a href="https://autotools.brightcoding.dev/docs" target="_blank" rel="noopener">AutoTools</a> (attribution) · <a href="https://www.fueleconomy.gov/feg/ws/" target="_blank" rel="noopener">EPA FuelEconomy</a> · <a href="https://ec.europa.eu/safety-gate-alerts/screen/search" target="_blank" rel="noopener">EU Safety Gate</a>. No OEM procedures/wiring/labour times — licensed commercial data.</p></footer>
-<script src="app.js"></script></body></html>
+<script src="app.js"></script><script src="garage.js"></script></body></html>
