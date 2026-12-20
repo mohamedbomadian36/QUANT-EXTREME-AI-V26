@@ -1,96 +1,110 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MecanoData — live free automotive data</title>
-<meta name="description" content="Vehicle search, VIN decode, recalls, complaints, DTC, torque and oil data from free public APIs. Not OEM workshop data.">
-<link rel="stylesheet" href="style.css">
-</head>
-<body>
-<header>
-  <h1>🔧 MecanoData</h1>
-  <p>Live free automotive data for mechanics. <strong>Not OEM / HaynesPro / Autodata data</strong> — every result is labelled with its source. Always verify torque, oil and safety data in the official manual.</p>
-</header>
-
+<meta name="description" content="Vehicle, Dutch plate RDW, VIN, recalls, DTC, torque, oil, maintenance, parts data from free public APIs. Not OEM workshop data.">
+<link rel="stylesheet" href="style.css"></head><body>
+<header><h1>🔧 MecanoData</h1><p>Live free automotive data for mechanics. <strong>Not OEM / HaynesPro / Autodata</strong> — every result labelled with its source. Verify torque, oil &amp; safety data in the official manual.</p>
+<div class="langbar"><button type="button" data-lang="en">EN</button><button type="button" data-lang="ar">🇲🇦 دارجة</button></div><div id="recent"></div></header>
 <nav id="tabs" aria-label="Tools">
-  <button data-tab="vehicle" class="active">🚗 Vehicle</button>
-  <button data-tab="vin">🔢 VIN</button>
-  <button data-tab="dtc">⚠️ DTC</button>
-  <button data-tab="torque">🔩 Torque</button>
-  <button data-tab="oil">🛢️ Oil</button>
-</nav>
+<button data-tab="vehicle" class="active">🚗 Vehicle</button><button data-tab="plate">🇳🇱 Plate NL</button><button data-tab="vin">🔢 VIN</button><button data-tab="dtc">⚠️ DTC</button><button data-tab="torque">🔩 Torque</button><button data-tab="oil">🛢️ Oil</button><button data-tab="learn">📚 Parts</button><button data-tab="eu">🇪🇺 EU</button><button data-tab="fuse">⚡ Fuse/Wiring</button><button data-tab="labour">⏱️ Labour</button><button data-tab="fuel">⛽ Fuel EPA</button>
+</nav><main>
+<section id="tab-vehicle" class="tab active"><h2>Vehicle search</h2>
+<p class="source">AutoTools catalogue (engine/oil/maintenance/parts/tires if on record) · NHTSA recalls/complaints/safety (US)</p>
+<form id="vehicleForm"><label>Search <input id="vQ" placeholder="bmw 320d" autocomplete="off"></label>
+<div class="row"><label>Make <input id="vMake" placeholder="BMW"></label><label>Model <input id="vModel" placeholder="3 Series"></label><label>Year <input id="vYear" inputmode="numeric" placeholder="2019"></label></div>
+<button class="primary">Search vehicles</button>
+<button type="button" id="recallBtn">Recalls + complaints + safety (NHTSA)</button></form>
+<div id="vehicleOut" class="out" aria-live="polite"></div></section>
 
-<main>
-<section id="tab-vehicle" class="tab active">
-  <h2>Vehicle search</h2>
-  <p class="source">Source: AutoTools public API (vehicle catalogue) · Recalls/complaints: NHTSA (US)</p>
-  <form id="vehicleForm">
-    <label>Search <input id="vQ" placeholder="bmw 320d" autocomplete="off"></label>
-    <div class="row">
-      <label>Make <input id="vMake" placeholder="BMW"></label>
-      <label>Model <input id="vModel" placeholder="3 Series"></label>
-      <label>Year <input id="vYear" inputmode="numeric" placeholder="2019"></label>
-    </div>
-    <button class="primary">Search vehicles</button>
-    <button type="button" id="recallBtn">Recalls + complaints (NHTSA, make/model/year)</button>
-  </form>
-  <div id="vehicleOut" class="out" aria-live="polite"></div>
+<section id="tab-plate" class="tab"><h2>Dutch plate — RDW open data</h2>
+<p class="source">Source: RDW Open Data (Netherlands). APK expiry, insurance, recall indicator, specs. Public register data only.</p>
+<form id="plateForm"><label>Kenteken <input id="plate" placeholder="ZL-058-R" autocomplete="off" style="text-transform:uppercase"></label>
+<button class="primary">Check plate</button></form><div id="plateOut" class="out" aria-live="polite"></div></section>
+
+<section id="tab-vin" class="tab"><h2>VIN decode</h2>
+<p class="source">Source: NHTSA vPIC. European VINs may decode partially.</p>
+<form id="vinForm"><label>VIN <input id="vin" maxlength="17" placeholder="1HGCM82633A004352" autocomplete="off" style="text-transform:uppercase"></label>
+<button class="primary">Decode VIN</button></form><div id="vinOut" class="out" aria-live="polite"></div></section>
+
+<section id="tab-dtc" class="tab"><h2>DTC / OBD-II lookup</h2>
+<p class="source">Source: AutoTools. Generic meanings — manufacturer codes can differ.</p>
+<form id="dtcForm"><label>Code or keyword <input id="dtcQ" placeholder="P0300 or misfire" autocomplete="off"></label>
+<button class="primary">Search DTC</button></form>
+<div class="chips" id="dtcChips"></div><div id="dtcOut" class="out" aria-live="polite"></div></section>
+
+<section id="tab-torque" class="tab"><h2>Torque specs</h2>
+<p class="source">Source: AutoTools. ⚠️ Verify in official manual before tightening.</p>
+<form id="torqueForm"><div class="row"><label>Brand <select id="tBrand"><option value="">All brands</option></select></label>
+<label>Component <select id="tComp"><option value="">All components</option></select></label></div>
+<button class="primary">Get torque specs</button></form><div id="torqueOut" class="out" aria-live="polite"></div></section>
+
+<section id="tab-oil" class="tab"><h2>Oil specs</h2>
+<p class="source">Source: AutoTools. ⚠️ Verify grade/approval/capacity for exact engine code.</p>
+<form id="oilForm"><div class="row"><label>Brand <select id="oBrand"><option value="">Select brand</option></select></label>
+<label>Model <input id="oModel" placeholder="Clio"></label></div>
+<button class="primary">Get oil specs</button></form><div id="oilOut" class="out" aria-live="polite"></div></section>
+
+<section id="tab-learn" class="tab"><h2>Parts encyclopedia</h2>
+<p class="source">Source: AutoTools encyclopedia — function, symptoms, tests.</p>
+<div class="chips" id="learnChips"></div><div id="learnOut" class="out" aria-live="polite"></div></section>
+
+<section id="tab-eu" class="tab"><h2 data-i18n="euTitle">European vehicles &amp; data</h2>
+<p class="source" data-i18n="euSource">EU models via AutoTools catalogue · Dutch RDW register incl. fuel/CO2, axles, APK reports · EU Safety Gate recalls (official link). No OEM wiring/labour data — licensed.</p>
+<h3 data-i18n="euPopular">Popular EU models — tap to search</h3><div class="chips" id="euChips"></div>
+<div class="card"><h3>🇪🇺 EU Safety Gate (RAPEX) recalls</h3>
+<p data-i18n="euGate">Official EU dangerous-product alerts incl. motor vehicles. No documented public API/CORS, so search on the official portal — confirm any recall by VIN with a dealer.</p>
+<p><a href="https://ec.europa.eu/safety-gate-alerts/screen/search" target="_blank" rel="noopener">Open EU Safety Gate search ↗</a> · <a href="https://www.euroncap.com/en/ratings-rewards/latest-safety-ratings/" target="_blank" rel="noopener">Euro NCAP ratings ↗</a></p></div>
+<div class="card"><h3 data-i18n="euVinTitle">EU VIN — what the first characters tell you</h3>
+<p class="muted" data-i18n="euVin">WMI (chars 1–3) = country + manufacturer, e.g. WVW/WAU/WBA = Germany, VF1/VF3 = France, ZFA = Italy, VS6/VSS = Spain, TMB = Czechia, SAL = UK. Full EU decode needs the manufacturer — vPIC (US) may only partially decode EU VINs. Use the VIN tab, then verify engine code on the car.</p></div>
+<div id="euOut" class="out"></div></section>
+
+<section id="tab-fuse" class="tab"><h2 data-i18n="fuseTitle">Fuse, relay &amp; wiring — generic guide</h2>
+<p class="source" data-i18n="fuseSource">Generic workshop knowledge, NOT a model wiring diagram. Always check the fuse-box lid / owner's manual for your exact car. ⚠️ Airbag &amp; HV (EV/hybrid orange cables): do not probe — specialist only.</p>
+<div class="card"><h3 data-i18n="fuseColours">Blade fuse colours (standard)</h3><div id="fuseTable"></div>
+<p class="muted" data-i18n="fuseRule">Rule: replace with the SAME amp rating. A bigger fuse can melt the wire before it blows. If it blows again, find the short — don't keep replacing.</p></div>
+<div class="card"><h3 data-i18n="relayTitle">Relay terminals (standard 4/5-pin)</h3>
+<table><tr><th>85</th><td data-i18n="r85">Coil − (ground / ECU control)</td></tr><tr><th>86</th><td data-i18n="r86">Coil + (switch / ignition feed)</td></tr><tr><th>30</th><td data-i18n="r30">Power in (battery, fused)</td></tr><tr><th>87</th><td data-i18n="r87">Power out to load (relay ON)</td></tr><tr><th>87a</th><td data-i18n="r87a">Power out at rest (relay OFF)</td></tr></table></div>
+<div class="card"><h3 data-i18n="dinTitle">DIN 72552 terminal numbers (generic)</h3>
+<table><tr><th>30</th><td>Battery + (permanent)</td></tr><tr><th>15</th><td>Ignition + (switched)</td></tr><tr><th>31</th><td>Ground −</td></tr><tr><th>50</th><td>Starter solenoid</td></tr><tr><th>56</th><td>Headlights</td></tr><tr><th>58</th><td>Side / tail lights</td></tr><tr><th>49</th><td>Indicator flasher in</td></tr><tr><th>54</th><td>Brake lights</td></tr></table></div>
+<form id="fuseCalc"><h3 data-i18n="fuseCalcTitle">Fuse size calculator</h3>
+<div class="row"><label><span data-i18n="loadW">Load (W)</span><input id="fcW" type="number" inputmode="decimal" placeholder="110"></label>
+<label><span data-i18n="volts">Volts</span><input id="fcV" type="number" inputmode="decimal" value="12"></label></div>
+<button class="primary" data-i18n="calc">Calculate</button><div id="fuseCalcOut" class="out"></div></form>
+<form id="dropCalc"><h3 data-i18n="dropTitle">Voltage-drop calculator (copper wire)</h3>
+<div class="row"><label><span data-i18n="amps">Amps</span><input id="dcA" type="number" inputmode="decimal" placeholder="20"></label>
+<label><span data-i18n="lengthM">Wire length one-way (m)</span><input id="dcL" type="number" inputmode="decimal" placeholder="3"></label>
+<label><span data-i18n="wireMm">Wire (mm²)</span><input id="dcS" type="number" inputmode="decimal" placeholder="2.5"></label></div>
+<button class="primary" data-i18n="calc">Calculate</button><div id="dropOut" class="out"></div></form>
+<div class="card"><h3 data-i18n="parasiticTitle">Parasitic drain test (generic)</h3>
+<ol><li data-i18n="p1">Charge battery, lock car, wait 30–60 min for modules to sleep.</li>
+<li data-i18n="p2">Multimeter on 10A DC in series with the negative cable. Normal: roughly &lt;50 mA (varies by car).</li>
+<li data-i18n="p3">If high, pull fuses one by one and watch the drop — that circuit is the suspect.</li>
+<li data-i18n="p4">Never crank the engine with the meter in series.</li></ol>
+<p class="muted">Battery resting voltage: ~12.6V full · 12.4V ~75% · 12.2V ~50% · &lt;12.0V discharged. Charging: ~13.8–14.6V.</p></div>
 </section>
 
-<section id="tab-vin" class="tab">
-  <h2>VIN decode</h2>
-  <p class="source">Source: NHTSA vPIC (US manufacturer submissions). European VINs may decode partially.</p>
-  <form id="vinForm">
-    <label>VIN <input id="vin" maxlength="17" placeholder="1HGCM82633A004352" autocomplete="off" style="text-transform:uppercase"></label>
-    <button class="primary">Decode VIN</button>
-  </form>
-  <div id="vinOut" class="out" aria-live="polite"></div>
-</section>
+<section id="tab-labour" class="tab"><h2 data-i18n="labourTitle">Labour estimator (generic)</h2>
+<p class="source" data-i18n="labourSource">Generic ranges from workshop experience — NOT OEM/Autodata labour times. Real time depends on exact model/engine, rust and access. Quote the customer a range, not a promise.</p>
+<form id="labourForm">
+<label><span data-i18n="job">Job</span><select id="labJob"></select></label>
+<div class="row"><label><span data-i18n="difficulty">Difficulty</span><select id="labDiff"><option value="0.85">Easy / good access</option><option value="1" selected>Normal</option><option value="1.3">Hard / tight / rusty</option><option value="1.6">Very hard / seized</option></select></label>
+<label><span data-i18n="rate">Hourly rate €</span><input id="labRate" type="number" inputmode="decimal" value="65"></label>
+<label><span data-i18n="parts">Parts €</span><input id="labParts" type="number" inputmode="decimal" value="0"></label></div>
+<div class="row"><label><span data-i18n="vat">VAT %</span><input id="labVat" type="number" inputmode="decimal" value="21"></label>
+<label><span data-i18n="qty">Quantity</span><input id="labQty" type="number" inputmode="numeric" value="1" min="1"></label></div>
+<button class="primary" data-i18n="estimate">Estimate</button></form>
+<div id="labourOut" class="out" aria-live="polite"></div></section>
 
-<section id="tab-dtc" class="tab">
-  <h2>DTC / OBD-II lookup</h2>
-  <p class="source">Source: AutoTools public API. Generic OBD-II meanings — manufacturer-specific codes can differ.</p>
-  <form id="dtcForm">
-    <label>Code or keyword <input id="dtcQ" placeholder="P0300 or misfire" autocomplete="off"></label>
-    <button class="primary">Search DTC</button>
-  </form>
-  <div id="dtcOut" class="out" aria-live="polite"></div>
-</section>
-
-<section id="tab-torque" class="tab">
-  <h2>Torque specs</h2>
-  <p class="source">Source: AutoTools public API. ⚠️ Verify against the official workshop manual before tightening.</p>
-  <form id="torqueForm">
-    <div class="row">
-      <label>Brand <select id="tBrand"><option value="">All brands</option></select></label>
-      <label>Component <select id="tComp"><option value="">All components</option></select></label>
-    </div>
-    <button class="primary">Get torque specs</button>
-  </form>
-  <div id="torqueOut" class="out" aria-live="polite"></div>
-</section>
-
-<section id="tab-oil" class="tab">
-  <h2>Oil specs</h2>
-  <p class="source">Source: AutoTools public API. ⚠️ Verify grade, approval and capacity for the exact engine code.</p>
-  <form id="oilForm">
-    <div class="row">
-      <label>Brand <select id="oBrand"><option value="">Select brand</option></select></label>
-      <label>Model <input id="oModel" placeholder="Clio"></label>
-    </div>
-    <button class="primary">Get oil specs</button>
-  </form>
-  <div id="oilOut" class="out" aria-live="polite"></div>
-</section>
+<section id="tab-fuel" class="tab"><h2 data-i18n="fuelTitle">Fuel economy — EPA (US)</h2>
+<p class="source" data-i18n="fuelSource">Source: fueleconomy.gov (EPA/DOE, free, no key). US models; MPG converted to L/100km. EU WLTP figures differ.</p>
+<form id="fuelForm"><div class="row">
+<label><span data-i18n="year">Year</span><select id="fYear"></select></label>
+<label><span data-i18n="make">Make</span><select id="fMake"></select></label>
+<label><span data-i18n="model">Model</span><select id="fModel"></select></label></div>
+<label><span data-i18n="version">Version / engine</span><select id="fOpt"></select></label>
+<button class="primary" data-i18n="getFuel">Get fuel data</button></form>
+<div id="fuelOut" class="out" aria-live="polite"></div></section>
 </main>
-
-<footer>
-  <p>Sources: <a href="https://vpic.nhtsa.dot.gov/api" target="_blank" rel="noopener">NHTSA vPIC</a> ·
-  <a href="https://www.nhtsa.gov/nhtsa-datasets-and-apis" target="_blank" rel="noopener">NHTSA recalls/complaints</a> ·
-  <a href="https://autotools.brightcoding.dev/docs" target="_blank" rel="noopener">AutoTools public API</a> (attribution required).
-  No OEM repair procedures, wiring diagrams or labour times — those are licensed commercial data.</p>
-</footer>
-<script src="app.js"></script>
-</body>
-</html>
+<footer><p>Sources: <a href="https://opendata.rdw.nl" target="_blank" rel="noopener">RDW Open Data</a> · <a href="https://vpic.nhtsa.dot.gov/api" target="_blank" rel="noopener">NHTSA vPIC</a> · <a href="https://www.nhtsa.gov/nhtsa-datasets-and-apis" target="_blank" rel="noopener">NHTSA</a> · <a href="https://autotools.brightcoding.dev/docs" target="_blank" rel="noopener">AutoTools</a> (attribution) · <a href="https://www.fueleconomy.gov/feg/ws/" target="_blank" rel="noopener">EPA FuelEconomy</a> · <a href="https://ec.europa.eu/safety-gate-alerts/screen/search" target="_blank" rel="noopener">EU Safety Gate</a>. No OEM procedures/wiring/labour times — licensed commercial data.</p></footer>
+<script src="app.js"></script></body></html>

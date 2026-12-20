@@ -1,10 +1,7 @@
-// MecanoData replaces the former QUANT site at this origin.
-// Kill-switch service worker: the old QUANT worker cached its shell under
-// quant-extreme-ai-v* caches, so returning visitors could keep seeing the
-// old site. This worker takes over immediately, deletes every cache,
-// unregisters itself, and reloads open tabs so they fetch MecanoData fresh
-// from the network. MecanoData itself registers no service worker and
-// caches nothing.
+// MecanoData kill-switch service worker.
+// Takes over immediately, deletes every cache, unregisters itself, and
+// reloads open tabs so they fetch MecanoData fresh from the network.
+// MecanoData itself registers no service worker and caches nothing.
 self.addEventListener('install', () => {
   self.skipWaiting();
 });
@@ -20,4 +17,4 @@ self.addEventListener('activate', (event) => {
 });
 
 // No fetch handler: every request goes straight to the network, so no
-// stale QUANT shell or asset can be served while this worker is active.
+// stale shell or asset can be served while this worker is active.
