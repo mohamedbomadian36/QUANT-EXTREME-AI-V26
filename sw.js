@@ -13,7 +13,7 @@
    - Update flow: a new worker waits; the page shows an update banner
      and only then posts SKIP_WAITING (pwa16.js). Bump CACHE on every
      published version or returning phones keep the old shell. */
-var CACHE = 'mecano-shell-v23';
+var CACHE = 'mecano-shell-v28';
 var CORE = [
   './',
   'index.html',
@@ -22,7 +22,7 @@ var CORE = [
   'electric.js', 'pids.js', 'sources2.js', 'ux2.js', 'dtc-offline.js',
   'fitment.js', 'nearby.js', 'diag14.js', 'sources3.js', 'polish14.js',
   'dossier15.js', 'pwa16.js', 'inspect17.js', 'wave17.js', 'ac18.js', 'adas18.js',
-  'keys19.js', 'tyres19.js', 'brakes20.js', 'engine20.js', 'trans21.js', 'susp21.js', 'exhaust22.js', 'inject22.js', 'cool23.js', 'start23.js'
+  'keys19.js', 'tyres19.js', 'brakes20.js', 'engine20.js', 'trans21.js', 'susp21.js', 'exhaust22.js', 'inject22.js', 'cool23.js', 'start23.js', 'lights24.js', 'oils24.js', 'body25.js', 'comfort25.js', 'can26.js', 'safety26.js', 'tow27.js', 'tools27.js', 'buy28.js', 'parts28.js'
 ];
 var OPTIONAL = [
   'manifest.json',

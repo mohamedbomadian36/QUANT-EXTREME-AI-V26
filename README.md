@@ -363,3 +363,102 @@ Tests: test-v13.mjs added.
 - Publish step (only when Mohamed approves): previous list
   + cool23.js start23.js (sw.js included). Still unpublished:
   v14–v23 files + binary icons (GitHub web upload needed).
+
+## v24 (2026-12-20, local, NOT published) — lighting/visibility + lubrication/fluids
+- lights24.js (44th tab 💡 Lighting & visibility): halogen/xenon
+  HID (HV igniter warning)/LED/matrix, aim/levelling concept
+  (user-entered values only), DRL, indicators/flash-rate, brake/
+  reverse/fog/plate/interior lamps, wipers/washer, demist/heated
+  screen/mirrors, rain/light sensors, trailer lighting, 12-fault
+  checklist. Calculators: lamp current/power, voltage-drop power
+  %, series/parallel resistance, washer dilution, wiper sweep
+  frequency, lux inverse-square, beam drop from user-entered
+  slope/angle. Darija gloss, GENERIC—NOT OEM, no network,
+  localStorage mecano_lights24_v1.
+- oils24.js (45th tab 🛢️ Lubrication & fluids): SAE grades and
+  ACEA/API explained (spec manual-only, no recommendation), level/
+  consumption/pressure (stop engine), sludge, filter/bypass,
+  drain plug, gearbox/ATF/CVT/DCT/brake/steering fluids, grease,
+  mixing warnings, disposal, 12-fault checklist. Calculators:
+  consumption L/1000km vs user-entered limit, top-up from dipstick
+  span, KV40/KV100 ratio concept, change cost, interval due,
+  partial-change dilution, grease quantity. Darija gloss,
+  GENERIC—NOT OEM, no network, localStorage mecano_oils24_v1.
+- Integration: 45 tabs, Darija nav + global search, sw cache
+  `mecano-shell-v24` + both modules precached; older tab-count
+  tests 43→45.
+- Tests: test-lights24 (866) + test-oils24 (796) + test-v24
+  integration; all suites pass (see run log).
+- Publish step (only when Mohamed approves): previous list
+  + lights24.js oils24.js (sw.js included). Still unpublished:
+  v14–v24 files + binary icons (GitHub web upload needed).
+
+## v25 (2026-12-20, local, NOT published) — body/glass + comfort/body electrics
+- Note: v24 was published 2026-12-20 (parent push); v25 is local only.
+- body25.js (46th tab 🚪 Body, doors, glass & seals): panel gaps/
+  hinges/latches, seals + hose-test water-leak diagnosis, drains,
+  wind noise, tempered/laminated glass, windscreen + ADAS note,
+  corrosion types/treatment concept, paint codes, child locks,
+  tailgate struts, jacking/towing/roof-load concepts (manual
+  only), 12-fault checklist. Calculators: panel-gap verdict vs
+  user target/tolerance, seal compression %, roof-load check,
+  corrosion area, door-drop verdict, leak rate, mm/inch. Darija
+  gloss, GENERIC—NOT OEM, no network, localStorage
+  mecano_body25_v1. SRS/pretensioners specialist only.
+- comfort25.js (47th tab 🪟 Comfort & body electrics): central
+  locking (no bypass), electric windows/anti-pinch/relearn
+  concept, mirrors, seats/heated/memory, horn, interior lights,
+  12V/USB, infotainment basics, parking sensors/camera, sunroof,
+  alarm/keyless concepts (no bypass), BCM/LIN/CAN, 12-fault
+  checklist. Calculators: motor vs user fuse verdict (never
+  uprate), heater P=V²/R, voltage drop, parasitic-drain budget,
+  relay coil, duty cycle. Darija gloss, GENERIC—NOT OEM, no
+  network, localStorage mecano_comfort25_v1.
+- Integration: 47 tabs, Darija nav + global search, sw cache
+  `mecano-shell-v25` + both modules precached; older tab-count
+  tests 45→47.
+- Tests: test-body25 (771) + test-comfort25 (798) + test-v25
+  integration; all suites pass (see run log).
+- Publish step (only when Mohamed approves): previous list
+  + body25.js comfort25.js (sw.js included). Binary icons still
+  need GitHub web upload.
+
+## v26 (2026-12-20, local, NOT published) — CAN/LIN + SRS safety
+- can26.js (48th tab 🔌 CAN/LIN network): CAN-H/L, dominant/
+  recessive, termination concept (verify only), gateway, LIN,
+  CAN FD/FlexRay/Ethernet concepts, testing/repair concepts,
+  12-fault checklist. Calculators: bit time, frame time, bus
+  load %, termination parallel/check vs user values, differential
+  voltage, voltage divider, wire resistance/drop, sample point,
+  parasitic budget. Darija gloss, GENERIC—NOT OEM, no pinouts,
+  no network, localStorage mecano_can26_v1. Never probe SRS;
+  HV orange specialist only.
+- safety26.js (49th tab 🛡️ SRS & occupant safety): SRS concept
+  specialist-only (never probe/bypass, no wait times stated —
+  manual only), seatbelts, ISOFIX/child seats, warning-lamp
+  glossary, after-crash concept, 12-fault checklist.
+  Calculators: kinetic energy, speed-energy ratio, stopping
+  distance, child-seat generic band (maker+law), belt webbing
+  verdict, lamp priority sorter. Darija gloss, GENERIC—NOT OEM,
+  no network, localStorage mecano_safety26_v1.
+- Integration: 49 tabs, Darija nav + global search, sw cache
+  `mecano-shell-v26` + both modules precached; older tab-count
+  tests 47→49.
+- Tests: test-can26 (845) + test-safety26 (861) + test-v26 (22);
+  all 50 suites pass.
+- Publish step (only when Mohamed approves): previous list
+  + can26.js safety26.js (sw.js included). Binary icons still
+  need GitHub web upload.
+
+
+## v27 (local, NOT published)
+- 🚚 Towing, trailer & load (`tow27.js`): towbar types, nose weight, O1/O2 concept, braked/unbraked, 7/13-pin generic, payload/GVW/GTW, roof load, coupling sequence, snaking. Calculators: payload remaining, nose-weight %, combined mass vs user GTW, plug amps, axle split. GENERIC—VERIFY, limits only from plates/manual/law.
+- 🧰 Tools & measurement (`tools27.js`): torque wrench/calibration, multimeter CAT, clamp meter, dial indicator, micrometer/caliper/feeler, compression/leakdown/smoke/borescope, lift/stands safety, PPE. Calculators: torque/pressure/feeler conversions, crowfoot, voltage divider, calibration due. GENERIC—VERIFY.
+- 51 tabs; sw cache `mecano-shell-v27`, both modules precached offline. Darija nav + global search entries added.
+- Publish (only on Mohamed approval): previous list + `tow27.js tools27.js` with `sw.js`; binary icons still need GitHub web upload.
+
+## v28 (local, NOT published)
+- 🔍 Used-car buying & pre-purchase check (`buy28.js`): documents/VIN, cold start, inspection, road test, seller questions/red flags, 18-item persisted OK/Issue/N-A checklist with critical-item verdicts (not a guarantee). Calculators: total cost of ownership, depreciation (user %), km/year, price per remaining km, repair reserve, offer budget. GENERIC—VERIFY, no market values/OEM/legal advice; official channels only for finance/stolen checks.
+- 🧩 Parts identification, quality & ordering (`parts28.js`): OE/OEM/aftermarket/reman/used concepts, OE numbers/cross-refs, handedness/axle pairs, core charge, counterfeit flags, ordering/receiving checklists, persisted per-part order notes. Calculators: compare offers, VAT, markup/margin, discount, quantity/unit price, break-even. GENERIC—VERIFY, no brand rankings/invented numbers.
+- 53 tabs; sw cache `mecano-shell-v28`, both modules precached offline. Darija nav + global search entries added.
+- Publish (only on Mohamed approval): previous list + `buy28.js parts28.js` with `sw.js`; binary icons still need GitHub web upload.
