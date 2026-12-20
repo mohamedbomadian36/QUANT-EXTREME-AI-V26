@@ -71,7 +71,7 @@ window.MecanoGarage=api;
 
 /* ---------------- DOM ---------------- */
 const $=id=>document.getElementById(id);
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 if(!$('tab-garage'))return;
 let store;
 try{store=sanitizeStore(JSON.parse(localStorage.getItem(KEY)||'null'));}catch(e){store=emptyStore();}

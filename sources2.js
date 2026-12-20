@@ -198,10 +198,17 @@ function field(id, label, value, attrs) {
 }
 function fetchJson(url) {
   if (typeof fetch !== 'function') return Promise.reject(new Error('fetch not available'));
-  return fetch(url, { headers: { Accept: 'application/json' } }).then(function (r) {
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return r.json();
-  });
+  var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  var timer = ctl ? setTimeout(function () { ctl.abort(); }, 15000) : null;
+  return fetch(url, { headers: { Accept: 'application/json' }, signal: ctl ? ctl.signal : undefined })
+    .then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (d) { if (timer) clearTimeout(timer); return d; },
+      function (e) {
+        if (timer) clearTimeout(timer);
+        throw new Error(e && e.name === 'AbortError' ? 'Timed out (15s) — check connection' : (e && e.message ? e.message : e));
+      });
 }
 function loading(el, id, msg) {
   var n = el.querySelector('#' + id);
@@ -531,6 +538,7 @@ function renderSources2(el) {
       if (!titles.length) { setHtml(el, 's2WikiOut', '<div class="card">No Wikipedia article found for that name.</div>'); return null; }
       return fetchJson(wikiSummaryUrl(titles[0])).then(function (s) {
         var url = s && s.content_urls && s.content_urls.desktop && s.content_urls.desktop.page;
+        if (url && !/^https:\/\//.test(url)) url = null;
         setHtml(el, 's2WikiOut', '<div class="card"><h3>' + esc(s.title || titles[0]) + '</h3>' +
           (s.description ? '<p class="muted">' + esc(s.description) + '</p>' : '') +
           '<p>' + esc(s.extract || '') + '</p>' +

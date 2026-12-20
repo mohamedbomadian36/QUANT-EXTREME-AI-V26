@@ -298,7 +298,9 @@ function renderElectric(el) {
     setOut(el, 'evLiveOut', 'Checking NHTSA live…');
     var url = 'https://api.nhtsa.gov/recalls/recallsByVehicle?make=' + encodeURIComponent(make.trim()) +
       '&model=' + encodeURIComponent(model.trim()) + '&modelYear=' + encodeURIComponent(year.trim());
-    fetch(url).then(function (r) {
+    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 15000) : null;
+    fetch(url, { signal: ctl ? ctl.signal : undefined }).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
     }).then(function (d) {
@@ -306,8 +308,9 @@ function renderElectric(el) {
       var first = list.length ? ' First: ' + String(list[0].Component || list[0].component || 'see NHTSA') + '.' : '';
       setOut(el, 'evLiveOut', 'NHTSA (US): ' + list.length + ' recall campaign(s) for that make/model/year.' + first +
         ' Confirm by VIN with the manufacturer — EU cars also check EU Safety Gate.');
-    }).catch(function (e) {
-      setOut(el, 'evLiveOut', 'Live check failed (' + (e && e.message ? e.message : 'offline') + ') — use the NHTSA link above. No data invented.');
+    }).then(function () { if (timer) clearTimeout(timer); }, function (e) { if (timer) clearTimeout(timer); throw e; })
+    .catch(function (e) {
+      setOut(el, 'evLiveOut', 'Live check failed (' + (e && e.name === 'AbortError' ? 'timed out 15s' : (e && e.message ? e.message : 'offline')) + ') — use the NHTSA link above. No data invented.');
     });
   });
 }

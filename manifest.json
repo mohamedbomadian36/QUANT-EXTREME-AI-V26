@@ -1,15 +1,20 @@
 {
-  "name": "QUANT EXTREME AI V134",
-  "short_name": "QUANT AI",
-  "description": "Paper-trading terminal: live prices, AI scanner, server robot, real server backtest, V134 Marketplace easy to find (sidebar, dashboard, mobile Shop), stronger paper robot, dashboard on load. Virtual money only.",
-  "lang": "en",
-  "dir": "ltr",
-  "start_url": "./index.html",
+  "name": "MecanoData \u2014 live free automotive data",
+  "short_name": "MecanoData",
+  "description": "Workshop data for mechanics from free public APIs: plate RDW, VIN, recalls, DTC, diagnostics, garage job cards. Not OEM / HaynesPro / Autodata data.",
+  "id": "./",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait-primary",
-  "background_color": "#060b12",
-  "theme_color": "#060b12",
+  "orientation": "portrait",
+  "background_color": "#0f141a",
+  "theme_color": "#0f141a",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": [
+    "utilities",
+    "productivity"
+  ],
   "icons": [
     {
       "src": "icons/icon-192.png",
@@ -24,54 +29,27 @@
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png",
+      "src": "icons/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     }
   ],
-  "id": "./index.html",
-  "categories": [
-    "finance",
-    "productivity"
-  ],
-  "display_override": [
-    "standalone",
-    "minimal-ui"
-  ],
   "shortcuts": [
     {
-      "name": "Dashboard",
-      "short_name": "Dashboard",
-      "url": "./index.html#view=dashboard",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192"
-        }
-      ]
+      "name": "DTC offline codes",
+      "short_name": "DTC offline",
+      "url": "./#tab=dtcoffline"
     },
     {
-      "name": "Smart Trade",
-      "short_name": "Trade",
-      "url": "./index.html#view=trade",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192"
-        }
-      ]
+      "name": "Plate NL (RDW)",
+      "short_name": "Plate NL",
+      "url": "./#tab=plate"
     },
     {
-      "name": "Paper Robot",
-      "short_name": "Robot",
-      "url": "./index.html#view=bots",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192"
-        }
-      ]
+      "name": "Garage job cards",
+      "short_name": "Garage",
+      "url": "./#tab=garage"
     }
   ]
 }

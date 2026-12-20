@@ -22,9 +22,13 @@ function rdwUrl(select,where,group,order,limit){
   return RDW+'?'+p.toString();
 }
 async function getJSON(url){
-  const r=await fetch(url,{headers:{Accept:'application/json'}});
-  if(!r.ok)throw new Error('HTTP '+r.status+' '+new URL(url).hostname);
-  return r.json();
+  const ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+  const timer=ctl?setTimeout(()=>ctl.abort(),15000):null;
+  try{const r=await fetch(url,{headers:{Accept:'application/json'},signal:ctl?ctl.signal:undefined});
+    if(!r.ok)throw new Error('HTTP '+r.status+' '+new URL(url).hostname);
+    return await r.json();
+  }catch(e){throw new Error(e&&e.name==='AbortError'?'Timed out (15s) — check connection':(e.message||e));}
+  finally{if(timer)clearTimeout(timer);}
 }
 function cacheGet(key,ttlMs){
   try{const raw=localStorage.getItem('mecano_cat_'+key);if(!raw)return null;
@@ -93,8 +97,8 @@ async function cmRecalls(make,model,year){
   const q=new URLSearchParams({make,model,year:String(year||'')});
   const d=await getJSON(CM+'?'+q);
   return {count:d.unitedStates?.count??0,campaigns:d.unitedStates?.campaigns||[],
-    other:(d.otherRegisters||[]).map(x=>({title:x.title,url:x.url})),
-    pages:(d.pages||[]).map(x=>({title:x.title,url:x.url})),source:d.source||'CarsMultiverse',license:d.license||''};
+    other:(d.otherRegisters||[]).filter(x=>x&&/^https?:\/\//.test(x.url||'')).map(x=>({title:x.title,url:x.url})),
+    pages:(d.pages||[]).filter(x=>x&&/^https?:\/\//.test(x.url||'')).map(x=>({title:x.title,url:x.url})),source:d.source||'CarsMultiverse',license:d.license||''};
 }
 async function cmNlModels(){
   return cached('cm_nl_models',7*864e5,async()=>{
@@ -156,7 +160,7 @@ function renderCatalog(el){
       '<tr><th>🇳🇱 RDW personenauto register</th><td>'+(t?fmt(t.cars)+' cars · '+fmt(t.makes)+' makes · '+fmt(t.models)+' model variants':'unavailable')+'</td></tr>'+
       '<tr><th>🇺🇸 NHTSA vPIC car makes</th><td>'+(ok(vp)?fmt(ok(vp).length)+' makes (US market — Dacia/Skoda/SEAT absent)':'unavailable')+'</td></tr>'+
       '<tr><th>🔧 AutoTools makes list</th><td>'+(ok(at)?fmt(ok(at).length)+' makes listed, but detailed vehicle records are very few — check before trusting':'unavailable')+'</td></tr>'+
-       '<tr><th>🌍 CarsMultiverse NL/EU</th><td>'+(ok(cm)?fmt(ok(cm).length)+' makes · '+fmt(ok(cm).reduce((a,m)=>a+m.models.length,0))+' recall-register models + recalls by make/model/year (confirm by VIN)':'unavailable')+'</td></tr></table>'+
+       '<tr><th>🌍 CarsMultiverse NL/EU</th><td>'+(ok(cm)?fmt(ok(cm).length)+' makes · '+fmt(ok(cm).reduce((a,m)=>a+((m&&m.models)||[]).length,0))+' recall-register models + recalls by make/model/year (confirm by VIN)':'unavailable')+'</td></tr></table>'+
       '<p class="muted">Merged make list below = RDW ∪ vPIC ∪ AutoTools, deduplicated. RDW count = cars registered in NL, a good proxy for the EU fleet — not world production.</p>';
     allMakes=mergeMakes([ok(rdw)||[],ok(vp)||[],ok(at)||[],(ok(cm)||[]).map(m=>({name:m.name,key:m.key,source:'CarsMultiverse NL'}))]);
     drawMakes('');
@@ -220,7 +224,7 @@ function renderCatalog(el){
     out.querySelector('#catAtDetail').onclick=async()=>{
       const o=out.querySelector('#catDetailOut');o.innerHTML='<p>⏳ AutoTools…</p>';
       try{const r=await atSearch(make+' '+model);
-        o.innerHTML='<p class="muted">AutoTools detailed records: '+r.total+' (catalogue is small — 0 is common for EU models, that is honest, not an error).</p>'+
+        o.innerHTML='<p class="muted">AutoTools detailed records: '+esc(r.total)+' (catalogue is small — 0 is common for EU models, that is honest, not an error).</p>'+
           r.rows.map(v=>'<div class="card"><h3>'+esc([v.year,v.make,v.name,v.trim].filter(Boolean).join(' '))+'</h3><span class="badge">'+esc(v.engine||'')+'</span></div>').join('');
       }catch(e){o.innerHTML='<p class="err">❌ '+esc(e.message)+'</p>';}};
     out.querySelector('#catRecalls').onclick=async()=>{
@@ -229,7 +233,7 @@ function renderCatalog(el){
       o.innerHTML='<p>⏳ CarsMultiverse recalls…</p>';
       try{const r=await cmRecalls(make,model,year());
         o.innerHTML='<p class="muted">Source: '+esc(r.source)+' · '+esc(r.license)+' · campaign match ≠ this VIN unrepaired, confirm by VIN.</p>'+
-          '<p><strong>US campaigns: '+r.count+'</strong></p>'+
+          '<p><strong>US campaigns: '+esc(r.count)+'</strong></p>'+
           r.campaigns.slice(0,10).map(c=>'<details><summary>'+esc(c.campaign||'')+' · '+esc(c.component||'')+'</summary><p>'+esc(c.summary||'')+'</p><p><strong>Remedy:</strong> '+esc(c.remedy||'')+'</p></details>').join('')+
           (r.other.length?'<p><strong>Other registers:</strong></p>'+r.other.map(x=>'<p><a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+' ↗</a></p>').join(''):'')+
           (r.pages.length?r.pages.map(x=>'<p><a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+' ↗</a></p>').join(''):'');
@@ -245,7 +249,7 @@ function renderCatalog(el){
         (rdw.value.map(m=>'<button type="button" class="chipbtn" data-smake="'+esc(m.make)+'" data-smodel="'+esc(m.name)+'">'+esc(m.make)+' '+esc(m.name)+' <span class="muted">'+fmt(m.count)+' NL · '+esc(m.firstYear)+'–'+esc(m.lastYear)+'</span></button>').join(' ')||'<p class="muted">None in NL register.</p>')+'</div>';
     }else html+='<div class="card err">RDW failed: '+esc(rdw.reason.message)+'</div>';
     if(at.status==='fulfilled'){
-      html+='<div class="card"><h3>🔧 AutoTools detailed: '+at.value.total+'</h3>'+
+      html+='<div class="card"><h3>🔧 AutoTools detailed: '+esc(at.value.total)+'</h3>'+
         (at.value.rows.map(v=>'<p>'+esc([v.year,v.make,v.name,v.trim,v.engine].filter(Boolean).join(' '))+'</p>').join('')||'<p class="muted">No detailed record — common for EU models.</p>')+'</div>';
     }else html+='<div class="card err">AutoTools failed: '+esc(at.reason.message)+'</div>';
     out.innerHTML=html;

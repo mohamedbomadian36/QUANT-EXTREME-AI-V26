@@ -166,7 +166,7 @@ function renderWorkshop(){
 }
 /* measurements log v8 */
 function renderMeasurements(){
- const el=$('measureOut');if(!el)return;const list=store.get('mecano_measurements',[]);
+ const el=$('measureOut');if(!el)return;const list=store.get('mecano_measurements',[]).filter(m=>m&&typeof m==='object');
  el.innerHTML=list.length?list.slice().reverse().map((m,n)=>'<div class="card"><strong>'+esc(m.what)+'</strong> '+esc(m.value)+' <span class="muted">'+esc(m.when)+(vehicle?' · '+esc(vehicleLabel(vehicle)):'')+'</span> <button type="button" data-del-measure="'+(list.length-1-n)+'">Delete</button></div>').join(''):'<p class="muted">No measurements saved. Log battery V, compression, fuel pressure, temps…</p>';
  el.querySelectorAll('[data-del-measure]').forEach(b=>b.onclick=()=>{list.splice(+b.dataset.delMeasure,1);store.set('mecano_measurements',list);renderMeasurements();});
 }
@@ -179,9 +179,9 @@ function printSheet(title,text){
 function renderHome(){
  const el=$('homeOut');if(!el)return;
  let garage={cars:[],jobs:[],estimates:[]};try{garage=JSON.parse(localStorage.getItem('mecano_garage_v4'))||garage;}catch(e){}
- const jobs=Array.isArray(garage.jobs)?garage.jobs:[];const count=s=>jobs.filter(j=>j.status===s).length;
+ const jobs=Array.isArray(garage.jobs)?garage.jobs:[];const count=s=>jobs.filter(j=>j&&j.status===s).length;
  el.innerHTML='<div class="grid2">'
- +'<div class="card"><h3>🚗 Active vehicle</h3><p class="big">'+esc(vehicleLabel(vehicle))+'</p><p class="muted">'+(vehicle?(vehicle.plate||'')+' '+(vehicle.engine||'engine code not confirmed'):'Identify by plate, VIN or search')+'</p></div>'
+ +'<div class="card"><h3>🚗 Active vehicle</h3><p class="big">'+esc(vehicleLabel(vehicle))+'</p><p class="muted">'+(vehicle?esc(vehicle.plate||'')+' '+esc(vehicle.engine||'engine code not confirmed'):'Identify by plate, VIN or search')+'</p></div>'
  +'<div class="card"><h3>🧰 Garage today</h3><p>📥 To do '+count('todo')+' · 🔧 In progress '+count('in-progress')+' · ⏳ Waiting parts '+count('waiting-parts')+' · ✅ Done '+count('done')+'</p><p class="muted">'+(Array.isArray(garage.cars)?garage.cars:[]).length+' customer cars · '+(Array.isArray(garage.estimates)?garage.estimates:[]).length+' estimates (local only)</p></div></div>'
  +'<div class="chips"><button type="button" data-home-go="plate">🇳🇱 Plate / APK</button><button type="button" data-home-go="dtc">⚠️ DTC</button><button type="button" data-home-go="diag">🩺 Guided diagnosis</button><button type="button" data-home-go="service">🧴 Service data</button><button type="button" data-home-go="repair">🔧 Repair guides</button><button type="button" data-home-go="garage">🧰 Job cards</button></div>'
  +'<div class="card"><h3>Data sources — live &amp; honest</h3><p>RDW NL register · NHTSA vPIC/recalls/complaints/safety · AutoTools catalogue/DTC/torque/oil/parts · EPA fuel. Generic guides are workshop knowledge, <strong>not OEM/Autodata/HaynesPro licensed data</strong> (no OEM wiring diagrams, labour times or procedures).</p></div>';
@@ -216,8 +216,10 @@ document.addEventListener('DOMContentLoaded',()=>{
  el.innerHTML='<div class="card"><h3>🛢️ Fluid capacities — GENERIC ranges</h3><p class="warn">Fill gradually, confirm level by dipstick/plug/marks. Not exact fill quantity.</p><table>'+fluids.map(f=>'<tr><th>'+f[0]+'</th><td>'+f[1]+'</td></tr>').join('')+'</table></div>'
  +'<div class="card"><h3>🔩 Generic torque — non-critical steel only</h3><p class="warn">Critical fasteners (head, crank, flywheel, hub, airbag, HV): OEM procedure only, never generic.</p><table>'+torque.map(f=>'<tr><th>'+f[0]+'</th><td>'+f[1]+'</td></tr>').join('')+'</table></div>'
  +'<div class="card"><h3>✅ My verified OEM values</h3><p class="muted">Save values YOU verified in official manual, with source. Stored local only.</p><form id="oemForm"><div class="row"><label>Item<input id="oemItem" placeholder="Wheel torque Golf CLHA"></label><label>Value<input id="oemValue" placeholder="120 Nm"></label><label>Source<input id="oemSource" placeholder="VW manual / handbook p."></label></div><button class="primary">Save verified value</button></form><div id="oemOut"></div></div>';
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const render=()=>{let list=[];try{list=JSON.parse(localStorage.getItem('mecano_oem_values'));if(!Array.isArray(list))list=[]}catch(e){}
-  document.getElementById('oemOut').innerHTML=list.map((x,i)=>'<p><span class="badge good">USER-VERIFIED</span> <strong>'+x.item+'</strong>: '+x.value+' <span class="muted">'+x.source+' · '+x.when+'</span> <button type="button" data-oem-del="'+i+'">Delete</button></p>').join('');
+  list=list.filter(x=>x&&typeof x==='object');
+  document.getElementById('oemOut').innerHTML=list.map((x,i)=>'<p><span class="badge good">USER-VERIFIED</span> <strong>'+esc(x.item)+'</strong>: '+esc(x.value)+' <span class="muted">'+esc(x.source)+' · '+esc(x.when)+'</span> <button type="button" data-oem-del="'+i+'">Delete</button></p>').join('');
   document.querySelectorAll('[data-oem-del]').forEach(b=>b.onclick=()=>{list.splice(+b.dataset.oemDel,1);try{localStorage.setItem('mecano_oem_values',JSON.stringify(list));}catch(e){}render();});};
  render();
  document.getElementById('oemForm').onsubmit=e=>{e.preventDefault();let list=[];try{list=JSON.parse(localStorage.getItem('mecano_oem_values'));if(!Array.isArray(list))list=[]}catch(err){}
@@ -230,13 +232,15 @@ document.addEventListener('DOMContentLoaded',()=>{
  const form=document.getElementById('euRecallForm');if(!form)return;
  form.onsubmit=async e=>{e.preventDefault();el.innerHTML='<div class="card">⏳ Loading recalls…</div>';
   const q=new URLSearchParams({make:document.getElementById('erMake').value,model:document.getElementById('erModel').value,year:document.getElementById('erYear').value});
-  try{const r=await fetch('https://carsmultiverse.com/api/v1/vehicle?'+q);if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();
-   const esc2=s=>String(s??'').replace(/[<>&"]/g,'');
+  const esc2=s=>String(s??'').replace(/[<>&"]/g,'');
+  const ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+  const timer=ctl?setTimeout(()=>ctl.abort(),15000):null;
+  try{const r=await fetch('https://carsmultiverse.com/api/v1/vehicle?'+q,{signal:ctl?ctl.signal:undefined});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();
    let html='<div class="card"><h3>Recalls — CarsMultiverse (EU Safety Gate/RDW/DVSA/NHTSA registers)</h3><p class="muted">Campaign match ≠ this VIN unrepaired. Confirm by VIN with dealer.</p>';
    const walk=(o,depth)=>{if(depth>3||!o||typeof o!=='object')return'';let out='';
     if(Array.isArray(o))return o.slice(0,20).map(x=>walk(x,depth+1)).join('');
     if(o.campaign||o.component){out+='<p><strong>'+esc2(o.campaign||'')+' '+esc2(o.component||'')+'</strong><br>'+esc2(o.summary||o.consequence||'')+(o.remedy?'<br><em>Remedy: '+esc2(o.remedy)+'</em>':'')+'</p>';}
     for(const v of Object.values(o))out+=walk(v,depth+1);return out;};
    html+=walk(d,0)||'<p>No campaigns returned.</p>';el.innerHTML=html+'</div>';
-  }catch(err){el.innerHTML='<div class="card err">❌ '+err.message+'</div>';}};
+  }catch(err){el.innerHTML='<div class="card err">❌ '+esc2(err&&err.name==='AbortError'?'Timed out (15s) — check connection':(err.message||err))+'</div>';}finally{if(timer)clearTimeout(timer);}};
 });

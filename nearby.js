@@ -296,7 +296,9 @@ function renderNearby(el) {
       return;
     }
     setHtml(el, 'nbWikiOut', '<div class="card">⏳ Searching Wikidata…</div>');
-    fetch(wikidataSearchUrl(q), { headers: { Accept: 'application/json' } })
+    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 15000) : null;
+    fetch(wikidataSearchUrl(q), { headers: { Accept: 'application/json' }, signal: ctl ? ctl.signal : undefined })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (d) {
         var rows = parseWikidata(d);
@@ -311,8 +313,9 @@ function renderNearby(el) {
               '<a href="' + esc(r.url) + '" target="_blank" rel="noopener">Wikidata ' + esc(r.id) + ' ↗</a></div>';
           }).join(''));
       })
+      .then(function () { if (timer) clearTimeout(timer); }, function (e) { if (timer) clearTimeout(timer); throw e; })
       .catch(function (e) {
-        setHtml(el, 'nbWikiOut', '<div class="card err">❌ ' + esc(e && e.message ? e.message : e) +
+        setHtml(el, 'nbWikiOut', '<div class="card err">❌ ' + esc(e && e.name === 'AbortError' ? 'Timed out (15s) — check connection' : (e && e.message ? e.message : e)) +
           '<br><span class="muted">Wikidata unreachable right now. No data was invented — try again later.</span></div>');
       });
   });
