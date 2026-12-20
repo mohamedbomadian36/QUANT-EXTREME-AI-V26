@@ -6,14 +6,21 @@ const RDW='https://opendata.rdw.nl/resource/m9d7-ebf2.json';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+document.querySelectorAll('#tabs button').forEach(b=>{b.setAttribute('role','tab');b.setAttribute('aria-controls','tab-'+b.dataset.tab);b.setAttribute('aria-selected',b.classList.contains('active')?'true':'false');});
+document.querySelectorAll('.tab').forEach(x=>x.setAttribute('role','tabpanel'));
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('clickable')){e.preventDefault();e.target.click();}});
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('active',x===b));
+  document.querySelectorAll('#tabs button').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-selected',x===b?'true':'false');});
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.id==='tab-'+b.dataset.tab));
-  window.scrollTo({top:0});
+  const nav=$('tabs');try{nav.scrollTo({left:b.offsetLeft-(nav.clientWidth-b.offsetWidth)/2,behavior:'smooth'});}catch(e){}
+  window.scrollTo({top:Math.max(0,nav.offsetTop-2)});
 });
 
 async function getJSON(url){
-  const r=await fetch(url,{headers:{Accept:'application/json'}});
+  const ctl=('AbortController' in window)?new AbortController():null;
+  const timer=ctl?setTimeout(()=>ctl.abort(),15000):null;
+  let r;try{r=await fetch(url,{headers:{Accept:'application/json'},signal:ctl?ctl.signal:undefined});}catch(e){if(timer)clearTimeout(timer);throw new Error(e&&e.name==='AbortError'?'Timed out (15s) — check connection':(e.message||e));}
+  if(timer)clearTimeout(timer);
   if(!r.ok) throw new Error('HTTP '+r.status+' from '+new URL(url).hostname);
   return r.json();
 }
@@ -55,7 +62,7 @@ $('vehicleForm').onsubmit=async e=>{
     if(!list.length){out.innerHTML='<div class="card">No vehicles found in AutoTools catalogue for that search. Try fewer filters (e.g. “bmw 320d”).</div>';return;}
     saveRecent($('vQ').value.trim()||vMakeVal);
     out.innerHTML='<p class="muted">Source: AutoTools · '+(d.meta?.total??list.length)+' result(s). Tap a vehicle for engine / oil / maintenance sections if on record.</p>'+
-      list.map(v=>'<div class="card clickable" data-vid="'+esc((v.api_url||'').split('/').pop()||v.id)+'"><h3>'+esc([v.year,v.make,v.model,v.trim].filter(Boolean).join(' '))+'</h3>'+
+      list.map(v=>'<div class="card clickable" role="button" tabindex="0" data-vid="'+esc((v.api_url||'').split('/').pop()||v.id)+'"><h3>'+esc([v.year,v.make,v.model,v.trim].filter(Boolean).join(' '))+'</h3>'+
         [v.engine_code||v.engine,v.fuel_type,v.body_type,v.transmission,v.power_hp?v.power_hp+' hp':''].filter(Boolean).map(x=>'<span class="badge">'+esc(x)+'</span>').join('')+
         '</div>').join('');
     out.querySelectorAll('[data-vid]').forEach(c=>c.onclick=()=>vehicleDetail(c.dataset.vid,out));
@@ -135,7 +142,7 @@ $('dtcForm').onsubmit=async e=>{
     const list=await getJSON(AT+'/api/obd/search?q='+encodeURIComponent(q));
     if(!Array.isArray(list)||!list.length){out.innerHTML='<div class="card">No DTC found. Try an exact code like P0300.</div>';return;}
     out.innerHTML='<p class="muted">Source: AutoTools · tap a code for causes, symptoms, checks and tools.</p>'+
-      list.map(c=>'<div class="card clickable" data-code="'+esc(c.code)+'"><h3>'+esc(c.code)+' — '+esc(c.meaning)+'</h3><span class="badge">'+esc(c.system||'')+'</span><p>'+esc(c.description||'')+'</p></div>').join('');
+      list.map(c=>'<div class="card clickable" role="button" tabindex="0" data-code="'+esc(c.code)+'"><h3>'+esc(c.code)+' — '+esc(c.meaning)+'</h3><span class="badge">'+esc(c.system||'')+'</span><p>'+esc(c.description||'')+'</p></div>').join('');
     out.querySelectorAll('[data-code]').forEach(c=>c.onclick=async()=>{
       loading(out,'Loading '+c.dataset.code+'…');
       try{const d=await getJSON(AT+'/api/obd/'+encodeURIComponent(c.dataset.code));
@@ -355,7 +362,7 @@ const I18N_AR={
  fuelTitle:'استهلاك الوقود — EPA (أمريكا)',fuelSource:'المصدر: fueleconomy.gov (EPA/DOE، مجاني). موديلات أمريكية؛ MPG محولة لـL/100km. أرقام WLTP الأوروبية مختلفة.',
  year:'السنة',make:'الماركة',model:'الموديل',version:'النسخة / المحرك',getFuel:'جيب بيانات الوقود'
 };
-const NAV_AR={vehicle:'🚗 سيارة',plate:'🇳🇱 بلاكة NL',vin:'🔢 VIN',dtc:'⚠️ أكواد DTC',torque:'🔩 العزم',oil:'🛢️ الزيت',learn:'📚 البياسات',eu:'🇪🇺 أوروبا',fuse:'⚡ فيوز/أسلاك',labour:'⏱️ الوقت',fuel:'⛽ الوقود',garage:'🧰 الورشة'};
+const NAV_AR={catalog:'🌍 جميع السيارات',diagrams:'🧩 مخططات/فيوز',electric:'⚡ كهرباء/EV',mechanic:'📐 بيانات الميكانيك',home:'🏠 الرئيسية',diag:'🩺 تشخيص',service:'🧴 صيانة',repair:'🔧 إصلاح',vehicle:'🚗 سيارة',plate:'🇳🇱 بلاكة NL',vin:'🔢 VIN',dtc:'⚠️ أكواد DTC',torque:'🔩 العزم',oil:'🛢️ الزيت',learn:'📚 البياسات',eu:'🇪🇺 أوروبا',fuse:'⚡ فيوز/أسلاك',labour:'⏱️ الوقت',fuel:'⛽ الوقود',garage:'🧰 الورشة',pids:'📟 بيانات حية PIDs',sources2:'🆕 مصادر 2',dtcoffline:'📴 أكواد بلا إنترنت',fitment:'💡 لمبات/بطارية',nearby:'📍 قريب مني'};
 const NAV_EN={};document.querySelectorAll('#tabs button').forEach(b=>NAV_EN[b.dataset.tab]=b.textContent);
 const I18N_EN={};document.querySelectorAll('[data-i18n]').forEach(el=>I18N_EN[el.dataset.i18n]=el.innerHTML);
 function setLang(lang){
@@ -363,7 +370,7 @@ function setLang(lang){
   document.documentElement.lang=ar?'ar':'en';document.documentElement.dir=ar?'rtl':'ltr';
   document.querySelectorAll('[data-i18n]').forEach(el=>{const k=el.dataset.i18n;el.innerHTML=ar?(I18N_AR[k]||I18N_EN[k]):I18N_EN[k];});
   document.querySelectorAll('#tabs button').forEach(b=>b.textContent=ar?(NAV_AR[b.dataset.tab]||NAV_EN[b.dataset.tab]):NAV_EN[b.dataset.tab]);
-  document.querySelectorAll('[data-lang]').forEach(b=>b.classList.toggle('active',b.dataset.lang===lang));
+  document.querySelectorAll('[data-lang]').forEach(b=>{b.classList.toggle('active',b.dataset.lang===lang);b.setAttribute('aria-pressed',b.dataset.lang===lang?'true':'false');});
   try{localStorage.setItem('mecano_lang',lang);}catch(e){}
 }
 document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>setLang(b.dataset.lang));

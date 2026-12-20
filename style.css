@@ -42,3 +42,55 @@ textarea{width:100%;margin-top:5px;padding:13px;border-radius:10px;border:1px so
   #printSheet .small{font-size:12px;color:#333}
   #printSheet .sig{margin-top:44px}
 }
+
+/* v5-v10 workshop */
+#vehicleBar{position:sticky;top:64px;z-index:4;background:#1b2b1f;border-color:#2f6b3c}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(80px);background:#1f7a3d;color:#fff;padding:13px 18px;border-radius:999px;font-weight:700;z-index:50;transition:transform .25s;max-width:92vw;text-align:center}
+#toast.show{transform:translateX(-50%) translateY(0)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:600px){.grid2{grid-template-columns:1fr}.row{grid-template-columns:1fr 1fr}}
+label.check{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid #27394c}
+label.check input{width:24px;height:24px;flex:0 0 auto;margin:0}
+details.card summary{font-size:17px}
+.chips button{min-height:44px}
+:focus-visible{outline:3px solid #7fc4ff;outline-offset:2px}
+@media print{@page{size:A4;margin:14mm}}
+
+/* all-cars catalog + diagrams */
+.chipbtn{padding:10px 12px;margin:3px;border-radius:12px;border:1px solid #33475c;background:#18222d;color:#e8eef4;font-size:14px;min-height:44px;text-align:left}
+.chipbtn:active{border-color:#1f7a3d}
+.diagram-svg{width:100%;height:auto;background:#0b1118;border:1px solid #27394c;border-radius:12px}
+.diagram-svg text{fill:#e8eef4;font-family:system-ui,sans-serif}
+.fuse-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;margin:10px 0}
+.fuse-slot{border-radius:8px;padding:8px 4px;text-align:center;font-size:12px;font-weight:700;color:#111;min-height:52px}
+@media print{.diagram-svg{background:#fff}}
+
+/* v13 mobile polish */
+html,body{overflow-x:clip}
+button{min-height:44px}
+input,select{min-height:48px}
+.btnrow button,.linkbtn,.langbar button{min-height:44px;display:inline-flex;align-items:center}
+#recent button{min-height:40px;padding:8px 12px}
+summary{min-height:44px;display:flex;align-items:center}
+label.check{min-height:48px;align-items:center}
+pre{overflow-x:auto;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+td,th{overflow-wrap:anywhere}
+.row{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+.row>*,.grid2>*,.line-row>*{min-width:0}
+.row label{margin:0}
+nav{overscroll-behavior-x:contain;scroll-snap-type:x proximity;padding-inline:max(12px,env(safe-area-inset-left))}
+nav button{scroll-snap-align:start}
+main{padding-bottom:max(34px,env(safe-area-inset-bottom))}
+#toast{bottom:max(22px,env(safe-area-inset-bottom));pointer-events:none}
+h3[id],section[id]{scroll-margin-top:76px}
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tablewrap table{min-width:540px}
+.diagram-svg{min-width:0}
+.md-stage,.diagram-wrap{overflow-x:auto}
+@media(max-width:600px){
+ h1{font-size:24px}header{padding-top:12px}
+ .line-row{grid-template-columns:72px 1fr 44px;grid-template-areas:"desc desc desc" "qty price del"}
+ .gl-desc{grid-area:desc}.gl-qty{grid-area:qty}.gl-price{grid-area:price}.gl-del{grid-area:del;min-width:44px;min-height:48px}
+ .line-row input{padding-inline:8px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+@media print{nav,header,footer,.langbar,#recent{display:none!important}body{background:#fff;color:#000}.card{border-color:#999;background:#fff;color:#000}#printSheet{overflow-wrap:anywhere;padding:0}tr{break-inside:avoid}}

@@ -156,7 +156,7 @@ $('gJobForm').onsubmit=e=>{e.preventDefault();
 $('gJobCancel').onclick=()=>{$('gJobForm').reset();setVal('gJobId','');setVal('gJob_dateIn',today());};
 
 /* estimate / invoice */
-function lineRow(l){return '<div class="line-row"><input class="gl-desc" placeholder="Part / work description" value="'+esc(l.desc||'')+'">'+
+function lineRow(l){return '<div class="line-row"><input class="gl-desc" aria-label="Part / work description" placeholder="Part / work description" value="'+esc(l.desc||'')+'">'+
   '<input class="gl-qty" type="number" inputmode="decimal" step="any" min="0" value="'+esc(l.qty??1)+'" aria-label="Qty">'+
   '<input class="gl-price" type="number" inputmode="decimal" step="any" min="0" value="'+esc(l.price??0)+'" aria-label="Unit price € ex VAT">'+
   '<button type="button" class="gl-del" aria-label="Remove line">✕</button></div>';}

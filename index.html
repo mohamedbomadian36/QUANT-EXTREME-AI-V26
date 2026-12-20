@@ -1,15 +1,37 @@
 <!doctype html>
 <html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MecanoData — live free automotive data</title>
 <meta name="description" content="Vehicle, Dutch plate RDW, VIN, recalls, DTC, torque, oil, maintenance, parts data from free public APIs. Not OEM workshop data.">
 <link rel="stylesheet" href="style.css"></head><body>
 <header><h1>🔧 MecanoData</h1><p>Live free automotive data for mechanics. <strong>Not OEM / HaynesPro / Autodata</strong> — every result labelled with its source. Verify torque, oil &amp; safety data in the official manual.</p>
-<div class="langbar"><button type="button" data-lang="en">EN</button><button type="button" data-lang="ar">🇲🇦 دارجة</button></div><div id="recent"></div></header>
+<div id="vehicleBar" class="card"></div><div class="langbar"><button type="button" data-lang="en">EN</button><button type="button" data-lang="ar">🇲🇦 دارجة</button></div><div id="recent"></div></header>
 <nav id="tabs" aria-label="Tools">
-<button data-tab="vehicle" class="active">🚗 Vehicle</button><button data-tab="plate">🇳🇱 Plate NL</button><button data-tab="vin">🔢 VIN</button><button data-tab="dtc">⚠️ DTC</button><button data-tab="torque">🔩 Torque</button><button data-tab="oil">🛢️ Oil</button><button data-tab="learn">📚 Parts</button><button data-tab="eu">🇪🇺 EU</button><button data-tab="fuse">⚡ Fuse/Wiring</button><button data-tab="labour">⏱️ Labour</button><button data-tab="fuel">⛽ Fuel EPA</button><button data-tab="garage">🧰 Garage</button>
+<button data-tab="home" class="active">🏠 Home</button><button data-tab="vehicle">🚗 Vehicle</button><button data-tab="catalog">🌍 All cars</button><button data-tab="diagrams">🧩 Diagrams/Fuse</button><button data-tab="electric">⚡ Electric/EV</button><button data-tab="mechanic">📐 Mechanic data</button><button data-tab="diag">🩺 Diagnose</button><button data-tab="service">🧴 Service</button><button data-tab="repair">🔧 Repair</button><button data-tab="plate">🇳🇱 Plate NL</button><button data-tab="vin">🔢 VIN</button><button data-tab="dtc">⚠️ DTC</button><button data-tab="torque">🔩 Torque</button><button data-tab="oil">🛢️ Oil</button><button data-tab="learn">📚 Parts</button><button data-tab="eu">🇪🇺 EU</button><button data-tab="fuse">⚡ Fuse/Wiring</button><button data-tab="labour">⏱️ Labour</button><button data-tab="fuel">⛽ Fuel EPA</button><button data-tab="garage">🧰 Garage</button><button data-tab="pids">📟 PIDs Live</button><button data-tab="sources2">🆕 Sources 2</button><button data-tab="dtcoffline">📴 DTC offline</button><button data-tab="fitment">💡 Bulbs/Battery</button><button data-tab="nearby">📍 Nearby</button>
 </nav><main>
-<section id="tab-vehicle" class="tab active"><h2>Vehicle search</h2>
+<section id="tab-home" class="tab active"><h2>Workshop home</h2>
+<form id="universalForm"><label>Universal search — plate, VIN, DTC or vehicle<input id="universalQ" placeholder="ZL-058-R · P0300 · Golf 1.6 TDI 2018" autocomplete="off" enterkeyhint="search"></label><button class="primary">🔎 Search</button></form>
+<div id="homeOut" aria-live="polite"></div><div id="ux2"></div>
+<details class="card"><summary>🚗 Set active vehicle manually</summary>
+<form id="setVehicleForm"><div class="row"><label>Make<input id="svMake" placeholder="Volkswagen"></label><label>Model<input id="svModel" placeholder="Golf 1.6 TDI"></label><label>Year<input id="svYear" inputmode="numeric"></label></div>
+<div class="row"><label>Engine code<input id="svEngine" placeholder="CLHA"></label><label>Plate<input id="svPlate" style="text-transform:uppercase"></label><label>VIN<input id="svVin" maxlength="17" style="text-transform:uppercase"></label></div>
+<button class="primary">Set active vehicle</button></form></details>
+</section>
+<section id="tab-catalog" class="tab"><h2>🌍 All cars — every make &amp; model (free data)</h2><div id="catalogOut"></div></section>
+<section id="tab-diagrams" class="tab"><h2>🧩 Wiring · hoses · parts · fuse box diagrams</h2>
+<p class="source">⚠️ <strong>GENERIC TEMPLATES — NOT OEM.</strong> Layouts, wire colours, pin numbers and fuse assignments vary by exact model/year/engine. Always verify on the fuse-box lid, owner's manual and official workshop manual before testing or replacing. Airbag &amp; HV orange cables: specialist only.</p>
+<div id="diagramsOut"></div></section>
+<section id="tab-electric" class="tab"><h2>⚡ Electric &amp; hybrid data</h2>
+<p class="source">⚠️ <strong>HV WARNING:</strong> orange cables / traction battery can kill. Trained/qualified persons only, model-specific isolation procedure from the official manual. Generic data below — <strong>NOT OEM</strong>.</p>
+<div id="electricOut"></div></section>
+<section id="tab-mechanic" class="tab"><h2>📐 Mechanic data — generic reference</h2>
+<p class="source">Generic workshop reference ranges — <strong>NOT OEM/Autodata</strong>. Exact specs by engine code in the official manual.</p>
+<div id="mechanicOut"></div></section>
+<section id="tab-diag" class="tab"><h2>🩺 Guided diagnostics</h2><p class="source">Generic decision trees from workshop practice — not OEM guided diagnostics. Scan codes + live data first, test before replacing parts.</p><div id="diagOut"></div>
+<h3>📏 Measurements log</h3><form id="measureForm"><div class="row"><label>What<input id="mWhat" placeholder="Battery resting / compression cyl 2"></label><label>Value<input id="mValue" placeholder="12.6V / 28 bar"></label></div><button class="primary">Save measurement</button></form><div id="measureOut" aria-live="polite"></div></section>
+<section id="tab-service" class="tab"><h2>🧴 Service &amp; maintenance</h2><div id="serviceOut"></div><div id="serviceExtra"></div><div id="calcOut"></div><div id="inspectOut"></div></section>
+<section id="tab-repair" class="tab"><h2>🔧 Repair guides (generic)</h2><p class="source">Generic procedures for trained mechanics. Exact torque, sequences and special tools: official manual for engine code.</p><div id="repairOut"></div></section>
+<section id="tab-vehicle" class="tab"><h2>Vehicle search</h2>
 <p class="source">AutoTools catalogue (engine/oil/maintenance/parts/tires if on record) · NHTSA recalls/complaints/safety (US)</p>
 <form id="vehicleForm"><label>Search <input id="vQ" placeholder="bmw 320d" autocomplete="off"></label>
 <div class="row"><label>Make <input id="vMake" placeholder="BMW"></label><label>Model <input id="vModel" placeholder="3 Series"></label><label>Year <input id="vYear" inputmode="numeric" placeholder="2019"></label></div>
@@ -57,7 +79,7 @@
 <p><a href="https://ec.europa.eu/safety-gate-alerts/screen/search" target="_blank" rel="noopener">Open EU Safety Gate search ↗</a> · <a href="https://www.euroncap.com/en/ratings-rewards/latest-safety-ratings/" target="_blank" rel="noopener">Euro NCAP ratings ↗</a></p></div>
 <div class="card"><h3 data-i18n="euVinTitle">EU VIN — what the first characters tell you</h3>
 <p class="muted" data-i18n="euVin">WMI (chars 1–3) = country + manufacturer, e.g. WVW/WAU/WBA = Germany, VF1/VF3 = France, ZFA = Italy, VS6/VSS = Spain, TMB = Czechia, SAL = UK. Full EU decode needs the manufacturer — vPIC (US) may only partially decode EU VINs. Use the VIN tab, then verify engine code on the car.</p></div>
-<div id="euOut" class="out"></div></section>
+<form id="euRecallForm"><h3>🌍 Recalls by make/model/year (live)</h3><div class="row"><label>Make<input id="erMake" placeholder="Volkswagen"></label><label>Model<input id="erModel" placeholder="Golf"></label><label>Year<input id="erYear" inputmode="numeric" placeholder="2015"></label></div><button class="primary">Search recalls</button></form><div id="euRecallOut" aria-live="polite" class="out"></div><div id="euOut" class="out"></div></section>
 
 <section id="tab-fuse" class="tab"><h2 data-i18n="fuseTitle">Fuse, relay &amp; wiring — generic guide</h2>
 <p class="source" data-i18n="fuseSource">Generic workshop knowledge, NOT a model wiring diagram. Always check the fuse-box lid / owner's manual for your exact car. ⚠️ Airbag &amp; HV (EV/hybrid orange cables): do not probe — specialist only.</p>
@@ -70,12 +92,12 @@
 <form id="fuseCalc"><h3 data-i18n="fuseCalcTitle">Fuse size calculator</h3>
 <div class="row"><label><span data-i18n="loadW">Load (W)</span><input id="fcW" type="number" inputmode="decimal" placeholder="110"></label>
 <label><span data-i18n="volts">Volts</span><input id="fcV" type="number" inputmode="decimal" value="12"></label></div>
-<button class="primary" data-i18n="calc">Calculate</button><div id="fuseCalcOut" class="out"></div></form>
+<button class="primary" data-i18n="calc">Calculate</button><div id="fuseCalcOut" aria-live="polite" class="out"></div></form>
 <form id="dropCalc"><h3 data-i18n="dropTitle">Voltage-drop calculator (copper wire)</h3>
 <div class="row"><label><span data-i18n="amps">Amps</span><input id="dcA" type="number" inputmode="decimal" placeholder="20"></label>
 <label><span data-i18n="lengthM">Wire length one-way (m)</span><input id="dcL" type="number" inputmode="decimal" placeholder="3"></label>
 <label><span data-i18n="wireMm">Wire (mm²)</span><input id="dcS" type="number" inputmode="decimal" placeholder="2.5"></label></div>
-<button class="primary" data-i18n="calc">Calculate</button><div id="dropOut" class="out"></div></form>
+<button class="primary" data-i18n="calc">Calculate</button><div id="dropOut" aria-live="polite" class="out"></div></form>
 <div class="card"><h3 data-i18n="parasiticTitle">Parasitic drain test (generic)</h3>
 <ol><li data-i18n="p1">Charge battery, lock car, wait 30–60 min for modules to sleep.</li>
 <li data-i18n="p2">Multimeter on 10A DC in series with the negative cable. Normal: roughly &lt;50 mA (varies by car).</li>
@@ -107,7 +129,7 @@
 <div id="fuelOut" class="out" aria-live="polite"></div></section>
 <section id="tab-garage" class="tab"><h2>🧰 Garage — job cards, customer cars, estimates</h2>
 <p class="source">🔒 Everything here is saved only in this browser (localStorage) — never sent anywhere. Export a backup regularly; clearing browser data erases it.</p>
-<div id="garageMsg"></div>
+<div id="garageMsg" aria-live="polite"></div>
 <div class="chips"><button type="button" onclick="document.getElementById('gCarsHead').scrollIntoView({behavior:'smooth'})">🚗 Cars</button><button type="button" onclick="document.getElementById('gJobsHead').scrollIntoView({behavior:'smooth'})">🧾 Job cards</button><button type="button" onclick="document.getElementById('gEstHead').scrollIntoView({behavior:'smooth'})">💶 Estimate</button><button type="button" onclick="document.getElementById('gPartsHead').scrollIntoView({behavior:'smooth'})">🛒 Parts</button></div>
 
 <details class="card"><summary>🏪 My garage details (for printouts)</summary>
@@ -178,7 +200,13 @@
 <label class="linkbtn">⬆️ Import backup<input id="gImportFile" type="file" accept="application/json" hidden></label>
 <button type="button" id="gErase">🗑️ Erase all garage data</button></div></details>
 </section>
+<section id="tab-pids" class="tab"><h2>📟 OBD-II live data — PIDs &amp; sensors</h2><div id="pidsOut"></div></section>
+<section id="tab-sources2" class="tab"><h2>🆕 More free live sources</h2><div id="sources2Out"></div></section>
+<section id="tab-dtcoffline" class="tab"><h2>📴 DTC library — offline generic codes</h2><div id="dtcOfflineOut"></div></section>
+<section id="tab-fitment" class="tab"><h2>💡 Bulbs · battery · wipers · fitment</h2><div id="fitmentOut"></div></section>
+<section id="tab-nearby" class="tab"><h2>📍 Nearby garages · fuel · charging · tyres · parts</h2><div id="nearbyOut"></div></section>
 </main>
 <div id="printSheet" aria-hidden="true"></div>
-<footer><p>Sources: <a href="https://opendata.rdw.nl" target="_blank" rel="noopener">RDW Open Data</a> · <a href="https://vpic.nhtsa.dot.gov/api" target="_blank" rel="noopener">NHTSA vPIC</a> · <a href="https://www.nhtsa.gov/nhtsa-datasets-and-apis" target="_blank" rel="noopener">NHTSA</a> · <a href="https://autotools.brightcoding.dev/docs" target="_blank" rel="noopener">AutoTools</a> (attribution) · <a href="https://www.fueleconomy.gov/feg/ws/" target="_blank" rel="noopener">EPA FuelEconomy</a> · <a href="https://ec.europa.eu/safety-gate-alerts/screen/search" target="_blank" rel="noopener">EU Safety Gate</a>. No OEM procedures/wiring/labour times — licensed commercial data.</p></footer>
-<script src="app.js"></script><script src="garage.js"></script></body></html>
+<footer><p>Sources: <a href="https://opendata.rdw.nl" target="_blank" rel="noopener">RDW Open Data</a> · <a href="https://vpic.nhtsa.dot.gov/api" target="_blank" rel="noopener">NHTSA vPIC</a> · <a href="https://www.nhtsa.gov/nhtsa-datasets-and-apis" target="_blank" rel="noopener">NHTSA</a> · <a href="https://autotools.brightcoding.dev/docs" target="_blank" rel="noopener">AutoTools</a> (attribution) · <a href="https://www.fueleconomy.gov/feg/ws/" target="_blank" rel="noopener">EPA FuelEconomy</a> · <a href="https://ec.europa.eu/safety-gate-alerts/screen/search" target="_blank" rel="noopener">EU Safety Gate</a> · <a href="https://carsmultiverse.com" target="_blank" rel="noopener">CarsMultiverse recalls (CC BY 4.0)</a>. Diagrams are generic templates, not OEM. No OEM procedures/wiring/labour times — licensed commercial data.</p></footer>
+<script src="app.js"></script><script src="garage.js"></script><script src="workshop.js"></script><script src="catalog.js"></script><script src="diagrams.js"></script><script src="electric.js"></script><script src="pids.js"></script><script src="sources2.js"></script><script src="ux2.js"></script><script src="dtc-offline.js"></script><script src="fitment.js"></script><script src="nearby.js"></script>
+<script>[["MecanoCatalog","renderCatalog","catalogOut"],["MecanoDiagrams","renderDiagrams","diagramsOut"],["MecanoElectric","renderElectric","electricOut"],["MecanoElectric","renderMechanicData","mechanicOut"],["MecanoPids","renderPids","pidsOut"],["MecanoSources2","renderSources2","sources2Out"],["MecanoDtcOffline","renderDtcOffline","dtcOfflineOut"],["MecanoFitment","renderFitment","fitmentOut"],["MecanoNearby","renderNearby","nearbyOut"]].forEach(function(m){try{if(window[m[0]])window[m[0]][m[1]](document.getElementById(m[2]));}catch(e){var el=document.getElementById(m[2]);if(el)el.innerHTML='<div class="card err">Module failed to load — other tabs still work.</div>';}});try{if(window.MecanoUx2)MecanoUx2.init({container:document.getElementById("ux2"),bindRoot:document.body});}catch(e){}</script></body></html>
